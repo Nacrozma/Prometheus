@@ -100,7 +100,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, ...rest }, ref) {
   return (
-    <span className={cn("relative inline-flex w-full", className?.match(/\b(w-\S+|max-w-\S+|flex-1)\b/g)?.join(" "))}>
+    // A width given by the caller replaces the default full width (both together let w-full win).
+    <span className={cn("relative inline-flex", className?.match(/\b(w-\S+|max-w-\S+|flex-1)\b/g)?.join(" ") || "w-full")}>
       <select ref={ref} className={cn(fieldBase, "h-9 cursor-pointer appearance-none pr-8", className)} {...rest} />
       <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-text-3" />
     </span>

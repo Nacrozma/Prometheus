@@ -27,6 +27,9 @@ const scenes = [
   ["orbit-06-operations-approval", running, "operations", 1600, true],
   ["orbit-07-reduced-motion", running, "operations", 900, true, "reduce"],
   ["orbit-08-immersive", base, "command", 1600, true, undefined, true],
+  // 1.0: a session that belongs to a project shows the project's milestones, blockers and decisions.
+  ["orbit-09-project-design", { ...base, project_id: "p1" }, "design", 1600, true],
+  ["orbit-10-project-immersive", { ...running, project_id: "p1" }, "operations", 1600, true, undefined, true],
 ];
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 for (const [name, session, env, wait, seen, motion, immersive] of scenes) {

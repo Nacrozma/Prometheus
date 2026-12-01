@@ -32,13 +32,13 @@ const err = (e: unknown) => toast.error(e instanceof AtlasError ? e.message : St
 
 /** How each kind of record is presented. "close" is the verb for status done; "drop" for dropped. */
 export const KIND_UI: Record<ProjectItemKind, { label: string; plural: string; icon: typeof Flag; placeholder: string; close: string; drop: string; dated?: boolean; tone: string }> = {
-  milestone: { label: "Milestone", plural: "Milestones", icon: Flag, placeholder: "e.g. Prototype driving on its own", close: "Reached", drop: "Drop", dated: true, tone: "text-accent" },
+  milestone: { label: "Milestone", plural: "Milestones", icon: Flag, placeholder: "e.g. First test drive", close: "Reached", drop: "Drop", dated: true, tone: "text-accent" },
   decision: { label: "Decision", plural: "Decisions", icon: Gavel, placeholder: "e.g. Use a Raspberry Pi 5 for the controller", close: "Done", drop: "Superseded", tone: "text-accent" },
   blocker: { label: "Blocker", plural: "Blockers", icon: AlertTriangle, placeholder: "What is stopping progress?", close: "Resolved", drop: "Drop", tone: "text-warn" },
   goal: { label: "Goal", plural: "Goals", icon: Target, placeholder: "What should this project achieve?", close: "Met", drop: "Abandon", tone: "text-accent" },
   requirement: { label: "Requirement", plural: "Requirements", icon: ListChecks, placeholder: "e.g. Runs two hours on one charge", close: "Met", drop: "Drop", tone: "text-text-2" },
-  note: { label: "Note", plural: "Notes", icon: NotebookPen, placeholder: "Anything worth keeping with the project", close: "Done", drop: "Archive", tone: "text-text-2" },
-  reference: { label: "Reference", plural: "References", icon: Link2, placeholder: "A link, document or source", close: "Done", drop: "Archive", tone: "text-text-2" },
+  note: { label: "Note", plural: "Notes", icon: NotebookPen, placeholder: "Add a note", close: "Done", drop: "Archive", tone: "text-text-2" },
+  reference: { label: "Reference", plural: "References", icon: Link2, placeholder: "A link or source", close: "Done", drop: "Archive", tone: "text-text-2" },
 };
 
 function AddRecord({ projectId, kind, onDone }: { projectId: string; kind: ProjectItemKind; onDone?: () => void }) {

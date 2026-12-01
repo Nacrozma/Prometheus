@@ -648,7 +648,14 @@ async fn forge_debugger_reproduces_fixes_with_approval_and_proves_the_fix() {
     let read = serde_json::to_string(&reqs[2].messages.last().unwrap().parts).unwrap();
     assert!(read.contains("untrusted"), "project file content is labelled untrusted for the model");
     let second_run = serde_json::to_string(&reqs[4].messages.last().unwrap().parts).unwrap();
-    assert!(second_run.contains(r#"\"status\":\"succeeded\""#), "the fix is proven by a passing run: {second_run}");
+    // On failure, show what the edit step returned and what the file holds, so a failure on a CI
+    // runner can be told apart (edit not applied vs. stale code executed).
+    let edit_result = serde_json::to_string(&reqs[3].messages.last().unwrap().parts).unwrap();
+    let on_disk = std::fs::read_to_string(root.join("calc.py")).unwrap_or_default();
+    assert!(
+        second_run.contains(r#"\"status\":\"succeeded\""#),
+        "the fix is proven by a passing run: {second_run}\nedit step result: {edit_result}\ncalc.py now: {on_disk:?}"
+    );
     drop(reqs);
     let runs = h.atlas.forge_runs(&p.id).unwrap();
     assert_eq!(runs.len(), 2);

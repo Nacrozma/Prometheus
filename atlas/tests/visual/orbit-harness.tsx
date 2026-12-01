@@ -7,6 +7,7 @@ import "@/styles/globals.css";
 import { createRoot } from "react-dom/client";
 import { OrbitPage } from "@/features/orbit/Orbit";
 import { useUi } from "@/state/ui";
+import { sampleOverview, sampleProject } from "./project-sample";
 
 declare global {
   interface Window {
@@ -23,6 +24,8 @@ window.__TAURI_INTERNALS__ = {
   invoke: async (cmd: string) => {
     if (cmd === "orbit_sessions") return session ? [{ id: "s1", title: "Rocket-sim public release", updated_at: "", versions: 1, workflow_state: null }] : [];
     if (cmd === "orbit_get") return session;
+    if (cmd === "project_overview") return sampleOverview;
+    if (cmd === "projects_list") return [sampleProject];
     if (cmd === "orbit_apply") return { session, message: "ok" };
     if (cmd === "grants_list") return [{ id: "g1", path: "C:/Users/me/Documents/rocket-sim/README.md", label: "README.md", created_at: "" }];
     if (cmd === "conversation_messages")
