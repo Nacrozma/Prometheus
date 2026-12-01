@@ -6,7 +6,7 @@
  * The motion engine maps real states (voice phase, turn, workflow) to the electric-blue core's parameters, and
  * effects start only from real changes between two session snapshots.
  */
-import type { Grant, OrbitPlan, OrbitSession } from "@/lib/schemas";
+import type { Grant, OrbitPlan, OrbitSession, ProjectOverview } from "@/lib/schemas";
 
 export const STAGES = [
   ["overview", "Overview"],
@@ -23,12 +23,12 @@ export type StageState = { key: StageKey; name: string; state: "done" | "current
 export type EnvKey = "command" | "design" | "operations" | "intelligence";
 export const ENVIRONMENTS: Record<EnvKey, { name: string; purpose: string; panels: PanelKey[]; constellation: boolean }> = {
   command: { name: "Command", purpose: "Conversation, project overview, files, ideas and live activity", panels: ["brief", "ideas", "files", "plan", "next", "activity"], constellation: false },
-  design: { name: "Design", purpose: "Phases, tasks and how they depend on each other", panels: ["brief", "plan", "structure"], constellation: true },
-  operations: { name: "Operations", purpose: "Steps, progress, approvals, errors and recovery", panels: ["operations", "approvals", "next", "files"], constellation: true },
-  intelligence: { name: "Intelligence", purpose: "Research results, ideas, open questions, assumptions and risks", panels: ["research", "ideas", "questions", "risks"], constellation: false },
+  design: { name: "Design", purpose: "Phases, tasks, dependencies and the project's decisions and milestones", panels: ["brief", "plan", "structure", "decisions", "milestones"], constellation: true },
+  operations: { name: "Operations", purpose: "Steps, progress, approvals, errors, recovery and milestones", panels: ["operations", "approvals", "next", "files", "milestones"], constellation: true },
+  intelligence: { name: "Intelligence", purpose: "Research results, ideas, open questions, assumptions, risks and decisions", panels: ["research", "ideas", "questions", "risks", "decisions"], constellation: false },
 };
 
-export type PanelKey = "brief" | "ideas" | "files" | "plan" | "next" | "activity" | "structure" | "operations" | "approvals" | "research" | "questions" | "risks";
+export type PanelKey = "brief" | "ideas" | "files" | "plan" | "next" | "activity" | "structure" | "operations" | "approvals" | "research" | "questions" | "risks" | "milestones" | "decisions";
 export const PANELS: Record<PanelKey, [string, string]> = {
   brief: ["Project brief", "Tell Atlas what you want to achieve; the brief appears with its first plan."],
   ideas: ["Ideas", "Ideas Atlas proposes for the project appear here."],
@@ -42,6 +42,8 @@ export const PANELS: Record<PanelKey, [string, string]> = {
   research: ["Research", "Results of research steps appear here."],
   questions: ["Open questions", "Questions Atlas still needs answered appear here."],
   risks: ["Assumptions and risks", "Assumptions and risks in the plan appear here."],
+  milestones: ["Milestones", "Put this session in a project to see its milestones and blockers."],
+  decisions: ["Decisions", "Put this session in a project to see the decisions recorded for it."],
 };
 
 export type Item = { text: string; sub: string; state: string; ref: string };
@@ -88,15 +90,33 @@ export function stageEnvironment(stage: StageKey): [EnvKey, PanelKey] {
   return map[stage];
 }
 
-export function panelContent(s: OrbitSession | null, pid: PanelKey, grants: Grant[] = []): Content {
+export function panelContent(s: OrbitSession | null, pid: PanelKey, grants: Grant[] = [], project: ProjectOverview | null = null): Content {
   const plan = activePlan(s);
   const nodes = s?.workflow?.nodes ?? [];
-  const [title, hint] = PANELS[pid];
+  const [title, baseHint] = PANELS[pid];
+  const pname = project?.project.name ?? "";
+  const hint =
+    project && pid === "milestones" ? `No milestones or blockers in ${pname} yet. Add them on the project page or ask Atlas to record one.`
+    : project && pid === "decisions" ? `No decisions recorded in ${pname} yet. Decisions recorded there are treated as settled.`
+    : baseHint;
   let items: Item[] = [];
   const it = (text: string, sub = "", state = "", ref = ""): Item => ({ text, sub, state, ref });
   if (pid === "brief" && plan) {
     items = [it(plan.title, "", "title")];
     for (const [label, v] of [["Objective", plan.objective], ["Brief", plan.brief], ["Outcome", plan.outcome]] as const) if (v) items.push(it(v, label));
+    if (project?.project.brief && project.project.brief !== plan.brief) items.push(it(project.project.brief, `${pname} brief`, "project"));
+  } else if (pid === "brief" && project) {
+    items = [it(pname, "project", "title")];
+    if (project.project.brief) items.push(it(project.project.brief, "Project brief", "project"));
+  } else if (pid === "milestones" && project) {
+    items = [
+      ...project.blockers.filter((b) => b.status === "open").map((b) => it(b.title, "blocker", "blocked", b.id)),
+      ...project.milestones
+        .filter((m) => m.status !== "dropped")
+        .map((m) => it(m.title, m.status === "done" ? "reached" : m.due_date ? `${m.overdue ? "overdue · " : "due "}${m.due_date}` : "no date", m.status === "done" ? "done" : m.overdue ? "failed" : "", m.id)),
+    ];
+  } else if (pid === "decisions" && project) {
+    items = project.decisions.filter((d) => d.status === "open").map((d) => it(d.title, d.source === "atlas" ? "recorded by Atlas" : "decided", "decision", d.id));
   } else if (pid === "ideas") items = (plan?.ideas ?? []).map((x) => it(x, "idea"));
   else if (pid === "files") items = grants.map((g) => it(g.label || g.path, g.path, "file", g.id));
   else if (pid === "plan" && plan) {
@@ -107,6 +127,7 @@ export function panelContent(s: OrbitSession | null, pid: PanelKey, grants: Gran
       return it(ph, `${ts.length} tasks${nodes.length ? `, ${d} done` : ""}`, ts.length && d === ts.length ? "done" : "");
     });
   } else if (pid === "next") {
+    if (project && project.next_action.kind !== "none") items.push(it(project.next_action.text, `${pname} · suggested from the project's records`, "suggested", project.next_action.ref_id ?? ""));
     items.push(...nodes.filter((n) => n.status === "awaiting_approval").map((n) => it(n.title, "waiting for your approval", "awaiting_approval", n.id)));
     items.push(...nodes.filter((n) => n.status === "failed" || n.status === "blocked").map((n) => it(n.title, n.status === "failed" ? "failed — retry or change the plan" : "blocked", n.status, n.id)));
     items.push(...nodes.filter((n) => n.status === "ready").slice(0, 4).map((n) => it(n.title, "ready to start", "ready", n.id)));
@@ -128,14 +149,17 @@ export function panelContent(s: OrbitSession | null, pid: PanelKey, grants: Gran
 
 export type Edge = { from: "core" | PanelKey; to: PanelKey; kind: string };
 
-export function connections(s: OrbitSession | null, env: EnvKey, grants: Grant[] = []): Edge[] {
+export function connections(s: OrbitSession | null, env: EnvKey, grants: Grant[] = [], project: ProjectOverview | null = null): Edge[] {
   const panels = ENVIRONMENTS[env].panels;
-  const filled = new Set(panels.filter((p) => panelContent(s, p, grants).items.length));
+  const filled = new Set(panels.filter((p) => panelContent(s, p, grants, project).items.length));
   const out: Edge[] = panels.filter((p) => filled.has(p)).map((p) => ({ from: "core", to: p, kind: "context" }));
   const plan = activePlan(s);
   if (filled.has("plan") && filled.has("next") && s?.workflow) out.push({ from: "plan", to: "next", kind: "drives" });
   if (filled.has("ideas") && filled.has("brief") && plan?.ideas.length) out.push({ from: "ideas", to: "brief", kind: "informs" });
   if (filled.has("approvals") && filled.has("operations")) out.push({ from: "approvals", to: "operations", kind: "waits on" });
+  // Project records: decisions constrain the plan; an open blocker or the next milestone drives the next step.
+  if (filled.has("decisions") && filled.has("plan")) out.push({ from: "decisions", to: "plan", kind: "constrains" });
+  if (filled.has("milestones") && filled.has("next") && project && ["blocker", "milestone"].includes(project.next_action.kind)) out.push({ from: "milestones", to: "next", kind: "drives" });
   return out;
 }
 

@@ -241,6 +241,7 @@ mod tests {
             name: "Thesis".into(),
             description: "".into(),
             instructions: "Use APA style.".into(),
+            brief: "".into(),
             archived: false,
             created_at: "".into(),
             updated_at: "".into(),

@@ -1036,6 +1036,49 @@ impl Atlas {
         notify(&self.bus, Topic::Projects, Some(id));
         Ok(p)
     }
+    /// Everything needed to resume a project (records, linked tasks and ORBIT sessions, progress,
+    /// the rule-based next step, recent activity).
+    pub fn project_overview(&self, id: &str) -> Result<projects::Overview> {
+        projects::overview(&self.db, id, chrono::Local::now().date_naive())
+    }
+    pub fn project_set_brief(&self, id: &str, brief: &str) -> Result<projects::Project> {
+        let p = projects::set_brief(&self.db, id, brief, "user")?;
+        notify(&self.bus, Topic::Projects, Some(id));
+        Ok(p)
+    }
+    pub fn project_item_add(&self, project_id: &str, kind: projects::ItemKind, title: &str, body: &str, due: Option<&str>) -> Result<projects::ProjectItem> {
+        let it = projects::add_item(&self.db, project_id, kind, title, body, due, "user")?;
+        notify(&self.bus, Topic::Projects, Some(project_id));
+        Ok(it)
+    }
+    pub fn project_item_update(&self, id: &str, patch: projects::ItemPatch) -> Result<projects::ProjectItem> {
+        let it = projects::update_item(&self.db, id, patch, "user")?;
+        notify(&self.bus, Topic::Projects, Some(&it.project_id));
+        Ok(it)
+    }
+    pub fn project_item_delete(&self, id: &str) -> Result<()> {
+        let pid = projects::get_item(&self.db, id)?.project_id;
+        projects::delete_item(&self.db, id, "user")?;
+        notify(&self.bus, Topic::Projects, Some(&pid));
+        Ok(())
+    }
+    /// Put an ORBIT session (and its conversation) into a project, or take it out (None).
+    pub fn orbit_set_project(&self, session_id: &str, project_id: Option<&str>) -> Result<crate::orbit::Session> {
+        if let Some(p) = project_id {
+            projects::get(&self.db, p)?;
+        }
+        let mut s = crate::orbit::get(&self.db, session_id)?;
+        s.project_id = project_id.map(str::to_string);
+        if let Some(c) = s.conversation_id.clone() {
+            conversations::set_project(&self.db, &c, project_id)?;
+            notify(&self.bus, Topic::Conversations, Some(&c));
+        }
+        let name = project_id.and_then(|p| projects::get(&self.db, p).ok()).map(|p| p.name);
+        crate::orbit::log(&mut s, "session.project", name.as_deref().unwrap_or("no project"));
+        crate::orbit::save(&self.db, &mut s)?;
+        notify(&self.bus, Topic::Projects, project_id);
+        Ok(s)
+    }
     pub fn delete_project(&self, id: &str) -> Result<()> {
         projects::delete(&self.db, id)?;
         let mut s = self.settings()?;
@@ -1604,6 +1647,10 @@ impl Atlas {
                 .collect();
             cv.push(json!({"conversation": c, "messages": msgs}));
         }
+        let mut records = Vec::new();
+        for p in self.projects(true)? {
+            records.extend(projects::items(&self.db, &p.id)?);
+        }
         Ok(json!({
             "format": "atlas-copilot-export",
             "format_version": 1,
@@ -1612,6 +1659,7 @@ impl Atlas {
             "note": "Contains no API keys or credentials.",
             "settings": self.settings()?,
             "projects": self.projects(true)?,
+            "project_records": records,
             "memories": self.memories(None)?,
             "conversations": cv,
         }))

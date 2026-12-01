@@ -963,3 +963,81 @@ async fn the_owner_can_make_task_changes_ask_first_and_bad_requests_change_nothi
     }
     assert!(open_tasks(&h).is_empty());
 }
+
+#[tokio::test]
+async fn project_records_reach_the_model_only_for_their_own_project() {
+    use atlas_core::projects::ItemKind;
+    let h = harness(vec![MockProvider::text("ok"), MockProvider::text("ok"), MockProvider::text("ok")]);
+    let a = h.atlas.create_project("Rover", "", "").unwrap();
+    let b = h.atlas.create_project("Budget", "", "").unwrap();
+    h.atlas.project_set_brief(&a.id, "A small rover that maps a room.").unwrap();
+    h.atlas.project_item_add(&a.id, ItemKind::Decision, "Use ROS 2 Humble", "", None).unwrap();
+    h.atlas.project_item_add(&a.id, ItemKind::Blocker, "Waiting for the motor driver", "", None).unwrap();
+    h.atlas.project_item_add(&b.id, ItemKind::Decision, "Cap spending at 500 per month", "", None).unwrap();
+    atlas_core::conversations::set_project(&h.atlas.db, &h.conv, Some(&a.id)).unwrap();
+    send(&h, "What should I do next on the rover?").await.0.unwrap();
+    let req = h.mock.requests.lock().unwrap()[0].clone();
+    assert!(req.system.contains("Project records"), "{}", req.system);
+    assert!(req.system.contains("A small rover that maps a room."));
+    assert!(req.system.contains("Use ROS 2 Humble (user)"));
+    assert!(req.system.contains("Suggested next step (rule-based, from the records): Resolve the blocker: Waiting for the motor driver"));
+    assert!(!req.system.contains("500 per month"), "another project's records must never be sent");
+    // The activity record says which records went to which model (counts, never text).
+    let used = atlas_core::audit::recent(&h.atlas.db, 50, None).unwrap().into_iter().find(|e| e.kind == "project.records_used").expect("audited");
+    assert_eq!(used.detail["decisions"], 1);
+    assert_eq!(used.detail["blockers"], 1);
+
+    // Turned off in Settings: nothing from the records is sent.
+    let mut s = h.atlas.settings().unwrap();
+    s.projects.use_records_in_chat = false;
+    h.atlas.update_settings(s).unwrap();
+    send(&h, "And now?").await.0.unwrap();
+    let req = h.mock.requests.lock().unwrap()[1].clone();
+    assert!(!req.system.contains("Project records") && !req.system.contains("ROS 2"), "{}", req.system);
+
+    // Outside a project: no project section at all.
+    atlas_core::conversations::set_project(&h.atlas.db, &h.conv, None).unwrap();
+    let mut s = h.atlas.settings().unwrap();
+    s.projects.use_records_in_chat = true;
+    h.atlas.update_settings(s).unwrap();
+    send(&h, "hi").await.0.unwrap();
+    assert!(!h.mock.requests.lock().unwrap()[2].system.contains("Project records"));
+}
+
+#[tokio::test]
+async fn atlas_saves_project_records_as_itself_and_never_duplicates_them() {
+    let h = harness(vec![
+        MockProvider::tool_call("c1", "project_record", json!({"kind": "decision", "title": "Use LiPo batteries", "details": "The owner chose them today."})),
+        MockProvider::tool_call("c2", "project_record", json!({"kind": "decision", "title": "use lipo  batteries"})),
+        MockProvider::text("Saved."),
+    ]);
+    let p = h.atlas.create_project("Rover", "", "").unwrap();
+    atlas_core::conversations::set_project(&h.atlas.db, &h.conv, Some(&p.id)).unwrap();
+    let (r, _) = send(&h, "We'll go with LiPo batteries, note that.").await;
+    let r = r.unwrap();
+    let d = h.atlas.task_detail(&r.task_id.unwrap()).unwrap();
+    // Balanced autonomy: an internal, reversible record needs no approval by default.
+    assert_eq!(d.steps[0].tool_id, "project.record");
+    assert_eq!(d.steps[0].status, "succeeded");
+    // The repeat is refused, not stored twice.
+    assert_eq!(d.steps[1].status, "failed");
+    let ov = h.atlas.project_overview(&p.id).unwrap();
+    assert_eq!(ov.decisions.len(), 1);
+    assert_eq!(ov.decisions[0].source, "atlas");
+    assert!(ov.activity.iter().any(|e| e.actor == "atlas" && e.action == "added"));
+}
+
+#[tokio::test]
+async fn project_record_asks_first_when_the_owner_turns_off_atlas_recording() {
+    let h = harness(vec![
+        MockProvider::tool_call("c1", "project_record", json!({"kind": "note", "title": "Check the wheel size"})),
+        MockProvider::text("ok"),
+    ]);
+    let p = h.atlas.create_project("Rover", "", "").unwrap();
+    atlas_core::conversations::set_project(&h.atlas.db, &h.conv, Some(&p.id)).unwrap();
+    let mut s = h.atlas.settings().unwrap();
+    s.projects.atlas_may_record = false;
+    h.atlas.update_settings(s).unwrap();
+    send_and_decide(&h, "Note to check the wheel size", false).await;
+    assert!(h.atlas.project_overview(&p.id).unwrap().notes.is_empty(), "a rejected record is not saved");
+}

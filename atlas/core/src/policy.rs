@@ -23,6 +23,11 @@ pub fn decide_tool(category: &str, class: PermissionClass, network: bool, settin
             GatePolicy::Allow => Decision::Allow,
         };
     }
+    // Project records (decisions, notes, milestones, blockers) are internal, reversible and shown
+    // in the project's activity: balanced autonomy lets Atlas save them unless the owner said no.
+    if category == "project" && class == PermissionClass::LocalWrite && !network {
+        return if settings.projects.atlas_may_record { Decision::Allow } else { Decision::Ask };
+    }
     decide(class, network, settings)
 }
 
@@ -52,6 +57,17 @@ pub fn decide(class: PermissionClass, network: bool, settings: &Settings) -> Dec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_records_follow_their_own_setting_and_nothing_else() {
+        let mut s = Settings::default();
+        assert_eq!(decide_tool("project", PermissionClass::LocalWrite, false, &s), Decision::Allow);
+        s.projects.atlas_may_record = false;
+        assert_eq!(decide_tool("project", PermissionClass::LocalWrite, false, &s), Decision::Ask);
+        // The category never relaxes a stronger class.
+        assert_eq!(decide_tool("project", PermissionClass::Consequential, false, &s), Decision::Ask);
+        assert!(matches!(decide_tool("project", PermissionClass::Destructive, false, &s), Decision::Deny { .. }));
+    }
 
     #[test]
     fn matrix() {

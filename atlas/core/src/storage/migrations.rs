@@ -588,6 +588,38 @@ pub const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX idx_orbit_sessions_updated ON orbit_sessions (updated_at);
     "#,
+    // v11 (ATLAS 1.0): projects become workspaces. A brief, typed project records (goals,
+    // requirements, milestones, decisions, notes, blockers, references) with their own history, and
+    // ORBIT sessions can belong to a project. Additive only: nothing existing is rewritten.
+    r#"
+    ALTER TABLE projects ADD COLUMN brief TEXT NOT NULL DEFAULT '';
+    CREATE TABLE project_items (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK (kind IN ('goal','requirement','milestone','decision','note','blocker','reference')),
+        title TEXT NOT NULL,
+        body TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','dropped')),
+        due_date TEXT,
+        source TEXT NOT NULL DEFAULT 'user' CHECK (source IN ('user','atlas')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        closed_at TEXT
+    );
+    CREATE INDEX idx_project_items_project ON project_items (project_id, kind, status);
+    CREATE TABLE project_item_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        item_id TEXT NOT NULL,
+        action TEXT NOT NULL,
+        actor TEXT NOT NULL,
+        detail TEXT NOT NULL DEFAULT '',
+        at TEXT NOT NULL
+    );
+    CREATE INDEX idx_project_item_events ON project_item_events (project_id, at);
+    ALTER TABLE orbit_sessions ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE SET NULL;
+    CREATE INDEX idx_orbit_sessions_project ON orbit_sessions (project_id);
+    "#,
 ];
 
 pub const CURRENT_SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

@@ -41,6 +41,9 @@ export const SettingsSchema = z.object({
   }),
   permissions: z.object({ local_write: gate, network_tools: gate, planner: gate.default("allow") }),
   memory: z.object({ enabled: z.boolean(), max_retrieved: z.number(), atlas_may_propose: z.boolean().default(true) }),
+  projects: z
+    .object({ use_records_in_chat: z.boolean(), max_record_chars: z.number(), atlas_may_record: z.boolean() })
+    .default({ use_records_in_chat: true, max_record_chars: 3500, atlas_may_record: true }),
   vault: z.object({ use_in_chat: z.boolean(), local_only: z.boolean(), max_passages: z.number() }).default({ use_in_chat: true, local_only: false, max_passages: 4 }),
   specialists: z.object({ enabled: z.boolean() }).default({ enabled: true }),
   workspace_dir: z.string().nullable(),
@@ -416,6 +419,7 @@ export const ProjectSchema = z.object({
   name: z.string(),
   description: z.string(),
   instructions: z.string(),
+  brief: z.string().default(""),
   archived: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -423,6 +427,41 @@ export const ProjectSchema = z.object({
   memory_count: z.number(),
 });
 export type Project = z.infer<typeof ProjectSchema>;
+
+export const PROJECT_ITEM_KINDS = ["goal", "requirement", "milestone", "decision", "note", "blocker", "reference"] as const;
+export type ProjectItemKind = (typeof PROJECT_ITEM_KINDS)[number];
+export const ProjectItemSchema = z.object({
+  id: z.string(),
+  project_id: z.string(),
+  kind: z.enum(PROJECT_ITEM_KINDS),
+  title: z.string(),
+  body: z.string(),
+  status: z.enum(["open", "done", "dropped"]),
+  due_date: z.string().nullable(),
+  source: z.enum(["user", "atlas"]),
+  created_at: z.string(),
+  updated_at: z.string(),
+  closed_at: z.string().nullable(),
+  overdue: z.boolean().default(false),
+});
+export type ProjectItem = z.infer<typeof ProjectItemSchema>;
+export const ProjectOverviewSchema = z.object({
+  project: ProjectSchema,
+  goals: z.array(ProjectItemSchema),
+  requirements: z.array(ProjectItemSchema),
+  milestones: z.array(ProjectItemSchema),
+  decisions: z.array(ProjectItemSchema),
+  notes: z.array(ProjectItemSchema),
+  blockers: z.array(ProjectItemSchema),
+  references: z.array(ProjectItemSchema),
+  tasks: z.array(z.object({ id: z.string(), title: z.string(), status: z.string(), priority: z.string(), due_date: z.string().nullable(), overdue: z.boolean() })),
+  orbit_sessions: z.array(z.object({ id: z.string(), title: z.string(), updated_at: z.string(), workflow_state: z.string().nullable() })),
+  vault_documents: z.number(),
+  progress: z.object({ milestones_done: z.number(), milestones_total: z.number(), tasks_done: z.number(), tasks_total: z.number() }),
+  next_action: z.object({ text: z.string(), reason: z.string(), kind: z.string(), ref_id: z.string().nullable() }),
+  activity: z.array(z.object({ item_id: z.string(), action: z.string(), actor: z.string(), detail: z.string(), at: z.string() })),
+});
+export type ProjectOverview = z.infer<typeof ProjectOverviewSchema>;
 
 export const GrantSchema = z.object({ id: z.string(), path: z.string(), label: z.string(), created_at: z.string() });
 export type Grant = z.infer<typeof GrantSchema>;
@@ -1165,8 +1204,9 @@ export const OrbitSessionSchema = z.object({
   workflow: z.object({ id: z.string(), plan_version: z.number(), autonomy: z.string(), allowed: z.array(z.string()), paused: z.boolean(), state: z.string(), nodes: z.array(OrbitNodeSchema), created_at: z.string() }).nullable(),
   events: z.array(z.object({ at: z.string(), kind: z.string(), detail: z.string() })), archived: z.boolean(),
   reviewed: z.boolean().default(false), completed: z.boolean().default(false), layout: z.unknown().optional(),
+  project_id: z.string().nullable().default(null),
 });
-export const OrbitRowSchema = z.object({ id: z.string(), title: z.string(), updated_at: z.string(), versions: z.number(), workflow_state: z.string().nullable() });
+export const OrbitRowSchema = z.object({ id: z.string(), title: z.string(), updated_at: z.string(), versions: z.number(), workflow_state: z.string().nullable(), project_id: z.string().nullable().default(null) });
 export const OrbitResultSchema = z.object({ session: OrbitSessionSchema, message: z.string() });
 export type OrbitPlan = z.infer<typeof OrbitPlanSchema>;
 export type OrbitSession = z.infer<typeof OrbitSessionSchema>;

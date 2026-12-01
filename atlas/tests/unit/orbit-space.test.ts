@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OrbitPlan, OrbitSession } from "@/lib/schemas";
+import type { OrbitPlan, OrbitSession, ProjectItem, ProjectOverview } from "@/lib/schemas";
 import { partialPlan } from "@/features/orbit/orbitLogic";
 import {
   ENVIRONMENTS,
@@ -49,7 +49,7 @@ function session(over: Partial<OrbitSession> = {}): OrbitSession {
   return {
     id: "s1", title: "Site", created_at: "", updated_at: "", conversation_id: "c", autonomy: "approval_first", allowed: [],
     versions: [{ version: 1, plan, author: "atlas", why: "Proposed", at: "" }], active_version: 1, approved_version: 0, workflow: null,
-    events: [], archived: false, reviewed: false, completed: false, layout: undefined, ...over,
+    events: [], archived: false, reviewed: false, completed: false, layout: undefined, project_id: null, ...over,
   };
 }
 
@@ -160,5 +160,50 @@ describe("ORBIT core geometry and curved connections", () => {
     expect(captionText("Atlas", "**Here** is ```orbit-plan {}``` the plan")).toBe("Atlas: Here is the plan");
     expect(captionText("Atlas", "x".repeat(400)).length).toBeLessThanOrEqual(188);
     expect(captionText("You", "   ")).toBe("");
+  });
+});
+
+describe("ORBIT panels from a project's records", () => {
+  const item = (id: string, kind: ProjectItem["kind"], title: string, over: Partial<ProjectItem> = {}): ProjectItem => ({
+    id, project_id: "p", kind, title, body: "", status: "open", due_date: null, source: "user", created_at: "", updated_at: "", closed_at: null, overdue: false, ...over,
+  });
+  const overview = (over: Partial<ProjectOverview> = {}): ProjectOverview => ({
+    project: { id: "p", name: "Rover", description: "", instructions: "", brief: "Maps a room.", archived: false, created_at: "", updated_at: "", conversation_count: 0, memory_count: 0 },
+    goals: [], requirements: [], notes: [], references: [], tasks: [], orbit_sessions: [], vault_documents: 0, activity: [],
+    milestones: [item("m1", "milestone", "Motors spinning", { due_date: "2026-11-20", overdue: true }), item("m2", "milestone", "Chassis", { status: "done" }), item("m3", "milestone", "Old idea", { status: "dropped" })],
+    decisions: [item("d1", "decision", "Use ROS 2", { source: "atlas" }), item("d2", "decision", "Use Arduino", { status: "dropped" })],
+    blockers: [item("b1", "blocker", "Waiting for driver")],
+    progress: { milestones_done: 1, milestones_total: 2, tasks_done: 0, tasks_total: 0 },
+    next_action: { text: "Resolve the blocker: Waiting for driver", reason: "", kind: "blocker", ref_id: "b1" },
+    ...over,
+  });
+
+  it("shows only real records and says what would fill an empty panel", () => {
+    expect(panelContent(session(), "milestones").empty).toMatch(/Put this session in a project/);
+    const ms = panelContent(session(), "milestones", [], overview());
+    expect(ms.items.map((i) => [i.text, i.state])).toEqual([["Waiting for driver", "blocked"], ["Motors spinning", "failed"], ["Chassis", "done"]]);
+    expect(ms.items[1]!.sub).toBe("overdue · 2026-11-20");
+    const ds = panelContent(session(), "decisions", [], overview());
+    expect(ds.items.map((i) => [i.text, i.sub])).toEqual([["Use ROS 2", "recorded by Atlas"]]);
+    const empty = panelContent(session(), "decisions", [], overview({ decisions: [] }));
+    expect(empty.items).toEqual([]);
+    expect(empty.empty).toMatch(/No decisions recorded in Rover/);
+  });
+
+  it("puts the project's suggested next step first and its brief in the brief panel", () => {
+    const next = panelContent(session(), "next", [], overview());
+    expect(next.items[0]).toMatchObject({ text: "Resolve the blocker: Waiting for driver", state: "suggested" });
+    const brief = panelContent(null, "brief", [], overview());
+    expect(brief.items.map((i) => i.text)).toEqual(["Rover", "Maps a room."]);
+    expect(panelContent(session(), "next", [], overview({ next_action: { text: "x", reason: "", kind: "none", ref_id: null } })).items.some((i) => i.state === "suggested")).toBe(false);
+  });
+
+  it("draws project connections only for real relationships", () => {
+    const edges = connections(session(), "design", [], overview());
+    expect(edges).toContainEqual({ from: "decisions", to: "plan", kind: "constrains" });
+    expect(connections(session(), "design", [], overview({ decisions: [] })).some((e) => e.from === "decisions")).toBe(false);
+    const ops = connections(session(), "operations", [], overview());
+    expect(ops).toContainEqual({ from: "milestones", to: "next", kind: "drives" });
+    expect(connections(session(), "operations", [], overview({ next_action: { text: "t", reason: "", kind: "task", ref_id: null } })).some((e) => e.from === "milestones" && e.to === "next")).toBe(false);
   });
 });

@@ -16,6 +16,8 @@ pub struct Settings {
     pub routing: RoutingSettings,
     pub permissions: PermissionSettings,
     pub memory: MemorySettings,
+    /// Project records (brief, decisions, milestones, blockers) in conversations.
+    pub projects: ProjectSettings,
     /// The Knowledge Vault in conversations.
     pub vault: VaultSettings,
     /// Specialist agents Atlas can consult.
@@ -337,6 +339,25 @@ impl Default for MemorySettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
+pub struct ProjectSettings {
+    /// In a project conversation, send the project's records (brief, open decisions, goals,
+    /// milestones, blockers, open tasks, the suggested next step) with each request.
+    pub use_records_in_chat: bool,
+    /// Upper bound for that section, in characters.
+    pub max_record_chars: u32,
+    /// Atlas may save decisions, notes, milestones and blockers to a project by itself. These are
+    /// internal, reversible records shown in the project's activity; off: Atlas asks first.
+    pub atlas_may_record: bool,
+}
+
+impl Default for ProjectSettings {
+    fn default() -> Self {
+        Self { use_records_in_chat: true, max_record_chars: 3500, atlas_may_record: true }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
 pub struct SpecialistSettings {
     /// Atlas may consult specialists in a conversation (each specialist's tools still follow every
     /// permission and approval).
@@ -553,6 +574,7 @@ impl Settings {
             }
         };
         check("max_model_steps", l.max_model_steps, 1, 25)?;
+        check("projects.max_record_chars", self.projects.max_record_chars, 500, 12_000)?;
         check("max_tool_calls", l.max_tool_calls, 0, 50)?;
         check("request_timeout_secs", l.request_timeout_secs, 10, 1800)?;
         check("tool_timeout_secs", l.tool_timeout_secs, 1, 300)?;

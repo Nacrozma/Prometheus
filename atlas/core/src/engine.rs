@@ -449,6 +449,28 @@ impl Atlas {
         {
             system.push_str(&crate::orbit::system_section(&session));
         }
+        // Project continuity: the active project's own records (by reference, bounded), so a
+        // project can be resumed from what is recorded rather than from chat history alone.
+        if settings.projects.use_records_in_chat
+            && let Some(pr) = project.as_ref()
+            && let Ok(ov) = crate::projects::overview(&self.db, &pr.id, chrono::Local::now().date_naive())
+        {
+            let section = crate::projects::continuity_section(&ov, settings.projects.max_record_chars as usize);
+            system.push_str(&section);
+            crate::audit::event(
+                &self.db,
+                crate::audit::Event {
+                    kind: "project.records_used",
+                    resource: Some(&conv.id),
+                    project_id: Some(&pr.id),
+                    provider: Some(&route.provider.label),
+                    model: Some(&route.model),
+                    left_device: !route.provider.local,
+                    detail: serde_json::json!({ "chars": section.len(), "decisions": ov.decisions.iter().filter(|d| d.status == "open").count(), "milestones": ov.milestones.len(), "blockers": ov.blockers.iter().filter(|b| b.status == "open").count() }),
+                    ..Default::default()
+                },
+            );
+        }
         let rows = conversations::messages(&self.db, &conv.id)?;
         let history = conversations::to_history(&rows);
         let current_start = history.len().saturating_sub(1);

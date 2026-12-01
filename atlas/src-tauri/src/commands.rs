@@ -41,6 +41,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         trust_overview, trust_timeline, trust_export, trust_clear,
         specialists_overview, specialist_set_enabled, specialist_mission_start, specialist_mission_get, specialist_mission_cancel,
         projects_list, project_create, project_update, project_delete, project_export,
+        project_overview, project_set_brief, project_item_add, project_item_update, project_item_delete, orbit_set_project,
         file_share_pick, grants_list, grant_revoke,
         usage_summary, map_graph,
         export_all, backup_create, backup_inspect, backup_restore_confirm, credentials_remove_all,
@@ -839,10 +840,13 @@ fn orbit_sessions(state: State<'_, AppState>) -> R<Vec<orbit::SessionRow>> {
 }
 
 #[tauri::command]
-fn orbit_create(state: State<'_, AppState>, title: String, autonomy: String) -> R<orbit::Session> {
+fn orbit_create(state: State<'_, AppState>, title: String, autonomy: String, project_id: Option<String>) -> R<orbit::Session> {
     let mut s = orbit::new_session(&title, &autonomy);
-    let conv = state.atlas.create_conversation(None, &format!("ORBIT \u{b7} {}", s.title))?;
+    // A session started from a project lives in it: its conversation carries the project's
+    // instructions, memories and records.
+    let conv = state.atlas.create_conversation(project_id.as_deref(), &format!("ORBIT \u{b7} {}", s.title))?;
     s.conversation_id = Some(conv.id);
+    s.project_id = project_id;
     orbit::log(&mut s, "session.created", &title);
     orbit::save(&state.atlas.db, &mut s)?;
     Ok(s)
@@ -1014,6 +1018,30 @@ fn project_update(state: State<'_, AppState>, id: String, name: String, descript
     state.atlas.update_project(&id, &name, &description, &instructions, archived)
 }
 #[tauri::command]
+fn project_overview(state: State<'_, AppState>, id: String) -> R<atlas_core::projects::Overview> {
+    state.atlas.project_overview(&id)
+}
+#[tauri::command]
+fn project_set_brief(state: State<'_, AppState>, id: String, brief: String) -> R<atlas_core::projects::Project> {
+    state.atlas.project_set_brief(&id, &brief)
+}
+#[tauri::command]
+fn project_item_add(state: State<'_, AppState>, project_id: String, kind: atlas_core::projects::ItemKind, title: String, body: Option<String>, due_date: Option<String>) -> R<atlas_core::projects::ProjectItem> {
+    state.atlas.project_item_add(&project_id, kind, &title, body.as_deref().unwrap_or(""), due_date.as_deref())
+}
+#[tauri::command]
+fn project_item_update(state: State<'_, AppState>, id: String, patch: atlas_core::projects::ItemPatch) -> R<atlas_core::projects::ProjectItem> {
+    state.atlas.project_item_update(&id, patch)
+}
+#[tauri::command]
+fn project_item_delete(state: State<'_, AppState>, id: String) -> R<()> {
+    state.atlas.project_item_delete(&id)
+}
+#[tauri::command]
+fn orbit_set_project(state: State<'_, AppState>, id: String, project_id: Option<String>) -> R<orbit::Session> {
+    state.atlas.orbit_set_project(&id, project_id.as_deref())
+}
+#[tauri::command]
 fn project_delete(state: State<'_, AppState>, id: String) -> R<()> {
     state.atlas.delete_project(&id)
 }
@@ -1032,7 +1060,13 @@ async fn project_export(app: AppHandle, state: State<'_, AppState>, id: String) 
             .collect();
         cv.push(json!({"conversation": c, "messages": msgs}));
     }
-    let data = json!({"format": "atlas-project", "format_version": 1, "project": p, "memories": a.memories(Some(Some(&id)))?, "conversations": cv});
+    // format_version 2 (ATLAS 1.0) adds the project records and their history.
+    let data = json!({
+        "format": "atlas-project", "format_version": 2, "project": p,
+        "records": atlas_core::projects::items(&a.db, &id)?,
+        "record_history": atlas_core::projects::item_events(&a.db, &id, 500)?,
+        "memories": a.memories(Some(Some(&id)))?, "conversations": cv
+    });
     match save_file(&app, "Export project", &format!("{}.json", sanitize_file_name(&p.name)), "json").await? {
         Some(path) => {
             std::fs::write(&path, serde_json::to_string_pretty(&data)?)?;

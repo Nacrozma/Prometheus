@@ -175,6 +175,10 @@ pub struct Session {
     /// ORBIT workspace layout (environment, panel positions as fractions); bounded, owned by the UI.
     #[serde(default)]
     pub layout: serde_json::Value,
+    /// The Atlas project this session belongs to (schema 11). The `orbit_sessions.project_id`
+    /// column is the source of truth: deleting the project clears it, and `get` reads it back.
+    #[serde(default)]
+    pub project_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -184,6 +188,7 @@ pub struct SessionRow {
     pub updated_at: String,
     pub versions: u32,
     pub workflow_state: Option<String>,
+    pub project_id: Option<String>,
 }
 
 // ---------------------------------------------------------------- plans
@@ -716,6 +721,7 @@ pub fn new_session(title: &str, autonomy: &str) -> Session {
         reviewed: false,
         completed: false,
         layout: serde_json::Value::Null,
+        project_id: None,
     }
 }
 
@@ -723,28 +729,31 @@ pub fn save(db: &Db, s: &mut Session) -> Result<()> {
     s.updated_at = now();
     let data = serde_json::to_string(s).map_err(|e| AtlasError::Internal(e.to_string()))?;
     db.conn()?.execute(
-        "INSERT INTO orbit_sessions (id, title, updated_at, archived, data) VALUES (?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT(id) DO UPDATE SET title = excluded.title, updated_at = excluded.updated_at, archived = excluded.archived, data = excluded.data",
-        rusqlite::params![s.id, s.title, s.updated_at, s.archived as i64, data],
+        "INSERT INTO orbit_sessions (id, title, updated_at, archived, data, project_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(id) DO UPDATE SET title = excluded.title, updated_at = excluded.updated_at, archived = excluded.archived, data = excluded.data, project_id = excluded.project_id",
+        rusqlite::params![s.id, s.title, s.updated_at, s.archived as i64, data, s.project_id],
     )?;
     Ok(())
 }
 
 /// Load a session. A record that no longer parses is reported, not half-read.
 pub fn get(db: &Db, id: &str) -> Result<Session> {
-    let data: Option<String> = db.conn()?.query_row("SELECT data FROM orbit_sessions WHERE id = ?1", [id], |r| r.get(0)).optional()?;
-    let data = data.ok_or_else(|| AtlasError::NotFound("ORBIT session".into()))?;
-    serde_json::from_str(&data).map_err(|e| AtlasError::Storage(format!("this ORBIT session could not be read ({e})")))
+    let row: Option<(String, Option<String>)> =
+        db.conn()?.query_row("SELECT data, project_id FROM orbit_sessions WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    let (data, project_id) = row.ok_or_else(|| AtlasError::NotFound("ORBIT session".into()))?;
+    let mut s: Session = serde_json::from_str(&data).map_err(|e| AtlasError::Storage(format!("this ORBIT session could not be read ({e})")))?;
+    s.project_id = project_id;
+    Ok(s)
 }
 
 pub fn list(db: &Db) -> Result<Vec<SessionRow>> {
     let conn = db.conn()?;
-    let mut st = conn.prepare("SELECT data FROM orbit_sessions WHERE archived = 0 ORDER BY updated_at DESC LIMIT 200")?;
-    let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+    let mut st = conn.prepare("SELECT data, project_id FROM orbit_sessions WHERE archived = 0 ORDER BY updated_at DESC LIMIT 200")?;
+    let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?;
     let mut out = vec![];
-    for data in rows.flatten() {
+    for (data, project_id) in rows.flatten() {
         if let Ok(s) = serde_json::from_str::<Session>(&data) {
-            out.push(SessionRow { id: s.id, title: s.title, updated_at: s.updated_at, versions: s.versions.len() as u32, workflow_state: s.workflow.map(|w| w.state) });
+            out.push(SessionRow { id: s.id, title: s.title, updated_at: s.updated_at, versions: s.versions.len() as u32, workflow_state: s.workflow.map(|w| w.state), project_id });
         }
     }
     Ok(out)

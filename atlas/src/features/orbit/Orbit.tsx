@@ -89,6 +89,7 @@ type Line = { who: "You" | "Atlas" | "ORBIT"; text: string; tone?: "warn" | "err
 
 export function OrbitPage() {
   const sessions = useAtlasQuery("orbit_sessions", api.orbitSessions, []);
+  const projects = useAtlasQuery("orbit_projects", () => api.projects(false), ["projects"]);
   const [session, setSession] = useState<OrbitSession | null>(null);
   const [view, setView] = useState<"orbit" | "outline">("orbit");
   const [tab, setTab] = useState<"talk" | "step" | "versions">("talk");
@@ -458,6 +459,29 @@ export function OrbitPage() {
         <Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => void newSession()}>
           New session
         </Button>
+        {session && (
+          <Select
+            aria-label="Project for this ORBIT session"
+            title="The project this session belongs to: its records appear in the Milestones and Decisions panels, and the conversation carries the project's instructions and records."
+            value={session.project_id ?? ""}
+            onChange={(e) =>
+              void api
+                .orbitSetProject(session.id, e.target.value || null)
+                .then((s) => (setSession(s), sessions.reload()))
+                .catch(fail)
+            }
+            className="w-48"
+          >
+            <option value="">No project</option>
+            {(projects.data ?? [])
+              .filter((p) => !p.archived || p.id === session.project_id)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </Select>
+        )}
         <div className="ml-auto flex items-center gap-2">
           <label className="text-xs text-text-3" htmlFor="orbit-autonomy">
             Autonomy

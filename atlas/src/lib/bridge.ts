@@ -223,7 +223,8 @@ export const api = {
 
   // ORBIT: every action is checked by the core (atlas_core::orbit); the UI never writes a session.
   orbitSessions: () => call("orbit_sessions", {}, z.array(S.OrbitRowSchema)),
-  orbitCreate: (title: string, autonomy: string) => call("orbit_create", { title, autonomy }, S.OrbitSessionSchema),
+  orbitCreate: (title: string, autonomy: string, projectId: string | null = null) => call("orbit_create", { title, autonomy, projectId }, S.OrbitSessionSchema),
+  orbitSetProject: (id: string, projectId: string | null) => call("orbit_set_project", { id, projectId }, S.OrbitSessionSchema),
   orbitGet: (id: string) => call("orbit_get", { id }, S.OrbitSessionSchema),
   orbitApply: (id: string, action: Record<string, unknown>) => call("orbit_apply", { id, action }, S.OrbitResultSchema),
   orbitPropose: (id: string) => call("orbit_propose", { id }, S.OrbitResultSchema),
@@ -280,6 +281,13 @@ export const api = {
     call("project_update", { id, name, description, instructions, archived }, S.ProjectSchema),
   deleteProject: (id: string) => call("project_delete", { id }, Void),
   exportProject: (id: string) => call("project_export", { id }, Opt(z.string())),
+  projectOverview: (id: string) => call("project_overview", { id }, S.ProjectOverviewSchema),
+  projectSetBrief: (id: string, brief: string) => call("project_set_brief", { id, brief }, S.ProjectSchema),
+  projectItemAdd: (projectId: string, kind: S.ProjectItemKind, title: string, body = "", dueDate: string | null = null) =>
+    call("project_item_add", { projectId, kind, title, body, dueDate }, S.ProjectItemSchema),
+  projectItemUpdate: (id: string, patch: { title?: string; body?: string; due_date?: string; clear_due_date?: boolean; status?: S.ProjectItem["status"] }) =>
+    call("project_item_update", { id, patch }, S.ProjectItemSchema),
+  projectItemDelete: (id: string) => call("project_item_delete", { id }, Void),
 
   shareFile: () => call("file_share_pick", {}, Opt(S.GrantSchema)),
   grants: () => call("grants_list", {}, z.array(S.GrantSchema)),

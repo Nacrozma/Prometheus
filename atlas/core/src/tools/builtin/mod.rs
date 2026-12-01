@@ -5,6 +5,7 @@ pub mod data;
 pub mod files;
 pub mod forge_tools;
 pub mod memory_tools;
+pub mod project_tools;
 pub mod planner;
 pub mod sibling_tools;
 pub mod specialist_tools;
@@ -66,6 +67,8 @@ pub fn register_all(reg: &ToolRegistry) -> crate::error::Result<()> {
         Arc::new(system::TaskStatus::new()),
         Arc::new(memory_tools::SearchMemory::new()),
         Arc::new(memory_tools::SaveMemory::new()),
+        Arc::new(project_tools::Overview::new()),
+        Arc::new(project_tools::Record::new()),
         Arc::new(vault_tools::SearchVault::new()),
         Arc::new(specialist_tools::Consult::new()),
         Arc::new(web::WebSearch::new()),

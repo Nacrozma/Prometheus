@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Download, FolderKanban, MessageSquarePlus, Pencil, Plus, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowRight, Download, FolderKanban, MessageSquarePlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { newConversation } from "@/app/CommandPalette";
@@ -8,6 +8,7 @@ import { api, AtlasError } from "@/lib/bridge";
 import { relativeTime } from "@/lib/format";
 import { useAtlasQuery } from "@/lib/query";
 import type { Project } from "@/lib/schemas";
+import { ProjectWorkspace } from "./ProjectWorkspace";
 
 function ProjectDialog({ open, onOpenChange, project }: { open: boolean; onOpenChange: (v: boolean) => void; project?: Project }) {
   const [name, setName] = useState(project?.name ?? "");
@@ -57,7 +58,7 @@ function ProjectDialog({ open, onOpenChange, project }: { open: boolean; onOpenC
   );
 }
 
-function ProjectCard({ p }: { p: Project }) {
+function ProjectCard({ p, onOpen }: { p: Project; onOpen: () => void }) {
   const [edit, setEdit] = useState(false);
   const [del, setDel] = useState(false);
   const act = async (fn: () => Promise<unknown>, ok?: string) => {
@@ -73,17 +74,20 @@ function ProjectCard({ p }: { p: Project }) {
       <div className="flex items-start gap-3">
         <div className="grid size-10 shrink-0 place-items-center rounded-md border border-line-2 bg-accent-softer text-accent"><FolderKanban className="size-5" aria-hidden /></div>
         <div className="min-w-0 flex-1">
-          <h3 className="flex items-center gap-2 font-semibold">{p.name} {p.archived && <Badge>archived</Badge>}</h3>
+          <h3 className="flex items-center gap-2 font-semibold">
+            <button className="text-left hover:text-accent" onClick={onOpen}>{p.name}</button> {p.archived && <Badge>archived</Badge>}
+          </h3>
           <p className="text-xs text-text-3">Updated {relativeTime(p.updated_at)}</p>
         </div>
       </div>
-      {p.description && <p className="line-clamp-3 text-sm text-text-2">{p.description}</p>}
+      {(p.brief || p.description) && <p className="line-clamp-3 text-sm text-text-2">{p.brief || p.description}</p>}
       {p.instructions && <p className="line-clamp-2 rounded-sm bg-bg-1 px-2 py-1.5 text-xs text-text-3"><strong className="text-text-2">Instructions: </strong>{p.instructions}</p>}
       <div className="flex gap-4 text-xs text-text-3">
         <span>{p.conversation_count} conversations</span>
         <span>{p.memory_count} memories</span>
       </div>
       <div className="mt-auto flex flex-wrap gap-2 pt-1">
+        <Button size="sm" variant="primary" icon={<ArrowRight className="size-3.5" aria-hidden />} onClick={onOpen}>Open</Button>
         <Button size="sm" variant="subtle" icon={<MessageSquarePlus className="size-3.5" aria-hidden />} onClick={() => newConversation(p.id)} disabled={p.archived}>New chat</Button>
         <Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" aria-hidden />} onClick={() => setEdit(true)}>Edit</Button>
         <Button size="sm" variant="ghost" icon={p.archived ? <ArchiveRestore className="size-3.5" aria-hidden /> : <Archive className="size-3.5" aria-hidden />} onClick={() => act(() => api.updateProject(p.id, p.name, p.description, p.instructions, !p.archived), p.archived ? "Restored" : "Archived")}>
@@ -97,7 +101,7 @@ function ProjectCard({ p }: { p: Project }) {
         open={del}
         onOpenChange={setDel}
         title={`Delete “${p.name}”?`}
-        body={<p>The project and its <strong>{p.memory_count} project memories</strong> are permanently deleted. Its {p.conversation_count} conversations are kept and moved out of the project.</p>}
+        body={<p>The project, its <strong>{p.memory_count} project memories</strong> and its records (brief, milestones, decisions, notes) are permanently deleted. Its {p.conversation_count} conversations, its tasks and ORBIT sessions are kept and moved out of the project.</p>}
         confirmLabel="Delete project"
         danger
         typeToConfirm={p.memory_count > 0 ? "DELETE" : undefined}
@@ -110,14 +114,16 @@ function ProjectCard({ p }: { p: Project }) {
 export function ProjectsPage() {
   const [archived, setArchived] = useState(false);
   const [create, setCreate] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   const projects = useAtlasQuery("projects-all", () => api.projects(true), ["projects", "conversations", "memory"]);
   const list = (projects.data ?? []).filter((p) => archived || !p.archived);
+  if (openId && (projects.data === undefined || projects.data?.some((p) => p.id === openId))) return <ProjectWorkspace id={openId} onBack={() => setOpenId(null)} />;
   return (
     <div className="h-full overflow-y-auto">
       <PageHeader
         eyebrow="Workspaces"
         title="Projects"
-        subtitle="Group conversations, memories and standing instructions around something you're working on."
+        subtitle="Persistent workspaces: a brief, milestones, decisions, tasks and conversations that Atlas resumes from."
         actions={
           <>
             <label className="flex items-center gap-2 text-xs text-text-2"><Switch checked={archived} onChange={setArchived} label="Show archived projects" /> Show archived</label>
@@ -129,7 +135,7 @@ export function ProjectsPage() {
         {projects.loading && !projects.data ? (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"><Skeleton className="h-52" /><Skeleton className="h-52" /></div>
         ) : list.length ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{list.map((p) => <ProjectCard key={p.id} p={p} />)}</div>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{list.map((p) => <ProjectCard key={p.id} p={p} onOpen={() => setOpenId(p.id)} />)}</div>
         ) : (
           <EmptyState icon={<FolderKanban className="size-5" aria-hidden />} title="No projects yet" body="Create a project for a trip, a thesis, a renovation — anything with its own context." action={<Button variant="primary" onClick={() => setCreate(true)}>Create a project</Button>} />
         )}

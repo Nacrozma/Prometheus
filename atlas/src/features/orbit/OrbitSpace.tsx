@@ -7,7 +7,7 @@
  * is hidden and under reduced motion (a single still frame is drawn). Panels are DOM (accessible, keyboard
  * reachable) and show only real session data. Layout is saved in the session through the core (set_layout).
  */
-import { Activity, ArrowRight, ChevronDown, CircleHelp, FileText, Folder, Lightbulb, ListChecks, Maximize2, MessageSquare, Mic, Minimize2, Network, Search, Settings2, ShieldCheck, TriangleAlert, Workflow, X, type LucideIcon } from "lucide-react";
+import { Activity, ArrowRight, ChevronDown, CircleHelp, FileText, Flag, Folder, Gavel, Lightbulb, ListChecks, Maximize2, MessageSquare, Mic, Minimize2, Network, Search, Settings2, ShieldCheck, TriangleAlert, Workflow, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "@/components/Emblem";
 import { api } from "@/lib/bridge";
@@ -125,6 +125,8 @@ const PANEL_LOOK: Record<PanelKey, [string, LucideIcon]> = {
   research: ["125,243,255", Search],
   questions: ["170,210,240", CircleHelp],
   risks: ["255,170,90", TriangleAlert],
+  milestones: ["110,230,200", Flag],
+  decisions: ["140,190,255", Gavel],
 };
 
 function chamferPath(w: number, h: number, k = CHAMFER) {
@@ -133,7 +135,7 @@ function chamferPath(w: number, h: number, k = CHAMFER) {
 
 /** The immersive title: "Projects / ‹project›" over a gently curved track of the real stages; click (or arrow
  * keys + Enter) to go where a stage's work happens. */
-function StageTrack({ title, list, onGo }: { title: string; list: ReturnType<typeof stages>; onGo: (k: StageKey) => void }) {
+function StageTrack({ title, project, list, onGo }: { title: string; project?: string; list: ReturnType<typeof stages>; onGo: (k: StageKey) => void }) {
   const [w, setW] = useState(640);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -152,7 +154,7 @@ function StageTrack({ title, list, onGo }: { title: string; list: ReturnType<typ
   return (
     <div ref={ref} className="pointer-events-auto absolute left-1/2 top-1.5 h-[76px] -translate-x-1/2" style={{ width: "min(760px, calc(100% - 520px))", minWidth: 320 }}>
       <div className="truncate text-center text-[15px] font-semibold">
-        <span className="text-text-3">Projects&nbsp;&nbsp;/&nbsp;&nbsp;</span>
+        <span className="text-text-3">{project ? <>{project}&nbsp;&nbsp;/&nbsp;&nbsp;</> : <>Projects&nbsp;&nbsp;/&nbsp;&nbsp;</>}</span>
         <span className="text-text-1">{title || "New project"}</span>
       </div>
       <svg className="absolute inset-0 overflow-visible" width={w} height={76} aria-hidden>
@@ -211,6 +213,10 @@ export function OrbitSpace({ session, coreState, provisional, speaking, onAct, o
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 900, h: 600 });
   const grants = useAtlasQuery("orbit_grants", api.grants, []);
+  // The session's project (if any): its real records feed the Milestones / Decisions panels and the next step.
+  const projectId = session?.project_id ?? null;
+  const projectQ = useAtlasQuery(`orbit_project_${projectId ?? "none"}`, () => (projectId ? api.projectOverview(projectId) : Promise.resolve(null)), ["projects", "todos"]);
+  const project = projectId ? (projectQ.data ?? null) : null;
   const fxRef = useRef<Effect[]>([]);
   const prev = useRef<OrbitSession | null>(null);
   const play = useCallback((cue: string) => fx.sound && !speaking && playCue(cue, fx.volume), [fx.sound, fx.volume, speaking]);
@@ -255,7 +261,7 @@ export function OrbitSpace({ session, coreState, provisional, speaking, onAct, o
 
   const rects = panelRects(local, env);
   const panelIds = ENVIRONMENTS[env].panels;
-  const contents: Record<string, Content> = Object.fromEntries(panelIds.map((p) => [p, panelContent(session, p, grants.data ?? [])]));
+  const contents: Record<string, Content> = Object.fromEntries(panelIds.map((p) => [p, panelContent(session, p, grants.data ?? [], project)]));
   if (!activePlanExists(session) && (provisional.title || provisional.brief || provisional.ideas?.length || provisional.phases.length)) {
     if (contents.brief && provisional.title) contents.brief = { ...contents.brief, items: [{ text: provisional.title, sub: "", state: "title", ref: "" }, ...(provisional.brief ? [{ text: provisional.brief, sub: "Brief", state: "", ref: "" }] : [])], empty: "" };
     if (contents.ideas && provisional.ideas?.length) contents.ideas = { ...contents.ideas, items: provisional.ideas.map((x) => ({ text: x, sub: "idea", state: "", ref: "" })), empty: "" };
@@ -275,7 +281,7 @@ export function OrbitSpace({ session, coreState, provisional, speaking, onAct, o
     [size, top, bandH],
   );
   const placed = Object.fromEntries(panelIds.map((p) => [p, px(rects[p])])) as Record<PanelKey, { x: number; y: number; w: number; h: number }>;
-  const edges = connections(session, env, grants.data ?? []).filter((e) => !rects[e.to]?.hidden && (e.from === "core" || !rects[e.from]?.hidden));
+  const edges = connections(session, env, grants.data ?? [], project).filter((e) => !rects[e.to]?.hidden && (e.from === "core" || !rects[e.from]?.hidden));
 
   // persist layout (debounced) through the core
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -783,7 +789,7 @@ export function OrbitSpace({ session, coreState, provisional, speaking, onAct, o
               <span className="text-accent-strong">●</span>&nbsp; {hud.status.toUpperCase()}
               <span className="text-text-3"> · {stageList.find((x) => x.state === "current")?.name ?? "Complete"} stage</span>
             </div>
-            <StageTrack title={title} list={stageList} onGo={goStage} />
+            <StageTrack title={title} project={project?.project.name} list={stageList} onGo={goStage} />
             <div className="pointer-events-auto absolute right-3.5 top-3 flex gap-1.5">
               <div className="relative">
                 <button className={pill} onClick={() => setEnvMenu((v) => !v)} aria-expanded={envMenu} aria-label="ORBIT environment">
