@@ -74,6 +74,12 @@ jobs:
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Set-Content -Encoding ascii "$out\SHA256SUMS.txt"
           Get-Content "$out\SHA256SUMS.txt"
+      # Uploaded before the gates so a failing gate can be re-run on this exact installer
+      # (atlas-install-gates); publishing still needs this whole job, gates included, to pass.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release/*
       - name: Install, upgrade and uninstall gates
         shell: pwsh
         env:
@@ -91,10 +97,6 @@ jobs:
           name: install-gate-reports
           path: gate-reports/*
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-windows
-          path: release/*
 
   publish:
     needs: windows

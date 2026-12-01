@@ -1,0 +1,53 @@
+# Re-runs only the ATLAS install, upgrade and uninstall gates against the installer built by an earlier
+# atlas-release run (its "release-windows" artifact). Publishes nothing.
+name: atlas-install-gates
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "atlas-release run id whose installer to test"
+        required: true
+      version:
+        description: "Version of that installer"
+        required: true
+        default: "1.0.0"
+      previous_tag:
+        description: "Published release to upgrade from"
+        required: true
+        default: "atlas-v0.7.0"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  gates:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: atlas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: release
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Install, upgrade and uninstall gates
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ inputs.previous_tag }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          pwsh -NoProfile -File tests/release/install-gates.ps1 `
+            -Setup "$env:GITHUB_WORKSPACE\release\ATLAS-Co-Pilot-Setup-x64.exe" `
+            -PreviousTag $env:PREVIOUS -Version $env:VERSION `
+            -OutDir "$env:GITHUB_WORKSPACE\gate-reports"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: install-gate-reports
+          path: gate-reports/*
+          if-no-files-found: ignore

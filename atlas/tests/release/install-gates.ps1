@@ -27,6 +27,14 @@ function Get-Installed {
   return $keys | Select-Object -First 1
 }
 
+# Registry paths may be wrapped in quotes (Tauri's NSIS installer quotes InstallLocation) and
+# UninstallString may carry arguments: take the first quoted part, or the whole value.
+function Unquote([string] $v) {
+  if (-not $v) { return $v }
+  if ($v -match '^\s*"([^"]+)"') { return $Matches[1] }
+  return $v.Trim()
+}
+
 function Stop-Atlas {
   Get-Process | Where-Object { $_.Path -and $_.Path -like '*ATLAS Co-Pilot*' } | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 2
@@ -40,8 +48,8 @@ function Install-Atlas($exe, $expectVersion) {
   $k = Get-Installed
   if (-not $k) { Fail 'no uninstall entry after installing' }
   if ($k.DisplayVersion -ne $expectVersion) { Fail "installed version is '$($k.DisplayVersion)', expected $expectVersion" }
-  $dir = $k.InstallLocation
-  if (-not $dir) { $dir = Split-Path ($k.UninstallString.Trim('"')) }
+  $dir = Unquote $k.InstallLocation
+  if (-not $dir) { $dir = Split-Path (Unquote $k.UninstallString) }
   $bin = Get-ChildItem $dir -Filter *.exe | Where-Object { $_.Name -notmatch 'uninstall' } | Select-Object -First 1
   if (-not $bin) { Fail "no program found in $dir" }
   Say "installed $($k.DisplayVersion) at $dir ($($bin.Name))"
@@ -51,7 +59,7 @@ function Install-Atlas($exe, $expectVersion) {
 function Uninstall-Atlas($bin) {
   $k = Get-Installed
   if (-not $k) { Fail 'nothing to uninstall' }
-  $u = $k.UninstallString.Trim('"')
+  $u = Unquote $k.UninstallString
   Say "uninstall with $u /S"
   Start-Process $u -ArgumentList '/S' -Wait | Out-Null
   # The NSIS uninstaller re-launches itself from a temporary copy, so wait for the result.
