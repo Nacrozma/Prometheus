@@ -5,15 +5,29 @@
 Rendered by the visual QA harnesses (`tests/visual/project-shots.mjs`, `tests/visual/orbit-shots.mjs`): the real
 pages in Chromium, with sample records answering the app's own calls. They show layout, not live backend behaviour.
 
-| Screen | File |
+**Project workspace** — brief, suggested next step with progress, blockers, milestones, tasks, decisions, ORBIT
+sessions, notes and activity:
+
+![Project workspace](screenshots/projects-02-workspace.png)
+
+**Projects list** and the **empty state**:
+
+| | |
 |---|---|
-| Projects list | `screenshots/projects-01-list.png` |
-| Project workspace (1440×900) | `screenshots/projects-02-workspace.png` |
-| Project workspace, whole page | `screenshots/projects-03-workspace-full.png` |
-| Project workspace at 1280×800 | `screenshots/projects-04-workspace-1280x800.png` |
-| No projects yet | `screenshots/projects-05-empty.png` |
-| ORBIT Design mode in a project: Milestones and Decisions panels, "constrains" link | `screenshots/orbit-09-project-design.png` |
-| ORBIT immersive, Operations, in a project | `screenshots/orbit-10-project-immersive.png` |
+| ![Projects list](screenshots/projects-01-list.png) | ![No projects yet](screenshots/projects-05-empty.png) |
+
+**ORBIT in a project** — Design mode with the project's Milestones and Decisions panels (and the "constrains"
+link), and the immersive Operations view where the project's blocker drives the next step:
+
+| | |
+|---|---|
+| ![ORBIT Design mode in a project](screenshots/orbit-09-project-design.png) | ![ORBIT immersive in a project](screenshots/orbit-10-project-immersive.png) |
+
+The whole workspace page and the 1280×800 layout:
+
+| | |
+|---|---|
+| ![Whole workspace page](screenshots/projects-03-workspace-full.png) | ![Workspace at 1280×800](screenshots/projects-04-workspace-1280x800.png) |
 
 ## Earlier versions
 

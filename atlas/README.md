@@ -15,6 +15,16 @@ tools, and shows everything it can reach on a live **Atlas Map**.
 > New in 0.7.0: the **ORBIT universe** — a living electric-blue command environment with a particle-torus core, curved connections, chamfered panels with real actions and a full-screen heads-up layer (it also fixes ORBIT freezing with a session open in 0.5.0; 0.6.0 was never published). New in 0.5.0: **ORBIT** (plan out loud with Atlas around the voice ring), Tasks with reminders and a scheduler,
 > Command Center and daily briefing, Focus, recap, Knowledge Vault, specialists — see [CHANGELOG](CHANGELOG.md).
 
+### New in 1.0: project workspaces
+
+![Project workspace](docs/screenshots/projects-02-workspace.png)
+
+| ORBIT in a project | Immersive ORBIT with the project's milestones |
+|---|---|
+| ![ORBIT Design mode in a project](docs/screenshots/orbit-09-project-design.png) | ![ORBIT immersive in a project](docs/screenshots/orbit-10-project-immersive.png) |
+
+More: [what's new, in pictures](docs/WHATS_NEW_SCREENSHOTS.md).
+
 ![Atlas Map](docs/screenshots/09-map-inspector.png)
 
 | | |

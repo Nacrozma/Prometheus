@@ -789,7 +789,7 @@ export function OrbitSpace({ session, coreState, provisional, speaking, onAct, o
               <span className="text-accent-strong">●</span>&nbsp; {hud.status.toUpperCase()}
               <span className="text-text-3"> · {stageList.find((x) => x.state === "current")?.name ?? "Complete"} stage</span>
             </div>
-            <StageTrack title={title} project={project?.project.name} list={stageList} onGo={goStage} />
+            <StageTrack title={title} project={project && project.project.name !== title ? project.project.name : undefined} list={stageList} onGo={goStage} />
             <div className="pointer-events-auto absolute right-3.5 top-3 flex gap-1.5">
               <div className="relative">
                 <button className={pill} onClick={() => setEnvMenu((v) => !v)} aria-expanded={envMenu} aria-label="ORBIT environment">

@@ -14,7 +14,7 @@ declare global {
   }
 }
 const empty = new URLSearchParams(location.search).get("empty") === "1";
-const second = { ...sampleProject, id: "p2", name: "Kitchen renovation", brief: "", description: "Quotes, layout and a budget for the new kitchen.", conversation_count: 2, memory_count: 0 };
+const second = { ...sampleProject, id: "p2", name: "Kitchen renovation", brief: "", instructions: "", description: "Quotes, layout and a budget for the new kitchen.", conversation_count: 2, memory_count: 0 };
 let cb = 0;
 window.__TAURI_INTERNALS__ = {
   transformCallback: () => ++cb,
