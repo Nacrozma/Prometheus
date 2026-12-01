@@ -165,6 +165,10 @@ async fn local_write_requires_approval_and_runs_once_approved() {
     let d = h.atlas.task_detail(&r.task_id.unwrap()).unwrap();
     assert_eq!(d.approvals[0].status, "consumed");
     assert_eq!(d.steps[0].output.as_ref().unwrap()["verified"], true);
+    // The approval said what approving and declining mean, from the tool's class (local write).
+    let f = &d.approvals[0].facts;
+    assert_eq!((f.class.as_str(), f.reversibility.as_str(), f.network), ("local_write", "reversible", false));
+    assert!(f.if_approved.contains("exactly this action, once") && f.if_rejected.starts_with("Nothing is done"));
 }
 
 #[tokio::test]

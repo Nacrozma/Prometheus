@@ -280,6 +280,9 @@ export const ApprovalSchema = z.object({
   tool_id: z.string(),
   action_hash: z.string(),
   preview: PreviewSchema,
+  facts: z
+    .object({ class: z.string(), reversibility: z.string(), network: z.boolean(), if_approved: z.string(), if_rejected: z.string() })
+    .default({ class: "", reversibility: "", network: false, if_approved: "", if_rejected: "" }),
   status: z.string(),
   created_at: z.string(),
   decided_at: z.string().nullable(),

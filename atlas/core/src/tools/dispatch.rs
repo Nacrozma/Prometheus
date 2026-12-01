@@ -167,7 +167,8 @@ impl Dispatcher {
             Decision::Allow => {}
             Decision::Ask => {
                 let preview = tool.preview_in(input, ctx);
-                let id = match approvals::create(&self.db, task_id, step_id, tool_id, hash, &preview) {
+                let facts = approvals::facts_for(d.permission, d.network, live.limits.approval_timeout_secs);
+                let id = match approvals::create_with_facts(&self.db, task_id, step_id, tool_id, hash, &preview, &facts) {
                     Ok(id) => id,
                     Err(e) => return failed(tool_id, None, "failed", e.to_string()),
                 };

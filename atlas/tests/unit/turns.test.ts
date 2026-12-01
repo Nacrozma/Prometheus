@@ -9,6 +9,7 @@ const approval = {
   tool_id: "files.create",
   action_hash: "h",
   preview: { action: "Create", target: "a.md", details: "", consequences: "" },
+  facts: { class: "", reversibility: "", network: false, if_approved: "", if_rejected: "" },
   status: "pending",
   created_at: "",
   decided_at: null,

@@ -27,7 +27,13 @@ export function ApprovalCard({ approval, compact = false }: { approval: Approval
       setBusy(null);
     }
   };
-  const { preview } = approval;
+  const { preview, facts } = approval;
+  const reversibility: Record<string, [string, string]> = {
+    read_only: ["Nothing changes", "text-text-2"],
+    reversible: ["Yes — it can be undone or deleted afterwards", "text-text-2"],
+    may_not_be_reversible: ["Not necessarily — it may not be undoable", "text-warn font-medium"],
+  };
+  const rev = reversibility[facts.reversibility];
   return (
     <section
       aria-label={`Approval needed: ${preview.action}`}
@@ -56,6 +62,20 @@ export function ApprovalCard({ approval, compact = false }: { approval: Approval
           <>
             <dt className="text-text-3">What happens</dt>
             <dd className="text-text-2">{preview.consequences}</dd>
+          </>
+        )}
+        {rev && (
+          <>
+            <dt className="text-text-3">Reversible</dt>
+            <dd className={rev[1]}>{rev[0]}</dd>
+          </>
+        )}
+        {!compact && facts.if_approved && (
+          <>
+            <dt className="text-text-3">If you approve</dt>
+            <dd className="text-text-2">{facts.if_approved}</dd>
+            <dt className="text-text-3">If you decline</dt>
+            <dd className="text-text-2">{facts.if_rejected}</dd>
           </>
         )}
         <dt className="text-text-3">Tool</dt>
