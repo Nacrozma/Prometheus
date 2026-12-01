@@ -9,6 +9,14 @@ on:
         description: "Release tag (atlas-v<version>)"
         required: true
         default: "atlas-v0.1.0"
+      previous_tag:
+        description: "Published release to upgrade from in the install gates"
+        required: true
+        default: "atlas-v0.7.0"
+      publish:
+        description: "Publish the release (off: build and run every gate only)"
+        type: boolean
+        default: true
   push:
     tags: ["atlas-v*"]
 
@@ -36,6 +44,14 @@ jobs:
         with:
           workspaces: atlas
       - run: pnpm install --frozen-lockfile
+      - name: The tag matches the app version
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          P=$(node -p "require('./package.json').version")
+          [ "atlas-v$V" = "$TAG" ] && [ "$P" = "$V" ] || { echo "tag $TAG, tauri.conf.json $V, package.json $P must agree" >&2; exit 1; }
       - name: Checks before release
         run: |
           pnpm typecheck
@@ -58,6 +74,23 @@ jobs:
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Set-Content -Encoding ascii "$out\SHA256SUMS.txt"
           Get-Content "$out\SHA256SUMS.txt"
+      - name: Install, upgrade and uninstall gates
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          PREVIOUS: ${{ inputs.previous_tag || 'atlas-v0.7.0' }}
+        run: |
+          pwsh -NoProfile -File tests/release/install-gates.ps1 `
+            -Setup "$env:GITHUB_WORKSPACE\release\ATLAS-Co-Pilot-Setup-x64.exe" `
+            -PreviousTag $env:PREVIOUS -Version ($env:TAG -replace '^atlas-v', '') `
+            -OutDir "$env:GITHUB_WORKSPACE\gate-reports"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: install-gate-reports
+          path: gate-reports/*
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows
@@ -65,6 +98,7 @@ jobs:
 
   publish:
     needs: windows
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -84,6 +118,8 @@ jobs:
           {
             echo "ATLAS Co-Pilot ${VERSION} for Windows 10/11 (64-bit)."
             echo
+            # Hand-written notes for this version, when the repository has them.
+            if [ -f "atlas/docs/releases/ATLAS_${VERSION}.md" ]; then cat "atlas/docs/releases/ATLAS_${VERSION}.md"; echo; fi
             echo "**Install:** download \`ATLAS-Co-Pilot-Setup-x64.exe\` below and run it."
             echo "Full instructions: [INSTALL.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/INSTALL.md)"
             echo
@@ -95,8 +131,9 @@ jobs:
             echo '```'
           } > notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release/* --clobber
-            gh release edit "$TAG" --notes-file notes.md
+            # A published release is never altered or re-uploaded: use a new version number.
+            echo "release $TAG already exists; it is left unchanged" >&2
+            exit 1
           else
             gh release create "$TAG" release/* --title "ATLAS Co-Pilot ${VERSION}" --notes-file notes.md --target "$GITHUB_SHA"
           fi

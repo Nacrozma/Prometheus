@@ -2,6 +2,7 @@
 //! command surface, and delegates every operation to `atlas-core`, the trusted core.
 
 mod commands;
+mod selfcheck;
 #[cfg(feature = "e2e")]
 mod e2e;
 pub mod presence;
@@ -50,6 +51,12 @@ fn navigation_allowed(url: &tauri::Url) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // `--self-check <report.json>`: verify the data folder and exit before anything else starts
+    // (no window, tray, shortcut or background work; never reads credentials).
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(report) = selfcheck::requested(&args) {
+        std::process::exit(selfcheck::run(&report, env!("CARGO_PKG_VERSION")));
+    }
     let builder = tauri::Builder::default();
     // A second launch brings the running Atlas forward instead of starting another copy
     // (two copies would share one database and one tray icon). Must be the first plugin.
