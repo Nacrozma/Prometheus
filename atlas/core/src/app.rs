@@ -1041,6 +1041,9 @@ impl Atlas {
     pub fn project_overview(&self, id: &str) -> Result<projects::Overview> {
         projects::overview(&self.db, id, chrono::Local::now().date_naive())
     }
+    pub fn project_summaries(&self, limit: usize) -> Result<Vec<projects::Summary>> {
+        projects::summaries(&self.db, limit, chrono::Local::now().date_naive())
+    }
     pub fn project_set_brief(&self, id: &str, brief: &str) -> Result<projects::Project> {
         let p = projects::set_brief(&self.db, id, brief, "user")?;
         notify(&self.bus, Topic::Projects, Some(id));

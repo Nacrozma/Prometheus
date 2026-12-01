@@ -1,5 +1,5 @@
 import { PrometheusAvatar } from "@/features/siblings/avatar/PrometheusAvatar";
-import { Activity, ArrowRight, Bell, Brain, CalendarClock, Check, History, ListTodo, MessageSquarePlus, PauseCircle, Plug, ShieldAlert, SlidersHorizontal, Sparkles, Target, Volume2, Wrench, X } from "lucide-react";
+import { Activity, ArrowRight, Bell, Brain, CalendarClock, Check, FolderKanban, History, ListTodo, MessageSquarePlus, PauseCircle, Plug, ShieldAlert, SlidersHorizontal, Sparkles, Target, Volume2, Wrench, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { newConversation } from "@/app/CommandPalette";
@@ -137,6 +137,7 @@ function RecapCard({ r }: { r: Recap }) {
 
 const HOME_PARTS: [keyof Settings["home"], string][] = [
   ["show_briefing", "Today's briefing"],
+  ["show_projects", "Active projects and their next step"],
   ["show_missions", "Active missions"],
   ["show_conversations", "Recent conversations"],
   ["show_accomplished", "Recently finished"],
@@ -152,6 +153,7 @@ export function HomePage() {
   const providers = useAtlasQuery("providers", api.providers, ["providers"]);
   const tools = useAtlasQuery("tools", api.tools, ["registry", "settings"]);
   const memories = useAtlasQuery("memories", () => api.memories("all"), ["memory"]);
+  const projects = useAtlasQuery("home-projects", () => api.projectSummaries(4), ["projects", "todos"]);
   const runs = useAtlasQuery("recent-tasks", () => api.tasks(null, 6), ["tasks"]);
   const siblings = useAtlasQuery("siblings", api.siblings, ["siblings"]);
   const voice = useVoice();
@@ -299,6 +301,27 @@ export function HomePage() {
             {b && b.notes.length > 0 && <p className="mt-3 text-[0.6875rem] text-text-3">{b.notes.join(" ")}</p>}
           </Card>
 
+          {home?.show_projects !== false && projects.data && projects.data.length > 0 && (
+            <Card title="Projects" icon={FolderKanban} action={<button className="text-xs text-text-3 hover:text-text-1" onClick={() => ui.navigate("projects")}>All projects</button>}>
+              <ul className="divide-y divide-[color:var(--line-1)]">
+                {projects.data.map((p) => (
+                  <li key={p.id}>
+                    <button onClick={() => ui.navigate("projects")} className="block w-full py-2.5 text-left hover:text-accent-strong">
+                      <span className="flex items-center gap-2 text-sm">
+                        <span className="truncate font-medium">{p.name}</span>
+                        {p.open_blockers > 0 && <span className="rounded-full bg-warn-soft px-1.5 text-[0.6875rem] text-warn">{p.open_blockers} blocked</span>}
+                        {p.overdue > 0 && <span className="rounded-full bg-err-soft px-1.5 text-[0.6875rem] text-err">{p.overdue} overdue</span>}
+                        <span className="ml-auto shrink-0 text-xs tabular-nums text-text-3">
+                          {p.progress.milestones_total ? `${p.progress.milestones_done}/${p.progress.milestones_total} milestones` : p.progress.tasks_total ? `${p.progress.tasks_done}/${p.progress.tasks_total} tasks` : ""}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-text-3">Next: {p.next_action.text}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {home?.show_missions !== false && b && b.missions.length > 0 && (
             <Card title="Active missions" icon={Activity}>
               <ul className="divide-y divide-[color:var(--line-1)]">

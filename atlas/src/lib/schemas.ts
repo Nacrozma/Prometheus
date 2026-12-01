@@ -110,8 +110,8 @@ export const SettingsSchema = z.object({
     .object({ enabled: z.boolean(), time: z.string(), include_overdue: z.boolean(), include_upcoming: z.boolean(), include_missions: z.boolean(), include_recent: z.boolean() })
     .default({ enabled: false, time: "08:00", include_overdue: true, include_upcoming: true, include_missions: true, include_recent: true }),
   home: z
-    .object({ show_briefing: z.boolean(), show_missions: z.boolean(), show_conversations: z.boolean(), show_accomplished: z.boolean(), show_status: z.boolean() })
-    .default({ show_briefing: true, show_missions: true, show_conversations: true, show_accomplished: true, show_status: true }),
+    .object({ show_briefing: z.boolean(), show_missions: z.boolean(), show_conversations: z.boolean(), show_accomplished: z.boolean(), show_status: z.boolean(), show_projects: z.boolean().default(true) })
+    .default({ show_briefing: true, show_missions: true, show_conversations: true, show_accomplished: true, show_status: true, show_projects: true }),
   default_project_id: z.string().nullable(),
   forge: z.object({ command_timeout_secs: z.number(), max_output_kb: z.number() }),
   first_launch: z.object({ completed_at: z.string().nullable() }),
@@ -465,6 +465,16 @@ export const ProjectOverviewSchema = z.object({
   activity: z.array(z.object({ item_id: z.string(), action: z.string(), actor: z.string(), detail: z.string(), at: z.string() })),
 });
 export type ProjectOverview = z.infer<typeof ProjectOverviewSchema>;
+export const ProjectSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  updated_at: z.string(),
+  progress: ProjectOverviewSchema.shape.progress,
+  open_blockers: z.number(),
+  overdue: z.number(),
+  next_action: ProjectOverviewSchema.shape.next_action,
+});
+export type ProjectSummary = z.infer<typeof ProjectSummarySchema>;
 
 export const GrantSchema = z.object({ id: z.string(), path: z.string(), label: z.string(), created_at: z.string() });
 export type Grant = z.infer<typeof GrantSchema>;

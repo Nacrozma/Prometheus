@@ -281,6 +281,7 @@ export const api = {
     call("project_update", { id, name, description, instructions, archived }, S.ProjectSchema),
   deleteProject: (id: string) => call("project_delete", { id }, Void),
   exportProject: (id: string) => call("project_export", { id }, Opt(z.string())),
+  projectSummaries: (limit = 4) => call("project_summaries", { limit }, z.array(S.ProjectSummarySchema)),
   projectOverview: (id: string) => call("project_overview", { id }, S.ProjectOverviewSchema),
   projectSetBrief: (id: string, brief: string) => call("project_set_brief", { id, brief }, S.ProjectSchema),
   projectItemAdd: (projectId: string, kind: S.ProjectItemKind, title: string, body = "", dueDate: string | null = null) =>

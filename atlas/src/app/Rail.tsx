@@ -9,24 +9,42 @@ import { useAtlasQuery } from "@/lib/query";
 import { useTurns } from "@/state/turns";
 import { useUi, type Route } from "@/state/ui";
 
-export const NAV: { route: Route; label: string; icon: typeof Home; shortcut: string }[] = [
-  { route: "home", label: "Home", icon: Home, shortcut: "1" },
-  { route: "companion", label: "Companion", icon: MessageSquareText, shortcut: "2" },
-  { route: "orbit", label: "ORBIT", icon: Satellite, shortcut: "" },
-  { route: "tasks", label: "Tasks", icon: ListTodo, shortcut: "" },
-  { route: "map", label: "Atlas Map", icon: Orbit, shortcut: "3" },
-  { route: "forge", label: "Atlas Forge", icon: Hammer, shortcut: "4" },
-  { route: "siblings", label: "Siblings", icon: Cable, shortcut: "" },
-  { route: "mission", label: "Mission Control", icon: Activity, shortcut: "5" },
-  { route: "projects", label: "Projects", icon: FolderKanban, shortcut: "6" },
-  { route: "memory", label: "Memory", icon: Brain, shortcut: "7" },
-  { route: "files", label: "Files", icon: FolderOpen, shortcut: "8" },
-  { route: "vault", label: "Knowledge Vault", icon: Library, shortcut: "" },
-  { route: "specialists", label: "Specialists", icon: Users, shortcut: "" },
-  { route: "trust", label: "Trust Center", icon: ShieldCheck, shortcut: "" },
-  { route: "integrations", label: "Integrations", icon: Plug, shortcut: "9" },
-  { route: "voice", label: "Voice", icon: Mic, shortcut: "" },
+/** The Command Centre's ten sections (ATLAS 1.0). Every page keeps its own button, label and shortcut;
+ * the sections only group and order them, so nothing moved out of reach. */
+export const SECTIONS = [
+  ["home", "Home"],
+  ["intelligence", "Intelligence"],
+  ["orbit", "ORBIT"],
+  ["projects", "Projects"],
+  ["tasks", "Tasks"],
+  ["forge", "Forge"],
+  ["research", "Research"],
+  ["memory", "Memory"],
+  ["activity", "Activity"],
+  ["settings", "Settings"],
+] as const;
+export type Section = (typeof SECTIONS)[number][0];
+
+export const NAV: { route: Route; label: string; icon: typeof Home; shortcut: string; section: Section }[] = [
+  { route: "home", label: "Home", icon: Home, shortcut: "1", section: "home" },
+  { route: "companion", label: "Companion", icon: MessageSquareText, shortcut: "2", section: "intelligence" },
+  { route: "specialists", label: "Specialists", icon: Users, shortcut: "", section: "intelligence" },
+  { route: "siblings", label: "Siblings", icon: Cable, shortcut: "", section: "intelligence" },
+  { route: "orbit", label: "ORBIT", icon: Satellite, shortcut: "", section: "orbit" },
+  { route: "projects", label: "Projects", icon: FolderKanban, shortcut: "6", section: "projects" },
+  { route: "tasks", label: "Tasks", icon: ListTodo, shortcut: "", section: "tasks" },
+  { route: "forge", label: "Atlas Forge", icon: Hammer, shortcut: "4", section: "forge" },
+  { route: "vault", label: "Knowledge Vault", icon: Library, shortcut: "", section: "research" },
+  { route: "files", label: "Files", icon: FolderOpen, shortcut: "8", section: "research" },
+  { route: "memory", label: "Memory", icon: Brain, shortcut: "7", section: "memory" },
+  { route: "map", label: "Atlas Map", icon: Orbit, shortcut: "3", section: "memory" },
+  { route: "mission", label: "Mission Control", icon: Activity, shortcut: "5", section: "activity" },
+  { route: "trust", label: "Trust Center", icon: ShieldCheck, shortcut: "", section: "activity" },
+  { route: "integrations", label: "Integrations", icon: Plug, shortcut: "9", section: "settings" },
+  { route: "voice", label: "Voice", icon: Mic, shortcut: "", section: "settings" },
 ];
+
+export const sectionOf = (r: Route): Section | null => (r === "settings" ? "settings" : (NAV.find((n) => n.route === r)?.section ?? null));
 
 export async function emergencyStop() {
   try {
@@ -44,10 +62,10 @@ export function Rail() {
   const approvals = useAtlasQuery("approvals", api.pendingApprovals, ["approvals"]);
   const pending = approvals.data?.length ?? 0;
 
-  const item = (r: Route, label: string, Icon: typeof Home, shortcut?: string, badge?: number) => {
+  const item = (r: Route, label: string, Icon: typeof Home, shortcut?: string, badge?: number, section?: string) => {
     const active = route === r;
     return (
-      <Tooltip key={r} label={<span>{label}{shortcut && <span className="ml-2 text-text-3">Ctrl {shortcut}</span>}</span>}>
+      <Tooltip key={r} label={<span>{section && section !== label && <span className="text-text-3">{section} · </span>}{label}{shortcut && <span className="ml-2 text-text-3">Ctrl {shortcut}</span>}</span>}>
         <button
           onClick={() => navigate(r)}
           aria-label={badge ? `${label} (${badge} waiting for approval)` : label}
@@ -74,8 +92,18 @@ export function Rail() {
       <button aria-label="ATLAS home" onClick={() => navigate("home")} className="mb-3 rounded-md p-1">
         <Emblem size={34} animated={running} glow={running} />
       </button>
-      {NAV.map((n) => item(n.route, n.label, n.icon, n.shortcut, n.route === "mission" ? pending : undefined))}
-      <div className="mt-auto flex flex-col items-center gap-1.5">
+      <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
+        {SECTIONS.map(([key, name], i) => {
+          const pages = NAV.filter((n) => n.section === key);
+          if (!pages.length) return null;
+          return (
+            <div key={key} role="group" aria-label={name} className={cn("flex flex-col items-center gap-1", i > 0 && "mt-1.5 border-t border-line-1/70 pt-1.5")}>
+              {pages.map((n) => item(n.route, n.label, n.icon, n.shortcut, n.route === "mission" ? pending : undefined, name))}
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex flex-col items-center gap-1.5">
         <NotificationBell />
         <Tooltip label={running ? "Emergency stop: cancel all running tasks" : "Emergency stop (nothing running)"}>
           <button
@@ -89,7 +117,7 @@ export function Rail() {
             <Octagon className="size-[1.15rem]" strokeWidth={1.75} aria-hidden />
           </button>
         </Tooltip>
-        {item("settings", "Settings", Settings2, ",")}
+        {item("settings", "Settings", Settings2, ",", undefined, "Settings")}
       </div>
     </nav>
   );

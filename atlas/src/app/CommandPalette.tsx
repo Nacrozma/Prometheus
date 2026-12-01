@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { api, AtlasError } from "@/lib/bridge";
 import { useAtlasQuery } from "@/lib/query";
 import { useUi, type SettingsSection } from "@/state/ui";
-import { emergencyStop, NAV } from "./Rail";
+import { emergencyStop, NAV, SECTIONS } from "./Rail";
 
 /** Start a conversation. Without an explicit project, the default project from Settings applies. */
 export async function newConversation(projectId?: string | null) {
@@ -94,8 +94,9 @@ export function CommandPalette() {
         </Command.Group>
         <Command.Group heading="Go to" className="px-1 text-[0.6875rem] text-text-3 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5">
           {NAV.map((n) => (
-            <Command.Item key={n.route} className={item} onSelect={run(() => ui.navigate(n.route))} keywords={[n.route]}>
+            <Command.Item key={n.route} className={item} onSelect={run(() => ui.navigate(n.route))} keywords={[n.route, n.section, SECTIONS.find(([k]) => k === n.section)?.[1] ?? ""]}>
               <n.icon className="size-4" aria-hidden /> {n.label}
+              {SECTIONS.find(([k]) => k === n.section)?.[1] !== n.label && <span className="text-[0.6875rem] text-text-3">{SECTIONS.find(([k]) => k === n.section)?.[1]}</span>}
               {n.shortcut && <span className="ml-auto text-[0.6875rem] text-text-3">Ctrl {n.shortcut}</span>}
             </Command.Item>
           ))}

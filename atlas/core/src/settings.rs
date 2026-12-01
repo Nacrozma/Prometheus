@@ -51,11 +51,13 @@ pub struct HomeSettings {
     pub show_conversations: bool,
     pub show_accomplished: bool,
     pub show_status: bool,
+    /// Active projects with their suggested next step (1.0).
+    pub show_projects: bool,
 }
 
 impl Default for HomeSettings {
     fn default() -> Self {
-        Self { show_briefing: true, show_missions: true, show_conversations: true, show_accomplished: true, show_status: true }
+        Self { show_briefing: true, show_missions: true, show_conversations: true, show_accomplished: true, show_status: true, show_projects: true }
     }
 }
 

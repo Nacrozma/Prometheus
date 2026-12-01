@@ -41,7 +41,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         trust_overview, trust_timeline, trust_export, trust_clear,
         specialists_overview, specialist_set_enabled, specialist_mission_start, specialist_mission_get, specialist_mission_cancel,
         projects_list, project_create, project_update, project_delete, project_export,
-        project_overview, project_set_brief, project_item_add, project_item_update, project_item_delete, orbit_set_project,
+        project_overview, project_summaries, project_set_brief, project_item_add, project_item_update, project_item_delete, orbit_set_project,
         file_share_pick, grants_list, grant_revoke,
         usage_summary, map_graph,
         export_all, backup_create, backup_inspect, backup_restore_confirm, credentials_remove_all,
@@ -1020,6 +1020,10 @@ fn project_update(state: State<'_, AppState>, id: String, name: String, descript
 #[tauri::command]
 fn project_overview(state: State<'_, AppState>, id: String) -> R<atlas_core::projects::Overview> {
     state.atlas.project_overview(&id)
+}
+#[tauri::command]
+fn project_summaries(state: State<'_, AppState>, limit: Option<usize>) -> R<Vec<atlas_core::projects::Summary>> {
+    state.atlas.project_summaries(limit.unwrap_or(4))
 }
 #[tauri::command]
 fn project_set_brief(state: State<'_, AppState>, id: String, brief: String) -> R<atlas_core::projects::Project> {

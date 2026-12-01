@@ -557,6 +557,36 @@ pub fn overview(db: &Db, id: &str, today: NaiveDate) -> Result<Overview> {
     })
 }
 
+/// One line per active project for the Command Centre: progress and the suggested next step.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Summary {
+    pub id: String,
+    pub name: String,
+    pub updated_at: String,
+    pub progress: Progress,
+    pub open_blockers: u32,
+    pub overdue: u32,
+    pub next_action: NextAction,
+}
+
+/// The most recently updated non-archived projects (at most `limit`, up to 12).
+pub fn summaries(db: &Db, limit: usize, today: NaiveDate) -> Result<Vec<Summary>> {
+    let mut out = vec![];
+    for p in list(db, false)?.into_iter().take(limit.min(12)) {
+        let ov = overview(db, &p.id, today)?;
+        out.push(Summary {
+            open_blockers: ov.blockers.iter().filter(|b| b.status == "open").count() as u32,
+            overdue: (ov.milestones.iter().filter(|m| m.overdue).count() + ov.tasks.iter().filter(|t| t.overdue).count()) as u32,
+            id: p.id,
+            name: p.name,
+            updated_at: p.updated_at,
+            progress: ov.progress,
+            next_action: ov.next_action,
+        });
+    }
+    Ok(out)
+}
+
 /// The project's records as a bounded system-prompt section, so Atlas resumes a project from
 /// what is actually recorded. Records are labelled with who entered them; the suggested next
 /// step is labelled as a rule-based suggestion. At most `budget` characters.
@@ -727,6 +757,20 @@ mod tests {
         }
         let s = continuity_section(&overview(&db, &p.id, today).unwrap(), 1500);
         assert!(s.len() <= 1500 + 200, "budget respected: {}", s.len());
+    }
+
+    #[test]
+    fn summaries_list_active_projects_with_their_next_step() {
+        let db = db();
+        let a = create(&db, "Rover", "", "").unwrap();
+        let b = create(&db, "Old", "", "").unwrap();
+        update(&db, &b.id, "Old", "", "", true).unwrap();
+        add_item(&db, &a.id, ItemKind::Blocker, "No motor driver", "", None, "user").unwrap();
+        add_item(&db, &a.id, ItemKind::Milestone, "Demo", "", Some("2026-11-01"), "user").unwrap();
+        let s = summaries(&db, 5, d("2026-12-01")).unwrap();
+        assert_eq!(s.len(), 1, "archived projects are not listed");
+        assert_eq!((s[0].open_blockers, s[0].overdue), (1, 1));
+        assert_eq!(s[0].next_action.kind, "blocker");
     }
 
     #[test]
