@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.0.0 — 2026-12-01
+
+Projects become persistent workspaces that Atlas resumes from, ORBIT works inside projects, approval cards say
+what will happen, the app is organised into ten sections, and every release now passes automated install,
+upgrade and uninstall checks. Full list: `docs/ATLAS_1_0_CHANGELOG.md`; release notes: `docs/releases/ATLAS_1.0.0.md`.
+
+### Added
+- Project workspaces: brief, goals, requirements, milestones, decisions, notes, blockers and references with
+  history; a project page with progress, activity and a rule-based suggested next step (schema 11).
+- Project records in every conversation of that project (bounded, labelled, audited; can be turned off).
+- Tools `project.overview` and `project.record` (Atlas records as itself; ask-first switch).
+- ORBIT sessions in projects; Milestones and Decisions panels from real records.
+- Approval cards: reversibility and what approving or declining does, from the tool's permission class.
+- Command Centre: ten navigation sections; active projects on Home.
+- `--self-check <report.json>`; release gates (fresh install, upgrade from the previous release, uninstall).
+
+### Changed
+- Project and full exports include project records (project export format 2).
+- The release workflow refuses to touch an existing release (it used to re-upload with `--clobber`) and checks
+  that the tag matches the app version.
+
+### Fixed
+- A shared select control always filled the row, ignoring the width it was given (ORBIT's header took two rows).
+
 ## 0.7.0 — 2026-11-20
 
 0.6.0 was prepared but **never published**: its Windows release build failed because two ORBIT source files

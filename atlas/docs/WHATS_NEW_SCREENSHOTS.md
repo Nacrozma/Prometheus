@@ -1,4 +1,21 @@
-# What's new, in pictures (0.3.0 → 0.7.0)
+# What's new, in pictures (0.3.0 → 1.0.0)
+
+## 1.0.0 — project workspaces
+
+Rendered by the visual QA harnesses (`tests/visual/project-shots.mjs`, `tests/visual/orbit-shots.mjs`): the real
+pages in Chromium, with sample records answering the app's own calls. They show layout, not live backend behaviour.
+
+| Screen | File |
+|---|---|
+| Projects list | `screenshots/projects-01-list.png` |
+| Project workspace (1440×900) | `screenshots/projects-02-workspace.png` |
+| Project workspace, whole page | `screenshots/projects-03-workspace-full.png` |
+| Project workspace at 1280×800 | `screenshots/projects-04-workspace-1280x800.png` |
+| No projects yet | `screenshots/projects-05-empty.png` |
+| ORBIT Design mode in a project: Milestones and Decisions panels, "constrains" link | `screenshots/orbit-09-project-design.png` |
+| ORBIT immersive, Operations, in a project | `screenshots/orbit-10-project-immersive.png` |
+
+## Earlier versions
 
 Every screenshot here was taken by the automated end-to-end run of the real desktop app, on Linux, at
 version 0.4.2.

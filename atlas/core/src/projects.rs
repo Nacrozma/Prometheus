@@ -759,6 +759,38 @@ mod tests {
         assert!(s.len() <= 1500 + 200, "budget respected: {}", s.len());
     }
 
+    /// Measurement, not a pass/fail check: `cargo test -p atlas-core --release -- --ignored overview_cost --nocapture`.
+    #[test]
+    #[ignore]
+    fn overview_cost_at_the_record_limit() {
+        let db = Db::open_in_memory().unwrap();
+        let p = create(&db, "Big", "", "").unwrap();
+        let kinds = ItemKind::ALL;
+        for i in 0..(MAX_ITEMS_PER_PROJECT as usize) {
+            add_item(&db, &p.id, kinds[i % kinds.len()], &format!("record {i}"), "details text here", if i % 3 == 0 { Some("2026-12-10") } else { None }, "user").unwrap();
+        }
+        {
+            let conn = db.conn().unwrap();
+            for i in 0..500 {
+                conn.execute(
+                    "INSERT INTO todos(id, project_id, title, created_at, updated_at) VALUES (?1,?2,?3,'2026-11-01','2026-11-01')",
+                    rusqlite::params![format!("t{i}"), p.id, format!("task {i}")],
+                )
+                .unwrap();
+            }
+        }
+        let today = d("2026-12-01");
+        let n = 20;
+        let t = std::time::Instant::now();
+        let mut len = 0;
+        for _ in 0..n {
+            let ov = overview(&db, &p.id, today).unwrap();
+            len = continuity_section(&ov, 3500).len();
+        }
+        let per = t.elapsed().as_secs_f64() * 1000.0 / n as f64;
+        println!("PERF overview+continuity with 2000 records and 500 tasks: {per:.1} ms per turn; section {len} chars");
+    }
+
     #[test]
     fn summaries_list_active_projects_with_their_next_step() {
         let db = db();
