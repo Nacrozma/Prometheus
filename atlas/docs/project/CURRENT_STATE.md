@@ -1,11 +1,10 @@
 # Current state
 
 **Updated:** 2026-12-01 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
-there is no `main`) · **Version in the code:** 1.0.0 · **Latest published:**
-[atlas-v0.7.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v0.7.0) (2026-11-21, setup SHA-256
-`2745acc62f7cf8f038c17431d73cff3217a8b537979b158a86e6bfae8a476cf8`). 0.6.0 was never published.
+there is no `main`) · **Latest published:** [atlas-v1.0.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.0.0)
+(2026-12-01, setup SHA-256 `4b4119e7e7e3480d3adcef071b4e96dc9c8b71daef3fb53fe368b81535ad44d3`). Previous: 0.7.0 (2026-11-21). 0.6.0 was never published.
 
-## ATLAS 1.0 (the current mission)
+## ATLAS 1.0 (complete)
 
 Specification: the owner's "ATLAS 1.0 — The Complete AI Co-Pilot Evolution". Audit, plan and every 1.0
 document live in `docs/ATLAS_1_0_*.md`; release notes in `docs/releases/ATLAS_1.0.0.md`.
@@ -19,7 +18,7 @@ document live in `docs/ATLAS_1_0_*.md`; release notes in `docs/releases/ATLAS_1.
 | M4 Command Centre (ten sections, Home projects) | Done, tested |
 | M5 self-check, install/upgrade/uninstall gates, version 1.0.0 | Done; gates run on Windows in `atlas-release` |
 | M6 documentation | Done |
-| M7 publish 1.0.0 | Only after a green dry run and a green publishing run |
+| M7 publish 1.0.0 | **Published** 2026-12-01 ([run](https://github.com/Nacrozma/Prometheus/actions/runs/46672388186)); final report: `docs/ATLAS_1_0_FINAL_REPORT.md` |
 
 ## Standing rules from the owner
 * Every new feature gets a screenshot in `docs/screenshots/` and `docs/WHATS_NEW_SCREENSHOTS.md`.
@@ -33,3 +32,6 @@ document live in `docs/ATLAS_1_0_*.md`; release notes in `docs/releases/ATLAS_1.
 Ubuntu push CI `cargo test` hang (pre-existing); no OCR or semantic search; specialist teams sequential; Forge
 folders not linked to projects; installer unsigned; paid providers never run live; voice latency not measured.
 See `KNOWN_ISSUES.md`.
+
+## Next
+After 1.0: deferred items in `docs/ATLAS_1_0_IMPLEMENTATION_PLAN.md` (OCR and semantic search, research reports, Forge folders linked to projects, parallel specialists), the Ubuntu CI hang, and a person's check of 1.0 on a real Windows PC (install, voice, tray).

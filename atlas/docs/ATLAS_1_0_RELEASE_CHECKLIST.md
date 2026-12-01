@@ -12,16 +12,16 @@ for the run links.
 - [x] Release notes (`docs/releases/ATLAS_1.0.0.md`) separate new from improved, and say what was and was not tested
 
 ## Release workflow (`atlas-release`, Windows)
-- [ ] Dry run (`publish: false`) green: checks, build, test-hook check, install / upgrade / uninstall gates
-- [ ] Publishing run green with tag `atlas-v1.0.0`
-- [ ] `SHA256SUMS.txt` computed from the final installer in that run
-- [ ] Earlier releases untouched (the workflow refuses an existing tag)
+- [x] Dry run (`publish: false`) green ([run 46668798785](https://github.com/Nacrozma/Prometheus/actions/runs/46668798785)): checks, build, test-hook check, install / upgrade / uninstall gates
+- [x] Publishing run green with tag `atlas-v1.0.0` ([run 46672388186](https://github.com/Nacrozma/Prometheus/actions/runs/46672388186))
+- [x] `SHA256SUMS.txt` computed from the final installer in that run
+- [x] Earlier releases untouched (the workflow refuses an existing tag)
 
 ## After publishing
-- [ ] Download the published installer and compare its SHA-256 with `SHA256SUMS.txt`
-- [ ] README, INSTALL.md, root README links point to `atlas-v1.0.0`
-- [ ] CHANGELOG, `docs/project/CURRENT_STATE.md`, `RELEASE_HISTORY.md` updated
-- [ ] `ATLAS_1_0_FINAL_REPORT.md` filled in with the release URL, installer URL, checksum and tag
+- [x] Download the published installer and compare its SHA-256 with `SHA256SUMS.txt`
+- [x] README, INSTALL.md, root README links point to `atlas-v1.0.0`
+- [x] CHANGELOG, `docs/project/CURRENT_STATE.md`, `RELEASE_HISTORY.md` updated
+- [x] `ATLAS_1_0_FINAL_REPORT.md` filled in with the release URL, installer URL, checksum and tag
 
 ## Not required for this release (stated in the notes)
 - Code signing (no certificate)

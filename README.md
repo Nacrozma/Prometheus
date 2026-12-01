@@ -1,8 +1,8 @@
 # Prometheus
 
 > **Looking for ATLAS Co-Pilot (the Windows desktop app)? → [How to install it](INSTALL.md)**
-> (latest: **0.7.0** — [download the installer](https://github.com/Nacrozma/Prometheus/releases/download/atlas-v0.7.0/ATLAS-Co-Pilot-Setup-x64.exe) ·
-> [release page](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v0.7.0)).
+> (latest: **1.0.0** — [download the installer](https://github.com/Nacrozma/Prometheus/releases/download/atlas-v1.0.0/ATLAS-Co-Pilot-Setup-x64.exe) ·
+> [release page](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.0.0)).
 > Its source is in [`atlas/`](atlas/) and does not share code with Prometheus.
 
 > **Prometheus Desktop — latest: 2.6.0** (Windows 10/11, 64-bit, unsigned):

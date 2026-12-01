@@ -11,4 +11,6 @@ Starting point: 0.7.0 (`aac6887`). Each milestone was committed and pushed on it
 | M4: Command Centre | `e084302` | Ten rail sections (no page or shortcut removed), palette by section, Home projects panel with `project_summaries`; navigation and summary tests |
 | M5: release gates, version | `17bed58` | `--self-check`; `tests/release/install-gates.ps1`; `atlas-release`: tag/version check, `publish: false` dry run, no `--clobber`, per-version notes; version 1.0.0 |
 | Visual QA and fixes | `874d63d` | Project harness and screenshots; ORBIT project scenes; `Select` width fix; shorter placeholders; Forge test diagnostics |
-| M6: documentation | (this commit) | Architecture, testing, security, migration, release checklist, changelog, release notes, state documents |
+| M6: documentation | `fe8a5b6` | Architecture, testing, security, migration, release checklist, changelog, release notes, state documents |
+| Gate script fix, gates-only workflow | `4cea889` | Quoted install paths; installer uploaded before the gates; `atlas-install-gates`. **Built and published as 1.0.0.** |
+| Release records | (after publishing) | Links, checksums, final report, release history |

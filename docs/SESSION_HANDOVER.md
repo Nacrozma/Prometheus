@@ -115,3 +115,11 @@ Next: act on the owner's report from their Windows PC.
 ## Suggested next work
 Document import (PDF/DOCX/XLSX) feeding memory and search; diff view for edit approvals; persisted
 notifications; global shortcut on Windows; workflow automation designed as its own reviewed engine.
+
+## ATLAS 1.0 (2026-12-01, `atlas/` only)
+Published: https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.0.0 (setup SHA-256
+`4b4119e7e7e3480d3adcef071b4e96dc9c8b71daef3fb53fe368b81535ad44d3`), built from `4cea889` after every gate passed
+(release run 46672388186). Start from `atlas/docs/project/CURRENT_STATE.md` and `atlas/docs/ATLAS_1_0_FINAL_REPORT.md`.
+Release process for ATLAS now: `atlas-release` with `publish: false` first (build + install/upgrade/uninstall gates),
+then `publish: true`; `atlas-install-gates` re-runs only the gates on an earlier run's installer. Prometheus code
+was not changed by this mission.
