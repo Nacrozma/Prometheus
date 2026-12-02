@@ -72,9 +72,9 @@ export function NotificationBell() {
           aria-haspopup="dialog"
           data-bell
           data-unread={unread}
-          className={cn("relative grid size-11 place-items-center rounded-md transition-colors", open ? "bg-accent-soft text-accent-strong" : "text-text-3 hover:bg-bg-3 hover:text-text-1")}
+          className={cn("relative grid size-9 place-items-center rounded-md transition-colors", open ? "bg-accent-soft text-accent-strong" : "text-text-3 hover:bg-bg-3 hover:text-text-1")}
         >
-          <Bell className="size-[1.15rem]" strokeWidth={1.75} aria-hidden />
+          <Bell className="size-[1.05rem]" strokeWidth={1.75} aria-hidden />
         </button>
       </Tooltip>
       {/* The count sits beside the button, not inside it, so the button's name is exactly its label. */}

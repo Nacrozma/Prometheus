@@ -71,12 +71,12 @@ export function Rail() {
           aria-label={badge ? `${label} (${badge} waiting for approval)` : label}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "group relative grid size-11 place-items-center rounded-md transition-colors duration-[var(--dur-fast)]",
+            "group relative grid size-9 place-items-center rounded-md transition-colors duration-[var(--dur-fast)]",
             active ? "bg-accent-soft text-accent-strong" : "text-text-3 hover:bg-bg-3 hover:text-text-1",
           )}
         >
-          <span aria-hidden className={cn("absolute -left-[13px] h-5 w-[3px] rounded-r-full bg-accent transition-opacity", active ? "opacity-100" : "opacity-0")} />
-          <Icon className="size-[1.15rem]" strokeWidth={1.75} aria-hidden />
+          <span aria-hidden className={cn("absolute -left-[17px] h-5 w-[3px] rounded-r-full bg-accent transition-opacity", active ? "opacity-100" : "opacity-0")} />
+          <Icon className="size-[1.05rem]" strokeWidth={1.75} aria-hidden />
           {badge ? (
             <span aria-hidden className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-warn px-1 text-[0.625rem] font-bold leading-4 text-text-inverse">
               {badge}
@@ -88,33 +88,33 @@ export function Rail() {
   };
 
   return (
-    <nav aria-label="Main" className="flex h-full w-[var(--rail-width)] shrink-0 flex-col items-center gap-1.5 border-r border-line-1 bg-bg-0/70 py-4">
-      <button aria-label="ATLAS home" onClick={() => navigate("home")} className="mb-3 rounded-md p-1">
-        <Emblem size={34} animated={running} glow={running} />
+    <nav aria-label="Main" className="flex h-full w-[var(--rail-width)] shrink-0 flex-col items-center gap-1 border-r border-line-1 bg-bg-0/70 py-3">
+      <button aria-label="ATLAS home" onClick={() => navigate("home")} className="mb-1.5 rounded-md p-0.5">
+        <Emblem size={30} animated={running} glow={running} />
       </button>
       <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
         {SECTIONS.map(([key, name], i) => {
           const pages = NAV.filter((n) => n.section === key);
           if (!pages.length) return null;
           return (
-            <div key={key} role="group" aria-label={name} className={cn("flex flex-col items-center gap-1", i > 0 && "mt-1.5 border-t border-line-1/70 pt-1.5")}>
+            <div key={key} role="group" aria-label={name} className={cn("flex flex-col items-center gap-0.5", i > 0 && "mt-1 border-t border-line-1/70 pt-1")}>
               {pages.map((n) => item(n.route, n.label, n.icon, n.shortcut, n.route === "mission" ? pending : undefined, name))}
             </div>
           );
         })}
       </div>
-      <div className="mt-2 flex flex-col items-center gap-1.5">
+      <div className="mt-1.5 flex flex-col items-center gap-0.5">
         <NotificationBell />
         <Tooltip label={running ? "Emergency stop: cancel all running tasks" : "Emergency stop (nothing running)"}>
           <button
             onClick={emergencyStop}
             aria-label="Emergency stop"
             className={cn(
-              "grid size-11 place-items-center rounded-md transition-colors",
+              "grid size-9 place-items-center rounded-md transition-colors",
               running ? "bg-err-soft text-err hover:bg-[color:var(--err)]/25" : "text-text-3 hover:bg-bg-3 hover:text-text-1",
             )}
           >
-            <Octagon className="size-[1.15rem]" strokeWidth={1.75} aria-hidden />
+            <Octagon className="size-[1.05rem]" strokeWidth={1.75} aria-hidden />
           </button>
         </Tooltip>
         {item("settings", "Settings", Settings2, ",", undefined, "Settings")}

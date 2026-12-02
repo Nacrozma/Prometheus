@@ -31,8 +31,8 @@ The whole workspace page and the 1280×800 layout:
 
 ## Earlier versions
 
-Every screenshot here was taken by the automated end-to-end run of the real desktop app, on Linux, at
-version 0.4.2.
+Every screenshot below was taken by the automated end-to-end run of the real desktop app (scripted AI model, on Linux),
+retaken on 2026-12-02 with version 1.0, so they show the 1.0 navigation in ten sections.
 
 **Read these with two things in mind:**
 * **It is the test build.** Voice uses clearly labelled stand-in engines and tiny stand-in downloads,
