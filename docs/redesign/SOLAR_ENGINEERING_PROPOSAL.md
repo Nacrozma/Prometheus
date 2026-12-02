@@ -1,0 +1,215 @@
+# Prometheus — "Solar Engineering" UI transformation: proposal for review
+
+**Status:** PROPOSAL (phases 1–3 of the transformation brief). Nothing here is implemented yet; implementation
+starts only after the owner approves. **Baseline:** Prometheus Desktop 2.6.0. **Prototypes:**
+`prototypes/prometheus-*.png` (rendered from `prototypes/prometheus.html`, sample data, labelled as such).
+
+Prometheus and ATLAS share a design *philosophy* (cinematic, real-state-driven, glass over atmosphere) but no code,
+tokens or assets. Gold, amber and the sun belong to Prometheus; blue belongs to ATLAS.
+
+---
+
+## 1. Audit (phase 1)
+
+### 1.1 Technical constraints that shape the design
+* **Stack:** PyQt6 desktop app (`app/`), one stylesheet built from semantic tokens in `app/ui/theme.py` (pages
+  never use raw colours: this makes a token-level redesign possible). Shared pieces in `app/ui/widgets.py`
+  (`Card`, `EmptyState`, `Page`), `feedback.py` (toasts, activity drawer), `solar.py` (GLSL sun avatar with 11
+  real states and a CPU fallback).
+* **No CSS blur in Qt.** "Smoked glass" is painted: semi-transparent fills, a 1 px gradient edge, an inner
+  highlight and, at most, one pre-rendered blurred backdrop per page (cached `QPixmap`, re-rendered only on
+  resize). `QGraphicsBlurEffect` on live widgets is ruled out (it repaints every frame).
+* **Animation:** `QPropertyAnimation`/`QVariantAnimation` on opacity and geometry; the sun shader already pauses when
+  hidden and respects the reduced-motion preference (present in `main_window.py`, `sun.py`, `feedback.py`,
+  `solar.py`, Home, Settings and ORBIT).
+* **Fonts:** system fonts today (Segoe UI Variable / Inter fallback, Cascadia Code). The proposal **bundles Inter
+  and JetBrains Mono** (OFL, ~600 kB) so Linux/macOS look like Windows; this is a packaging change (PyInstaller
+  spec) to approve.
+* **Tests that must keep passing:** 638 pytest tests including the window smoke test
+  (`tests/test_desktop_app.py`), which reaches pages by their stable names (`home`, `chat`, `orbit`, `memory`,
+  `obsidian`, `engineering`, `forge`, `workspace`, `tasks`, `robot`, `reflection`, `shield`, `settings`).
+  `python -m app --self-test` opens every section offscreen.
+* **Real data available for the new dashboard:** `psutil` is already a dependency (CPU, memory, disk of the data
+  folder: real); the engineering `ExperimentStore` (records, status, timestamps); the model registry (24 models with
+  example inputs); provider status; memory counts; reminders; Forge missions. **GPU load is not available**
+  (no dependency gives it portably), so it is not shown.
+
+### 1.2 Screen inventory (what exists today)
+| # | Screen / surface | Name | Real content and actions |
+|---|---|---|---|
+| 1 | Home | `home` | sun hero, greeting, ask box with intents (Plan, Calculate, Review a project, Remember), continue list, today & next, needs-you, at-a-glance counts, customise |
+| 2 | Companion | `chat` | conversations, streaming, markdown/code/tables, copy/retry/regenerate, tool activity, approval cards with diffs, voice |
+| 3 | ORBIT | `orbit` | spatial universe: core, environments, panels, stage bar, entry cinematic, visual settings |
+| 4 | Memory | `memory` | library, inspector, review queue, memory map (graph) |
+| 5 | Obsidian | `obsidian` | vault reader/search |
+| 6 | Engineering | `engineering` | three modes: **Calculation studio** (calculator library, history, ask), **Engineering lab** (24 models: structures, machine design, optimisation, atmosphere, compressible flow, nozzle, trajectory, control, arm dynamics, ISO 9283 benchmark, calibration, uncertainty; plots; experiment records; re-run; reports MD/HTML/JSON/CSV/PDF), **Project intelligence** |
+| 7 | Forge | `forge` | disciplines (Architect, Builder, Debugger, Reconstructor), missions, diffs, approvals, learned skills, self-patches |
+| 8 | Workspace | `workspace` | explorer, previews |
+| 9 | Reminders & tasks | `tasks` | planner, reminders, recurrence |
+| 10 | Robot arm (simulation) | `robot` | arm sim, gesture lab, HIL status (hardware never claimed) |
+| 11 | Reflection | `reflection` | reliability chart, usage bars, insights |
+| 12 | Trust & safety | `shield` | oversight timeline, permissions |
+| 13 | Settings | `settings` | providers, routing, memory, voice, appearance, data |
+| — | Overlays | shell | launch sequence (`gui_birth.py`), onboarding, universal search (Ctrl+K), activity drawer, toasts, approval cards, avatar state signs, voice setup |
+
+### 1.3 Gaps between the mockup and reality
+| Mockup element | Reality | Proposal |
+|---|---|---|
+| Sidebar: Home, Engineering Lab, Simulations, Design Tools, Experiments, Models, Data & Analysis, Projects, Settings | 13 sections in 7 groups; engineering is one page with three modes | **Engineering becomes an expandable group** in the sidebar: *Lab* (models), *Simulations* (lab filtered to time-domain models: trajectory, control, arm dynamics: real), *Experiments* (the experiment store: real), *Calculation studio*, *Project intelligence*. Every other section stays (Companion, ORBIT, Memory, Obsidian, Forge, Workspace, Tasks, Robot arm, Reflection, Trust, Settings). "Design Tools" = Calculation studio + optimisation (no CAD exists, so no CAD is shown). "Data & Analysis" = experiment reports and plots (real) |
+| "Search tools, models, or simulations… Ctrl+K" | universal search exists | Top-bar field opens it; model names become a search group (registry: real) |
+| Mic, second icon, custom window controls | voice exists; native title bar | Mic real; second icon = ORBIT; **keep native title bar** |
+| "Active Simulations 2 · Running" + sparkline | simulations run synchronously; nothing is "running" in the background | **"Experiments"**: count recorded, last run time, and a sparkline of experiments per day (real). If a lab run is in progress (worker thread), the card says *Running: ‹model›* for its real duration |
+| "Projects 5 · On Track" + ring | Forge/workspace projects exist; no on-track measure | **"Projects"** with real count and the ring = Forge missions finished / total; no "on track" wording |
+| Recent Activity (fatigue analysis completed, truss model updated, experiment saved) | audit log + experiment store | last 5 real events |
+| System Overview CPU / Memory / GPU / Storage | `psutil` available | CPU, Memory, Storage (data folder disk) real, refreshed every 2 s only while Home is visible; **no GPU row** |
+| Bottom cards with renders (truss, jet, arm, heat map) | models produce real plots | Cards: Engineering lab, Optimise a design, Run an experiment, View results. **Their images are rendered from real example runs** (truss deflection, Pareto front, arm torque, trajectory), not stock art; no jet (no aircraft model exists) |
+| Right "PROMETHEUS UI FEATURES" column | marketing | **Not built** |
+| "Online · Ready to build" footer | provider status exists | real provider status; "Ready" only when the provider check passes |
+
+---
+
+## 2. Design system (phase 2)
+
+### 2.1 Colour tokens (dark default; evolves the existing `theme.py` names)
+| Token (existing name → value) | Value | Use |
+|---|---|---|
+| `DEEP_SPACE` (BG) | `#07070A` | window |
+| `COSMIC_GRAPHITE` (SURFACE) | `#0E0F14` | sidebar |
+| `SMOKED_GLASS` (new) | `rgba(24, 22, 20, 0.78)` | panels (solid fallback `#18161A`) |
+| `ELEVATED` | `#1A1A20` | inputs, rows |
+| `RAISED` | `#23222A` | hover, selected |
+| `SOLAR_GOLD` (ACCENT) | `#F4B52C` | primary actions, active nav, key numbers |
+| `AMBER` | `#FF8A24` | secondary energy, warnings in charts |
+| `BRONZE` | `#A86B2D` | metallic edges, dividers |
+| `CHAMPAGNE` | `#F7D98B` | highlights, focus ring |
+| `PLASMA` (new) | `#FFD27A → #FF7A1A` gradient | sun glow, progress fills only |
+| `PRIMARY_TEXT / MUTED / FAINT` | `#F4F1EA / #A39E93 / #6F6A61` | warmer greys; AA on smoked glass |
+| status | `#4ADE80 / #FBBF24 / #F87171` | status only |
+| `DATA_COOL` (new) | `#5EB3F2` | the second series in charts (so data is not all orange) |
+
+Light theme: not offered today; the proposal keeps Prometheus **dark-first** and adds a *high-contrast* variant
+(same layout, solid surfaces, text `#FFFFFF`, no glow) rather than a light theme. Owner decision below.
+
+### 2.2 Typography
+Inter (bundled) for UI 10/11/13 pt; display weight 600 with 0.02em tracking for page titles; the wordmark keeps
+its letter-spaced caps; **JetBrains Mono (bundled) for every number with units** (results, tables, instruments),
+with tabular figures. Engineering values always show unit and significant figures from the model.
+
+### 2.3 Space, radius, edges
+4-px grid; radius 6 (controls), 12 (panels), 18 (hero). Panels get a **machined edge**: 1 px bronze-to-transparent
+gradient top-left, a 1 px inner highlight, corner ticks on instrument panels (as in the mockup's cards).
+
+### 2.4 Surfaces
+| Surface | Recipe |
+|---|---|
+| Atmosphere | page background: near-black with a low solar glow from the hero side (radial gradient), faint engineering grid (24 px), slow drifting embers in Spectacular only |
+| Smoked glass panel | `SMOKED_GLASS` fill + machined edge; optional cached blurred backdrop (Home hero only) |
+| Instrument panel | darker fill, mono numbers, corner ticks, mini-chart area (real series) |
+| Hero | the GLSL sun (existing) at 240 px with orbit rings, plasma glow behind the greeting |
+| Tool card (bottom row) | image from a real model run + title + subtitle + arrow, whole card one button |
+
+### 2.5 Iconography
+Current icon set (`icons.py`, line icons) kept; engineering sections get matching line icons (truss, gauge,
+flask, cube, chart). Active nav icon gold; others muted.
+
+### 2.6 Motion tokens
+| Token | Value | Use |
+|---|---|---|
+| `DUR_HOVER` | 90 ms | hover |
+| `DUR_FAST` | 150 ms | press, toggle |
+| `DUR_BASE` | 220 ms | panel expand/collapse, drawer |
+| `DUR_PAGE` | 320 ms | page change (opacity + 6 px rise) |
+| `DUR_CINEMATIC` | 900–1800 ms | launch sequence, ORBIT entry |
+| easing | `OutCubic` entrances, `InOutCubic` layout |
+
+Intensity setting *Subtle / Balanced / Spectacular* (new, in Appearance) controls: embers, sun corona
+animation rate, chart draw-in. **Reduced motion** keeps the sun static (state shown by colour and the state sign),
+no page slide, chart values appear instantly. The sun's state continues to come only from real events.
+
+### 2.7 Interaction states
+Hover (+1 surface level, gold text for links), focus (2 px champagne ring, always on keyboard focus), pressed
+(darker gold), disabled (45 % + tooltip with the reason), busy (inline spinner; the sun shows WORKING only while
+a real job runs).
+
+---
+
+## 3. Component inventory
+
+| Component | Exists as | Change |
+|---|---|---|
+| Main window / shell | `main_window.py` | top bar (search field → universal search, mic, ORBIT, notifications), atmosphere painter, page transition, intensity |
+| Sidebar | nav groups in `main_window.py` | wider labelled sidebar with gold active pill and glow, **expandable Engineering group**, status footer; collapse (exists) kept |
+| Card | `widgets.Card` | smoked-glass + machined edge variants (`panel`, `instrument`, `hero`, `tool`) |
+| StatTile (new) | — | label, big mono value, real detail, mini sparkline/ring from real data |
+| SystemMeter (new) | — | CPU / Memory / Storage bars from `psutil` (visible-only polling) |
+| ActivityList (new) | Home lists | icon by kind, text, relative time |
+| ToolCard (new) | — | real-plot thumbnail, title, subtitle, arrow |
+| EmptyState | `widgets.EmptyState` | engineering line illustration + one real action |
+| Page header | `widgets.Page` | breadcrumb + display title + actions |
+| Toast / Activity drawer | `feedback.py` | smoked glass, category edge |
+| Approval card | `app/services/approval.py` UI | smoked glass, warm edge, diff preview kept |
+| Solar avatar | `solar.py` | unchanged behaviour; new hero framing (orbit rings, plasma) |
+| Charts | Reflection charts, eng plots (SVG) | one chart style: dark grid, gold primary, `DATA_COOL` secondary, mono axes |
+| Inputs, buttons, tabs, segmented | stylesheet | token update; segmented control for Engineering modes |
+
+---
+
+## 4. Screen-by-screen plan (phase 3)
+
+1. **Home** (prototype `prometheus-home.png`) — hero (sun, "Welcome to Prometheus", "Turn ideas into reality",
+   primary *Open Engineering Lab*); stat tiles Experiments and Projects; Recent activity; System overview (CPU,
+   Memory, Storage); row of four tool cards with real-plot thumbnails; below: the existing ask box with intents,
+   Continue, Today & next, Needs you (restyled, still customisable).
+2. **Engineering lab** (prototype `prometheus-lab.png`) — left: model library grouped by domain with search; centre:
+   inputs form (units visible) above a large result instrument panel (key outputs in mono, pass/fail checks) and the
+   plot; right: experiment record (status, provenance hash, re-run, report export). Simulations and Experiments are
+   the same page filtered (sidebar sub-items).
+3. **Calculation studio / Project intelligence** — same three-pane grammar; history as an instrument log.
+4. **Companion** — reading-width thread on smoked glass, tool activity rows with mono details, composer as a
+   floating bar with intent chips; sun mini-avatar in the header shows the real state.
+5. **ORBIT** — keeps its universe; adopts tokens and top bar.
+6. **Memory / memory map / Obsidian** — library + inspector; graph on atmosphere with gold nodes for confirmed,
+   amber for review.
+7. **Forge** — mission studio three panes on darker graphite; discipline segmented control with permission summary.
+8. **Workspace** — explorer + preview, path breadcrumb.
+9. **Reminders & tasks** — planner with day columns and a quick-entry bar.
+10. **Robot arm** — instrument dashboard: joint angles/torques (simulation, clearly labelled), safety state, HIL
+    status; never implies hardware is connected.
+11. **Reflection** — instrument charts (reliability, usage) in the shared chart style.
+12. **Trust & safety / Settings** — timeline and two-pane settings; Appearance gains intensity, glass effects,
+    high-contrast.
+13. **Overlays** — universal search, activity drawer, toasts, approval cards, launch sequence (unchanged timing),
+    onboarding, voice setup: tokens and surfaces only.
+
+Empty / loading / error / offline / success follow one pattern each (as in ATLAS's proposal, with Prometheus's
+look): line illustration + one real action; skeleton rows; error panel with the real message and Retry; offline
+banner naming the feature; toast + highlight.
+
+## 5. Implementation plan (after approval)
+1. Tokens in `theme.py` + painted surfaces (`widgets.py`) + bundled fonts (spec change) + intensity setting.
+2. Shell: top bar, sidebar with Engineering group, atmosphere, page transitions.
+3. Home (with real `psutil`, experiment and activity data) → Engineering → Companion → the remaining pages.
+4. Keep the window smoke test and `--self-test` green after every page; screenshots via
+   `tools/renaissance_screens.py` at 1280×800, 1440×900, 1920×1080.
+5. Performance: idle CPU of the window measured before/after (target: no increase above 1 % on the reference
+   runner); sun shader frame budget unchanged.
+6. Release as Prometheus 2.7 through the Windows build-and-install workflow.
+
+## 6. Decisions requested from the owner
+1. Engineering as an expandable sidebar group with Lab / Simulations / Experiments / Calculation studio / Project
+   intelligence (recommended)?
+2. Bundle Inter + JetBrains Mono (recommended; +~600 kB) or keep system fonts?
+3. Dark-first with a high-contrast option (recommended) or also build a light theme?
+4. Keep the native title bar (recommended) or custom window controls?
+
+## 7. Prototypes
+
+Static HTML prototypes (`prototypes/*.html`) rendered at 1440×900 (2×) with `prototypes/render.mjs`
+(`node render.mjs <html> <outdir> prometheus home lab components`). They show layout, hierarchy and the visual language with labelled
+sample data; they are not the implemented app and contain no app code.
+
+| Prototype | Shows |
+|---|---|
+| ![Home: sun hero, Experiments and Projects tiles, activity, system overview (psutil), tool cards with charts from real example runs](prototypes/prometheus-home.png) | Home: sun hero, Experiments and Projects tiles, activity, system overview (psutil), tool cards with charts from real example runs |
+| ![Engineering lab: library, inputs, results and plot of the real trajectory example run, experiment record](prototypes/prometheus-lab.png) | Engineering lab: library, inputs, results and plot of the real trajectory example run, experiment record |
+| ![Component sheet](prototypes/prometheus-components.png) | Component sheet |

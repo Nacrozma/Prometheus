@@ -1,0 +1,290 @@
+<!doctype html>
+<!-- ATLAS "Neural Command" visual prototype (proposal only, sample data). Screens: ?s=home|companion|project|components -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>ATLAS Neural Command prototype</title>
+<style>
+@font-face { font-family: Inter; src: url(fonts/inter.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: Sora; src: url(fonts/sora.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: JBM; src: url(fonts/jbm.woff2) format("woff2"); font-weight: 100 900; }
+:root {
+  --bg-void:#030712; --bg-0:#060B1A; --bg-1:#0A1226; --glass-1:rgba(14,26,54,.62); --glass-2:rgba(20,36,72,.72);
+  --line-1:rgba(96,165,250,.14); --line-glow:rgba(56,189,248,.45); --accent:#38BDF8; --accent-strong:#7DD3FC;
+  --cyan:#22D3EE; --indigo:#818CF8; --t1:#EAF2FF; --t2:#A9B8D6; --t3:#6E7FA3; --ok:#34D399; --warn:#FBBF24; --err:#F87171;
+}
+* { box-sizing:border-box; margin:0; }
+body { width:1440px; height:900px; overflow:hidden; font:14px/1.45 Inter, system-ui, sans-serif; color:var(--t1); background:var(--bg-void); }
+.app { display:grid; grid-template-columns:232px 1fr; height:100%; position:relative; }
+/* atmosphere */
+.atmo { position:absolute; inset:0; pointer-events:none; background:
+  radial-gradient(900px 600px at 38% 30%, rgba(37,99,235,.28), transparent 60%),
+  radial-gradient(700px 500px at 85% 90%, rgba(129,140,248,.14), transparent 60%),
+  radial-gradient(1200px 800px at 50% 50%, #081129, var(--bg-void)); }
+.atmo svg { position:absolute; inset:0; opacity:.5; }
+/* sidebar */
+aside { position:relative; z-index:2; background:linear-gradient(180deg, rgba(6,11,26,.92), rgba(6,11,26,.82)); border-right:1px solid var(--line-1); display:flex; flex-direction:column; padding:18px 14px; }
+.brand { display:flex; gap:12px; align-items:center; padding:4px 8px 22px; }
+.brand b { font:600 20px Sora; letter-spacing:.32em; }
+.brand small { display:block; color:var(--t2); font-size:12px; letter-spacing:.02em; white-space:nowrap; }
+.logo { width:40px; height:40px; }
+nav .sec { display:flex; align-items:center; gap:12px; padding:9px 12px; border-radius:10px; color:var(--t2); font-weight:500; }
+nav .sec svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.75; }
+nav .sec.on { color:var(--t1); background:linear-gradient(90deg, rgba(56,189,248,.22), rgba(56,189,248,.06)); box-shadow:inset 0 0 0 1px rgba(56,189,248,.35), 0 0 18px rgba(56,189,248,.15); }
+nav .sec.on svg { color:var(--accent-strong); filter:drop-shadow(0 0 6px rgba(56,189,248,.7)); }
+nav .sub { margin:2px 0 6px 42px; display:grid; gap:2px; }
+nav .sub span { color:var(--t3); font-size:13px; padding:4px 8px; border-radius:6px; }
+nav .sub span.on { color:var(--accent-strong); background:rgba(56,189,248,.08); }
+nav .badge { margin-left:auto; font:600 11px Inter; background:var(--warn); color:#1a1300; border-radius:9px; padding:1px 7px; }
+.foot { margin-top:auto; display:flex; gap:12px; align-items:center; padding:12px; border-radius:12px; background:var(--glass-1); border:1px solid var(--line-1); }
+.foot .orb { width:34px; height:34px; border-radius:50%; background:radial-gradient(circle at 40% 35%, #BAE6FD, #0284C7 55%, #0B1B3F 75%); box-shadow:0 0 14px rgba(56,189,248,.6); }
+.dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ok); box-shadow:0 0 6px var(--ok); margin-left:6px; }
+/* main */
+main { position:relative; z-index:2; display:flex; flex-direction:column; min-width:0; }
+.top { height:64px; display:flex; align-items:center; gap:12px; padding:0 28px; }
+.search { flex:1; max-width:560px; height:42px; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:21px; background:var(--glass-1); border:1px solid var(--line-1); color:var(--t3); }
+.kbd { margin-left:auto; font:500 11px JBM; color:var(--t2); border:1px solid var(--line-1); border-radius:6px; padding:2px 6px; }
+.ib { width:42px; height:42px; border-radius:50%; display:grid; place-items:center; background:var(--glass-1); border:1px solid var(--line-1); color:var(--t2); }
+.ib svg, .search svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.75; }
+.content { flex:1; padding:6px 28px 24px; overflow:hidden; }
+.glass { background:var(--glass-1); border:1px solid var(--line-1); border-radius:14px; box-shadow:inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter:blur(14px) saturate(1.2); }
+.label { font:600 11px Inter; letter-spacing:.16em; text-transform:uppercase; color:var(--t3); }
+h1 { font:600 34px/1.15 Sora; letter-spacing:-.01em; }
+h2 { font:600 15px Inter; }
+.muted { color:var(--t2); } .faint { color:var(--t3); font-size:12px; }
+.btn { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 18px; border-radius:20px; font-weight:600; border:1px solid rgba(56,189,248,.55); color:var(--accent-strong); background:rgba(56,189,248,.08); box-shadow:0 0 18px rgba(56,189,248,.18); }
+.btn.primary { background:linear-gradient(180deg,#38BDF8,#0EA5E9); color:#03111F; border-color:transparent; box-shadow:0 0 24px rgba(56,189,248,.45); }
+.chip { display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:3px 10px; border-radius:12px; border:1px solid var(--line-1); color:var(--t2); background:rgba(255,255,255,.02); }
+.proto { position:absolute; right:14px; bottom:10px; z-index:9; font:500 11px Inter; color:var(--t3); background:rgba(3,7,18,.8); border:1px solid var(--line-1); padding:4px 10px; border-radius:10px; }
+/* core */
+.core { position:relative; width:300px; height:300px; flex:none; }
+.core .sphere { position:absolute; inset:70px; border-radius:50%; background:
+  radial-gradient(circle at 42% 38%, #E0F2FE 0%, #7DD3FC 14%, #0EA5E9 34%, #1D4ED8 58%, #0B1640 78%);
+  box-shadow:0 0 60px rgba(56,189,248,.65), 0 0 140px rgba(37,99,235,.45), inset 0 0 40px rgba(255,255,255,.25); }
+.core .sphere::after { content:""; position:absolute; inset:0; border-radius:50%; background:
+  repeating-conic-gradient(from 10deg, rgba(255,255,255,.18) 0 1deg, transparent 1deg 14deg); mix-blend-mode:screen; opacity:.5; }
+.core .ring { position:absolute; inset:0; border-radius:50%; border:1.5px solid rgba(125,211,252,.45); transform:rotateX(72deg) rotateZ(var(--r,0deg)); box-shadow:0 0 18px rgba(56,189,248,.35); }
+.core .base { position:absolute; left:40px; right:40px; bottom:6px; height:46px; border-radius:50%; background:radial-gradient(ellipse at center, rgba(56,189,248,.55), rgba(37,99,235,.15) 45%, transparent 70%); }
+/* home */
+.home { display:grid; grid-template-columns:1.15fr 1fr; grid-template-rows:auto 1fr auto; gap:18px; height:100%; }
+.hero { grid-row:span 2; position:relative; display:flex; align-items:center; gap:10px; padding:18px 26px; border-radius:20px; background:radial-gradient(500px 340px at 28% 50%, rgba(56,189,248,.16), transparent 70%), var(--glass-1); }
+.stats { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+.stat { padding:18px 20px; position:relative; }
+.stat .v { font:600 36px Sora; margin:6px 0 2px; }
+.bar { height:4px; border-radius:2px; background:rgba(255,255,255,.08); margin-top:12px; overflow:hidden; }
+.bar i { display:block; height:100%; border-radius:2px; background:linear-gradient(90deg,#0EA5E9,#7DD3FC); box-shadow:0 0 10px rgba(56,189,248,.6); }
+.rows { display:grid; grid-template-columns:1.2fr 1fr; gap:18px; align-items:stretch; }
+.list .it { display:flex; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--line-1); font-size:13px; } .list .it > span:nth-child(2) { flex:1; min-width:0; } .list .it .faint { white-space:nowrap; }
+.list .it:first-of-type { border-top:0; }
+.ico { width:28px; height:28px; border-radius:8px; display:grid; place-items:center; background:rgba(56,189,248,.1); color:var(--accent-strong); flex:none; }
+.ico svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:1.9; }
+.ico.ind { background:rgba(129,140,248,.12); color:var(--indigo); } .ico.ok { background:rgba(52,211,153,.12); color:var(--ok); } .ico.wr { background:rgba(251,191,36,.12); color:var(--warn); }
+.st { display:flex; align-items:center; gap:10px; padding:8px 0; font-size:13px; white-space:nowrap; } .st b { margin-left:auto; font-weight:500; font-size:12px; }
+.qa { grid-column:1 / -1; display:grid; grid-template-columns:repeat(4,1fr); gap:18px; }
+.qa .q { display:flex; align-items:center; gap:14px; padding:18px; }
+.qa .q .big { width:46px; height:46px; border-radius:12px; display:grid; place-items:center; background:linear-gradient(135deg, rgba(56,189,248,.25), rgba(129,140,248,.15)); box-shadow:0 0 20px rgba(56,189,248,.25); color:var(--accent-strong); }
+.qa .q .big svg { width:24px; height:24px; stroke:currentColor; fill:none; stroke-width:1.6; }
+.arrow { margin-left:auto; color:var(--accent); }
+/* companion */
+.comp { display:grid; grid-template-columns:260px 1fr 280px; gap:18px; height:100%; }
+.convs .c { padding:10px 12px; border-radius:10px; font-size:13px; }
+.convs .c.on { background:rgba(56,189,248,.1); box-shadow:inset 0 0 0 1px rgba(56,189,248,.3); }
+.thread { display:flex; flex-direction:column; padding:18px 26px; position:relative; }
+.msg { max-width:640px; padding:14px 16px; border-radius:14px; margin-bottom:14px; font-size:14px; }
+.msg.user { align-self:flex-end; background:rgba(56,189,248,.14); border:1px solid rgba(56,189,248,.3); }
+.msg.ai { background:rgba(255,255,255,.03); border:1px solid var(--line-1); }
+.tool { display:flex; gap:10px; align-items:center; font:12px JBM; color:var(--t2); padding:8px 12px; border-radius:10px; background:rgba(34,211,238,.06); border:1px dashed rgba(34,211,238,.35); margin:6px 0 10px; }
+.composer { margin-top:auto; display:flex; align-items:center; gap:10px; padding:10px 10px 10px 18px; border-radius:24px; background:var(--glass-2); border:1px solid rgba(56,189,248,.35); box-shadow:0 0 30px rgba(56,189,248,.12); }
+.ctx section { padding:14px 16px; border-top:1px solid var(--line-1); } .ctx section:first-child { border-top:0; }
+pre { font:12px/1.5 JBM; background:var(--bg-0); border:1px solid var(--line-1); border-radius:10px; padding:10px 12px; color:#BAE6FD; margin-top:8px; }
+/* project */
+.proj { display:grid; grid-template-columns:1fr 300px; gap:18px; height:100%; }
+.ms .m { display:flex; gap:10px; align-items:flex-start; padding:9px 0; font-size:13px; border-top:1px solid var(--line-1); }
+/* components */
+.sheet { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+.sw { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .sw i { width:58px; height:44px; border-radius:8px; display:block; border:1px solid var(--line-1); }
+.sw small { display:block; font:10px JBM; color:var(--t3); margin-top:4px; width:58px; }
+.field { height:38px; border-radius:10px; background:rgba(255,255,255,.03); border:1px solid var(--line-1); display:flex; align-items:center; padding:0 12px; color:var(--t3); margin-top:8px; }
+.field.focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(56,189,248,.25); color:var(--t1); }
+.screen { display:none; height:100%; } body[data-s=home] .s-home, body[data-s=companion] .s-companion, body[data-s=project] .s-project, body[data-s=components] .s-components { display:block; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0"/></symbol>
+  <symbol id="i-sat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="4" ry="10" transform="rotate(45 12 12)"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/><path d="M8 13h8"/></symbol>
+  <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></symbol>
+  <symbol id="i-forge" viewBox="0 0 24 24"><path d="M14 4l6 6-3 3-6-6zM11 7L4 14l6 6 7-7M2 22l4-4"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 4v16M8 4v16M12 4l4 16M17 4l3 16"/></symbol>
+  <symbol id="i-mem" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-act" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M5 15c-1 2-1 4-1 4s2 0 4-1M9 15l-3-3 6-7c3-2 6-2 7-2 0 1 0 4-2 7l-7 6zM14 8h.01"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-gavel" viewBox="0 0 24 24"><path d="M14 4l6 6M11 7l6 6M8 10l6-6 6 6-6 6zM3 21l7-7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 11v2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+</svg>
+<div class="app">
+  <div class="atmo"><svg viewBox="0 0 1440 900" preserveAspectRatio="none"><g stroke="rgba(96,165,250,.18)" stroke-width="1" fill="none">
+    <path d="M300 120 L520 260 L700 180 L900 320 L1180 220 L1400 360"/><path d="M260 640 L480 520 L640 620 L860 500 L1060 600 L1340 520"/>
+    <path d="M520 260 L480 520 M900 320 L860 500 M1180 220 L1060 600"/></g>
+    <g fill="#7DD3FC"><circle cx="520" cy="260" r="2.2"/><circle cx="700" cy="180" r="1.6"/><circle cx="900" cy="320" r="2"/><circle cx="1180" cy="220" r="1.6"/><circle cx="480" cy="520" r="1.8"/><circle cx="860" cy="500" r="2.2"/><circle cx="1060" cy="600" r="1.6"/><circle cx="1340" cy="520" r="1.4"/><circle cx="640" cy="620" r="1.4"/></g></svg></div>
+  <aside>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40"><defs><linearGradient id="lg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#7DD3FC"/></linearGradient></defs><path d="M20 3 L36 35 L20 27 L4 35 Z" fill="none" stroke="url(#lg)" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 13 L27 28 L20 24 L13 28 Z" fill="url(#lg)" opacity=".85"/></svg>
+      <div><b>ATLAS</b><small>Your intelligent co-pilot</small></div>
+    </div>
+    <nav id="nav"></nav>
+    <div class="foot"><div class="orb"></div><div><div style="font-weight:600">Online<span class="dot"></span></div><div class="faint">Anthropic · claude-opus</div></div></div>
+  </aside>
+  <main>
+    <div class="top">
+      <div class="search"><svg><use href="#i-spark"/></svg>Ask ATLAS anything, or jump to a page…<span class="kbd">Ctrl K</span></div>
+      <div class="ib" title="Talk (push-to-talk)"><svg><use href="#i-mic"/></svg></div>
+      <div class="ib" title="ORBIT immersive"><svg><use href="#i-expand"/></svg></div>
+      <div class="ib" style="margin-left:auto" title="Notifications"><svg><use href="#i-bell"/></svg></div>
+    </div>
+    <div class="content">
+      <!-- HOME -->
+      <div class="screen s-home"><div class="home">
+        <div class="hero glass">
+          <div class="core"><div class="ring" style="--r:0deg"></div><div class="ring" style="--r:60deg;inset:22px;border-color:rgba(129,140,248,.4)"></div><div class="ring" style="--r:120deg;inset:44px"></div><div class="sphere"></div><div class="base"></div></div>
+          <div>
+            <div class="label" style="color:var(--accent)">Command centre · Wednesday 2 December</div>
+            <h1 style="margin:10px 0 8px">Welcome back.</h1>
+            <p class="muted" style="font-size:16px;margin-bottom:22px">What shall we achieve today?</p>
+            <span class="btn">View your projects →</span>
+            <p class="faint" style="margin-top:22px;max-width:300px">The core shows Atlas's real state: idle now. It listens, thinks and speaks only when Atlas does.</p>
+          </div>
+        </div>
+        <div class="stats" style="align-self:start">
+          <div class="glass stat"><div class="label">Active projects</div><div class="v">3</div><div class="faint"><span style="color:var(--ok)">+1</span> this week · 4 of 9 milestones reached</div><div class="bar"><i style="width:44%"></i></div></div>
+          <div class="glass stat"><div class="label">Open tasks</div><div class="v">7</div><div class="faint"><span style="color:var(--warn)">2 due today</span> · 1 overdue</div><div class="bar"><i style="width:28%;background:linear-gradient(90deg,#F59E0B,#FBBF24);box-shadow:0 0 10px rgba(251,191,36,.5)"></i></div></div>
+        </div>
+        <div class="rows">
+          <div class="glass list" style="padding:16px 18px"><h2 style="margin-bottom:6px">Recent activity</h2>
+            <div class="it"><span class="ico"><svg><use href="#i-gavel"/></svg></span><span>Decision recorded in <b>Rocket-sim release</b></span><span class="faint">2 min ago</span></div>
+            <div class="it"><span class="ico ok"><svg><use href="#i-check"/></svg></span><span>Mission completed: analyse test results</span><span class="faint">5 min ago</span></div>
+            <div class="it"><span class="ico ind"><svg><use href="#i-mem"/></svg></span><span>Memory approved: prefers SI units</span><span class="faint">12 min ago</span></div>
+            <div class="it"><span class="ico"><svg><use href="#i-tasks"/></svg></span><span>Task done: back up the laptop</span><span class="faint">40 min ago</span></div>
+            <div class="it"><span class="ico wr"><svg><use href="#i-alert"/></svg></span><span>Blocker added in <b>Rocket-sim release</b></span><span class="faint">3 h ago</span></div>
+            <div class="it"><span class="ico ind"><svg><use href="#i-sat"/></svg></span><span>ORBIT plan v2 approved</span><span class="faint">Yesterday</span></div>
+          </div>
+          <div class="glass" style="padding:16px 18px"><h2 style="margin-bottom:6px">System status</h2>
+            <div class="st"><span class="ico"><svg><use href="#i-plug"/></svg></span>AI provider<b style="color:var(--ok)">Healthy</b></div>
+            <div class="st"><span class="ico"><svg><use href="#i-wave"/></svg></span>Voice<b style="color:var(--ok)">Ready (local)</b></div>
+            <div class="st"><span class="ico ind"><svg><use href="#i-mem"/></svg></span>Memory<b>42 saved</b></div>
+            <div class="st"><span class="ico wr"><svg><use href="#i-shield"/></svg></span>Approvals<b style="color:var(--warn)">1 waiting</b></div>
+            <div class="st"><span class="ico"><svg><use href="#i-act"/></svg></span>Budget today<b>$0.42 of $5.00</b></div>
+            <div class="st"><span class="ico"><svg><use href="#i-bell"/></svg></span>Next reminder<b>15:00 · Call the dentist</b></div>
+            <div class="st"><span class="ico"><svg><use href="#i-lib"/></svg></span>Knowledge Vault<b>12 documents</b></div>
+          </div>
+        </div>
+        <div class="qa">
+          <div class="glass q"><span class="big"><svg><use href="#i-layers"/></svg></span><div><b>Continue project</b><div class="faint">Rocket-sim release</div></div><span class="arrow">→</span></div>
+          <div class="glass q"><span class="big"><svg><use href="#i-rocket"/></svg></span><div><b>Mission Control</b><div class="faint">1 step waiting for you</div></div><span class="arrow">→</span></div>
+          <div class="glass q"><span class="big"><svg><use href="#i-sat"/></svg></span><div><b>Open ORBIT</b><div class="faint">Plan out loud</div></div><span class="arrow">→</span></div>
+          <div class="glass q"><span class="big"><svg><use href="#i-code"/></svg></span><div><b>Launch Forge</b><div class="faint">Build &amp; debug code</div></div><span class="arrow">→</span></div>
+        </div>
+      </div></div>
+      <!-- COMPANION -->
+      <div class="screen s-companion"><div class="comp">
+        <div class="glass convs" style="padding:14px"><div class="label" style="margin:4px 4px 10px">Conversations</div>
+          <div class="c on"><b>Rocket-sim installer plan</b><div class="faint">Rocket-sim release · now</div></div>
+          <div class="c">Organise my week<div class="faint">Yesterday</div></div><div class="c">Compare three quotes<div class="faint">Mon</div></div><div class="c">Kitchen layout ideas<div class="faint">Kitchen renovation · Sun</div></div>
+        </div>
+        <div class="glass thread">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px"><div class="foot" style="padding:0;border:0;background:none"><div class="orb" style="width:26px;height:26px"></div></div><b>Rocket-sim installer plan</b><span class="chip" style="color:var(--ok)">Ready</span><span class="chip" style="margin-left:auto">Anthropic · Heavy tier · Auto</span></div>
+          <div class="msg user">What's left before we can publish the installer?</div>
+          <div class="tool">▸ project.overview · read · 12 ms</div>
+          <div class="msg ai">From the project's records, one thing blocks the release: <b>no code-signing certificate yet</b>. Two tasks remain: write the installation section (overdue since 28 Nov) and package the installer (due 2 Dec).<pre>Milestones  1/3 reached
+Next step   Resolve the blocker: code-signing</pre></div>
+          <div class="composer"><span class="muted" style="flex:1">Message Atlas…</span><span class="chip">Balanced</span><span class="ib" style="width:36px;height:36px"><svg><use href="#i-mic"/></svg></span><span class="btn primary" style="height:36px">Send</span></div>
+        </div>
+        <div class="glass ctx"><section><div class="label">Context used</div><p class="faint" style="margin-top:8px">Sent with this message: what Atlas actually received.</p></section>
+          <section><b style="font-size:13px">Project records</b><div class="faint">Rocket-sim release · 3,120 chars</div></section>
+          <section><b style="font-size:13px">Memories (2)</b><div class="faint">Prefers SI units · confirmed</div><div class="faint">Owns a Windows 11 PC · inferred</div></section>
+          <section><b style="font-size:13px">Route</b><div class="faint">Auto: multi-step engineering request → Heavy</div></section>
+        </div>
+      </div></div>
+      <!-- PROJECT -->
+      <div class="screen s-project"><div class="proj">
+        <div style="display:grid;gap:18px;align-content:start">
+          <div><div class="faint">Projects /</div><h1 style="font-size:28px">Rocket-sim public release</h1></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+            <div class="glass" style="padding:18px"><div class="label">Brief</div><p class="muted" style="margin-top:8px;font-size:13px">A tested Windows installer, a user guide and a gallery of example flights for the two-stage trajectory model.</p></div>
+            <div class="glass" style="padding:18px;box-shadow:0 0 30px rgba(56,189,248,.15)"><div class="label" style="color:var(--accent)">Suggested next step</div><p style="font-weight:600;margin:8px 0 4px">Resolve the blocker: no code-signing certificate</p><p class="faint">Open blockers come first · worked out from your records</p><div class="bar"><i style="width:33%"></i></div></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+            <div class="glass ms" style="padding:16px 18px"><h2>Milestones</h2>
+              <div class="m"><span class="ico ok"><svg><use href="#i-check"/></svg></span><div><s class="faint">Model reviewed</s><div class="faint">reached 21 Nov</div></div></div>
+              <div class="m"><span class="ico"><svg><use href="#i-flag"/></svg></span><div>Installer passes a clean-machine test<div class="faint">due 4 Dec</div></div></div>
+              <div class="m"><span class="ico"><svg><use href="#i-flag"/></svg></span><div>Public release<div class="faint">due 18 Dec</div></div></div></div>
+            <div class="glass ms" style="padding:16px 18px"><h2>Decisions</h2>
+              <div class="m"><span class="ico ind"><svg><use href="#i-gavel"/></svg></span><div>Package with PyInstaller + Inno Setup<div class="faint">decided</div></div></div>
+              <div class="m"><span class="ico ind"><svg><use href="#i-gavel"/></svg></span><div>Docs on GitHub Pages<div class="faint">saved by Atlas</div></div></div></div>
+          </div>
+          <div class="glass ms" style="padding:16px 18px"><h2 style="display:flex;justify-content:space-between">Tasks <span class="faint">3 open · in your task list</span></h2>
+            <div class="m"><span class="ico wr"><svg><use href="#i-tasks"/></svg></span><div style="flex:1">Write the installation section of the guide</div><span class="chip" style="color:var(--warn)">high</span><span class="faint" style="color:var(--err);margin-left:10px">overdue · 28 Nov</span></div>
+            <div class="m"><span class="ico"><svg><use href="#i-tasks"/></svg></span><div style="flex:1">Package the installer</div><span class="faint">2 Dec</span></div>
+            <div class="m"><span class="ico"><svg><use href="#i-tasks"/></svg></span><div style="flex:1">Pick three example flights</div><span class="faint">no date</span></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+            <div class="glass ms" style="padding:16px 18px"><h2>Goals</h2><div class="m"><span class="ico"><svg><use href="#i-spark"/></svg></span><div>People can install and run it without Python</div></div></div>
+            <div class="glass ms" style="padding:16px 18px"><h2>Requirements</h2><div class="m"><span class="ico"><svg><use href="#i-check"/></svg></span><div>Results match the validated model within 1 %</div></div><div class="m"><span class="ico"><svg><use href="#i-check"/></svg></span><div>Runs on Windows 10 and 11</div></div></div>
+          </div>
+        </div>
+        <div style="display:grid;gap:18px;align-content:start">
+          <div class="glass" style="padding:16px 18px;border-color:rgba(251,191,36,.35)"><h2 style="display:flex;gap:8px;align-items:center"><span class="ico wr"><svg><use href="#i-alert"/></svg></span>Blocker</h2><p style="margin-top:8px;font-size:13px">No code-signing certificate yet</p></div>
+          <div class="glass" style="padding:16px 18px"><h2>ORBIT</h2><p class="faint" style="margin-top:6px">Rocket-sim release · awaiting approval</p></div>
+          <div class="glass list" style="padding:16px 18px"><h2>Notes</h2><div class="it"><span>Example flights: suborbital hop, two-stage to 100 km, failed staging</span></div></div>
+          <div class="glass list" style="padding:16px 18px"><h2>References</h2><div class="it"><span>US Standard Atmosphere 1976 tables</span></div></div>
+          <div class="glass list" style="padding:16px 18px"><h2>Activity</h2><div class="it">Atlas added a decision<span class="faint" style="margin-left:auto">2 d</span></div><div class="it">You added a blocker<span class="faint" style="margin-left:auto">3 d</span></div><div class="it">You marked a milestone reached<span class="faint" style="margin-left:auto">9 d</span></div><div class="it">You dropped a decision<span class="faint" style="margin-left:auto">6 d</span></div></div>
+        </div>
+      </div></div>
+      <!-- COMPONENTS -->
+      <div class="screen s-components"><div class="sheet">
+        <div class="glass" style="padding:18px"><h2>Colour</h2><div class="sw">
+          <div><i style="background:#030712"></i><small>bg-void</small></div><div><i style="background:#0A1226"></i><small>bg-1</small></div><div><i style="background:rgba(14,26,54,.62)"></i><small>glass-1</small></div>
+          <div><i style="background:#38BDF8"></i><small>accent</small></div><div><i style="background:#22D3EE"></i><small>cyan</small></div><div><i style="background:#818CF8"></i><small>indigo</small></div>
+          <div><i style="background:#34D399"></i><small>ok</small></div><div><i style="background:#FBBF24"></i><small>warn</small></div><div><i style="background:#F87171"></i><small>err</small></div></div></div>
+        <div class="glass" style="padding:18px"><h2>Type</h2><div style="font:600 30px Sora;margin-top:10px">Display · Sora</div><div style="font-size:15px;margin-top:6px">Body · Inter 14/16 — readable at length.</div><div style="font:13px JBM;color:var(--accent-strong);margin-top:6px">Mono · 4b4119e7 · 13.3 ms</div><div class="label" style="margin-top:10px">Eyebrow · 11 / 0.16em</div></div>
+        <div class="glass" style="padding:18px"><h2>Buttons</h2><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><span class="btn primary">Primary</span><span class="btn">Secondary</span><span class="btn" style="opacity:.4">Disabled</span><span class="btn" style="outline:2px solid var(--accent);outline-offset:2px">Focus</span></div></div>
+        <div class="glass" style="padding:18px"><h2>Fields</h2><div class="field">Search…</div><div class="field focus">Focused field</div></div>
+        <div class="glass" style="padding:18px"><h2>Navigation item states</h2><nav style="margin-top:8px"><div class="sec"><svg><use href="#i-tasks"/></svg>Default</div><div class="sec on"><svg><use href="#i-home"/></svg>Active</div><div class="sec" style="background:rgba(255,255,255,.04);color:var(--t1)"><svg><use href="#i-forge"/></svg>Hover</div></nav></div>
+        <div class="glass" style="padding:18px;border-color:rgba(251,191,36,.4)"><h2 style="color:var(--warn)">Approval needed</h2><p style="font-size:13px;margin-top:8px"><b>Run program</b> · python -m pytest</p><p class="faint" style="margin-top:4px">Reversible: not necessarily — it may not be undoable</p><div style="display:flex;gap:8px;margin-top:12px"><span class="btn">Decline</span><span class="btn primary">Approve</span></div></div>
+        <div class="glass stat"><div class="label">Stat card</div><div class="v">3</div><div class="faint">ratio stripe = real progress</div><div class="bar"><i style="width:60%"></i></div></div>
+        <div class="glass" style="padding:18px"><h2>Empty state</h2><div style="text-align:center;padding:12px 0"><span class="ico" style="margin:0 auto 10px;width:40px;height:40px"><svg><use href="#i-folder"/></svg></span><b>No projects yet</b><p class="faint">One sentence, one real action.</p><span class="btn" style="margin-top:10px">Create a project</span></div></div>
+        <div class="glass" style="padding:18px"><h2>Status chips</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><span class="chip" style="color:var(--cyan);border-color:rgba(34,211,238,.4)">● Listening</span><span class="chip">Thinking</span><span class="chip" style="color:var(--ok)">✓ Done</span><span class="chip" style="color:var(--err)">Failed · retry</span></div></div>
+      </div></div>
+    </div>
+  </main>
+  <div class="proto">Prototype · sample data · not the implemented app</div>
+</div>
+<script>
+const s = new URLSearchParams(location.search).get("s") || "home";
+document.body.dataset.s = s;
+const NAV = [["Home","i-home",[]],["Intelligence","i-brain",["Companion","Specialists","Siblings"]],["ORBIT","i-sat",[]],["Projects","i-folder",[]],["Tasks","i-tasks",[],],["Forge","i-forge",[]],["Research","i-lib",["Knowledge Vault","Files"]],["Memory","i-mem",["Memory","Atlas Map"]],["Activity","i-act",["Mission Control","Trust Center"]],["Settings","i-set",["Integrations","Voice","Settings"]]];
+const active = { home:"Home", companion:"Intelligence", project:"Projects", components:"Home" }[s];
+document.getElementById("nav").innerHTML = NAV.map(([n,i,sub]) => {
+  const on = n === active;
+  const badge = n === "Activity" ? '<span class="badge">1</span>' : "";
+  const subs = on && sub.length ? `<div class="sub">${sub.map((x,k) => `<span class="${k===0?"on":""}">${x}</span>`).join("")}</div>` : "";
+  return `<div class="sec ${on?"on":""}"><svg><use href="#${i}"/></svg>${n}${badge}</div>${subs}`;
+}).join("");
+</script>
+</body>
+</html>

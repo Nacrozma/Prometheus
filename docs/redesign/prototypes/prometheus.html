@@ -1,0 +1,254 @@
+<!doctype html>
+<!-- Prometheus "Solar Engineering" visual prototype (proposal only, sample data; chart thumbnails are drawn from the
+     engineering lab's real example runs). Screens: ?s=home|lab|components -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Prometheus Solar Engineering prototype</title>
+<style>
+@font-face { font-family: Inter; src: url(fonts/inter.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: JBM; src: url(fonts/jbm.woff2) format("woff2"); font-weight: 100 900; }
+:root { --bg:#07070A; --side:#0E0F14; --glass:rgba(24,22,20,.78); --elev:#1A1A20; --raised:#23222A; --gold:#F4B52C; --amber:#FF8A24; --bronze:#A86B2D;
+  --champ:#F7D98B; --t1:#F4F1EA; --t2:#A39E93; --t3:#6F6A61; --ok:#4ADE80; --warn:#FBBF24; --err:#F87171; --cool:#5EB3F2; --line:rgba(168,107,45,.28); }
+* { box-sizing:border-box; margin:0; }
+body { width:1440px; height:900px; overflow:hidden; font:14px/1.45 Inter, system-ui, sans-serif; color:var(--t1); background:var(--bg); }
+.app { display:grid; grid-template-columns:236px 1fr; height:100%; position:relative; }
+.atmo { position:absolute; inset:0; pointer-events:none; background:
+  radial-gradient(760px 520px at 36% 30%, rgba(255,138,36,.22), transparent 62%),
+  radial-gradient(500px 360px at 30% 34%, rgba(244,181,44,.18), transparent 60%),
+  linear-gradient(transparent 23px, rgba(244,181,44,.035) 24px) 0 0/24px 24px,
+  linear-gradient(90deg, transparent 23px, rgba(244,181,44,.035) 24px) 0 0/24px 24px, var(--bg); }
+aside { position:relative; z-index:2; background:linear-gradient(180deg, rgba(14,15,20,.95), rgba(10,10,13,.92)); border-right:1px solid var(--line); display:flex; flex-direction:column; padding:16px 12px; }
+.brand { display:flex; gap:12px; align-items:center; padding:2px 8px 16px; }
+.brand b { font:600 18px Inter; letter-spacing:.16em; color:var(--gold); }
+.brand small { display:block; color:var(--t2); font-size:12px; white-space:nowrap; }
+nav .it { display:flex; align-items:center; gap:11px; padding:7px 12px; border-radius:8px; color:var(--t2); font-weight:500; font-size:13.5px; }
+nav .it svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:1.7; }
+nav .it.on { color:#1A1204; background:linear-gradient(90deg, #F4B52C, #E89A1E); box-shadow:0 0 18px rgba(244,181,44,.35); font-weight:600; }
+nav .it.grp { color:var(--t1); }
+nav .div { height:1px; background:var(--line); margin:6px 8px; opacity:.6; }
+nav .sub { margin:2px 0 4px 40px; display:grid; gap:1px; }
+nav .sub span { font-size:12.5px; color:var(--t3); padding:3px 8px; border-radius:6px; }
+nav .sub span.on { color:var(--gold); background:rgba(244,181,44,.08); }
+.chev { margin-left:auto; color:var(--t3); font-size:11px; }
+.foot { margin-top:auto; display:flex; gap:12px; align-items:center; padding:10px 12px; border-radius:12px; background:var(--glass); border:1px solid var(--line); }
+.mini-sun { width:30px; height:30px; border-radius:50%; background:radial-gradient(circle at 42% 38%, #FFF2C4, #FFC24A 35%, #FF7A1A 70%, #7A2E06); box-shadow:0 0 16px rgba(255,138,36,.7); }
+.dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ok); margin-left:6px; box-shadow:0 0 6px var(--ok); }
+main { position:relative; z-index:2; display:flex; flex-direction:column; min-width:0; }
+.top { height:62px; display:flex; align-items:center; gap:12px; padding:0 26px; }
+.search { flex:1; max-width:560px; height:40px; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:10px; background:var(--glass); border:1px solid var(--line); color:var(--t3); }
+.kbd { margin-left:auto; font:500 11px JBM; color:var(--t2); border:1px solid var(--line); border-radius:5px; padding:2px 6px; }
+.ib { width:40px; height:40px; border-radius:10px; display:grid; place-items:center; background:var(--glass); border:1px solid var(--line); color:var(--t2); }
+.ib svg, .search svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.7; }
+.content { flex:1; padding:4px 26px 22px; overflow:hidden; }
+.panel { position:relative; background:var(--glass); border-radius:12px; border:1px solid rgba(255,255,255,.05);
+  box-shadow:inset 0 1px 0 rgba(255,235,200,.06); }
+.panel::before { content:""; position:absolute; inset:0; border-radius:12px; padding:1px; pointer-events:none;
+  background:linear-gradient(135deg, rgba(244,181,44,.55), rgba(168,107,45,.15) 30%, transparent 60%); -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+.ticks::after { content:""; position:absolute; inset:6px; pointer-events:none; background:
+  linear-gradient(var(--bronze),var(--bronze)) left top/10px 1px no-repeat, linear-gradient(var(--bronze),var(--bronze)) left top/1px 10px no-repeat,
+  linear-gradient(var(--bronze),var(--bronze)) right bottom/10px 1px no-repeat, linear-gradient(var(--bronze),var(--bronze)) right bottom/1px 10px no-repeat; opacity:.8; }
+.label { font:600 11px Inter; letter-spacing:.14em; text-transform:uppercase; color:var(--t3); }
+h1 { font:600 36px/1.12 Inter; letter-spacing:-.01em; }
+h2 { font:600 14.5px Inter; }
+.mono { font-family:JBM; font-feature-settings:"tnum"; }
+.muted { color:var(--t2); } .faint { color:var(--t3); font-size:12px; }
+.btn { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 18px; border-radius:10px; font-weight:600; border:1px solid rgba(244,181,44,.6); color:var(--champ); background:rgba(244,181,44,.06); box-shadow:0 0 16px rgba(244,181,44,.15); }
+.btn.primary { background:linear-gradient(180deg,#F8C557,#F4B52C 45%,#E0961C); color:#1A1204; border-color:transparent; box-shadow:0 0 22px rgba(244,181,44,.45); }
+.chip { display:inline-flex; gap:6px; align-items:center; font-size:12px; padding:3px 10px; border-radius:6px; border:1px solid var(--line); color:var(--t2); }
+.proto { position:absolute; right:14px; bottom:10px; z-index:9; font:500 11px Inter; color:var(--t3); background:rgba(7,7,10,.85); border:1px solid var(--line); padding:4px 10px; border-radius:8px; }
+/* sun */
+.sun { position:relative; width:300px; height:300px; flex:none; }
+.sun .ball { position:absolute; inset:66px; border-radius:50%; background:
+  radial-gradient(circle at 42% 38%, #FFF6D8 0%, #FFD66B 18%, #FFA530 42%, #F06A0F 66%, #8A2D04 88%);
+  box-shadow:0 0 50px rgba(255,170,60,.85), 0 0 120px rgba(255,120,30,.55), 0 0 220px rgba(255,90,20,.3); }
+.sun .ball::after { content:""; position:absolute; inset:0; border-radius:50%; background:
+  radial-gradient(circle at 30% 60%, rgba(255,255,255,.18) 0 6%, transparent 7%), radial-gradient(circle at 64% 30%, rgba(120,30,0,.35) 0 5%, transparent 6%),
+  radial-gradient(circle at 58% 70%, rgba(120,30,0,.25) 0 4%, transparent 5%); opacity:.8; }
+.sun .ring { position:absolute; inset:0; border-radius:50%; border:1.3px solid rgba(247,217,139,.38); transform:rotateX(74deg) rotateZ(var(--r,0deg)); }
+.sun .base { position:absolute; left:46px; right:46px; bottom:4px; height:40px; border-radius:50%; background:radial-gradient(ellipse, rgba(255,160,50,.45), transparent 70%); }
+/* home */
+.home { display:grid; grid-template-columns:1.12fr 1fr; grid-template-rows:auto 1fr auto; gap:16px; height:100%; }
+.hero { grid-row:span 2; display:flex; align-items:center; gap:8px; padding:16px 24px; }
+.tiles { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-self:start; }
+.tile { padding:16px 18px; min-height:132px; }
+.tile .v { font:600 34px JBM; margin:4px 0 0; color:var(--t1); }
+.rows { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; }
+.act { display:flex; gap:11px; align-items:center; padding:9px 0; border-top:1px solid rgba(168,107,45,.18); font-size:13px; } .act:first-of-type { border-top:0; }
+.act > span:nth-child(2) { flex:1; min-width:0; } .act .faint { white-space:nowrap; }
+.ai { width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:radial-gradient(circle, rgba(244,181,44,.3), rgba(244,181,44,.08)); color:var(--gold); flex:none; font-size:12px; }
+.ai svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.9; }
+.ai.cool { background:rgba(94,179,242,.15); color:var(--cool); }
+.meter { display:grid; grid-template-columns:70px 1fr 44px; gap:10px; align-items:center; padding:7px 0; font-size:12.5px; }
+.meter .b { height:6px; border-radius:3px; background:rgba(255,255,255,.06); overflow:hidden; } .meter .b i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,#FFB547,#FF7A1A); box-shadow:0 0 8px rgba(255,138,36,.6); }
+.tools { grid-column:1 / -1; display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+.tool { padding:0; overflow:hidden; } .tool img { display:block; width:100%; height:112px; object-fit:cover; background:#0B0B0E; border-bottom:1px solid rgba(168,107,45,.25); }
+.tool .tt { padding:10px 14px 12px; display:flex; align-items:center; } .tool .tt b { display:block; font-size:13.5px; } .arrow { margin-left:auto; color:var(--gold); }
+/* lab */
+.lab { display:grid; grid-template-columns:250px 1fr 290px; gap:16px; height:100%; }
+.lib { padding:14px; } .lib .dom { margin:12px 4px 6px; } .lib .m { padding:6px 10px; border-radius:7px; font-size:13px; color:var(--t2); }
+.lib .m.on { color:var(--t1); background:rgba(244,181,44,.1); box-shadow:inset 2px 0 0 var(--gold); }
+.form { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:10px; }
+.in { background:var(--elev); border:1px solid rgba(255,255,255,.06); border-radius:8px; padding:7px 10px; }
+.in .faint { font-size:11px; } .in .mono { font-size:14px; }
+.kv { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px; }
+.kv .k { padding:10px 12px; border-radius:8px; background:#121116; border:1px solid rgba(168,107,45,.22); }
+.kv .k .mono { font-size:20px; color:var(--champ); }
+.check { display:flex; gap:8px; align-items:center; font-size:12.5px; padding:5px 0; }
+.sheet { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+.sw { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .sw i { width:58px; height:42px; border-radius:7px; display:block; border:1px solid var(--line); } .sw small { display:block; font:10px JBM; color:var(--t3); margin-top:4px; width:58px; }
+.field { height:36px; border-radius:8px; background:var(--elev); border:1px solid rgba(255,255,255,.06); display:flex; align-items:center; padding:0 12px; color:var(--t3); margin-top:8px; }
+.field.focus { border-color:var(--champ); box-shadow:0 0 0 3px rgba(247,217,139,.22); color:var(--t1); }
+.screen { display:none; height:100%; } body[data-s=home] .s-home, body[data-s=lab] .s-lab, body[data-s=components] .s-components { display:block; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4"/></symbol>
+  <symbol id="eng" viewBox="0 0 24 24"><path d="M3 20h18M5 20L12 6l7 14M8.5 13h7"/></symbol>
+  <symbol id="mem" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="10" cy="18" r="2"/><path d="M8 6.5l8 1.2M17 10l-5.5 6.5M7 8l2.3 8"/></symbol>
+  <symbol id="obs" viewBox="0 0 24 24"><path d="M12 3l7 5-2 12H7L5 8z"/></symbol>
+  <symbol id="forge" viewBox="0 0 24 24"><path d="M4 9h16l-2 4H6zM8 13v5M16 13v5M6 18h12"/></symbol>
+  <symbol id="ws" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+  <symbol id="tasks" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h2M3 12h2M3 18h2"/></symbol>
+  <symbol id="arm" viewBox="0 0 24 24"><path d="M4 20h8M8 20v-4l6-6M14 10l4-3M18 7l2 2"/><circle cx="14" cy="10" r="1.5"/></symbol>
+  <symbol id="refl" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+  <symbol id="set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4 20h16L14 9V3"/></symbol>
+</svg>
+<div class="app">
+  <div class="atmo"></div>
+  <aside>
+    <div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g stroke="#F4B52C" stroke-width="2" stroke-linecap="round"><path d="M20 2v6M20 32v6M2 20h6M32 20h6M7 7l4 4M29 29l4 4M7 33l4-4M29 11l4-4"/></g><circle cx="20" cy="20" r="8" fill="#F4B52C"/><circle cx="20" cy="20" r="11" fill="none" stroke="#F4B52C" stroke-opacity=".4"/></svg>
+      <div><b>PROMETHEUS</b><small>Engineering laboratory</small></div></div>
+    <nav id="nav"></nav>
+    <div class="foot"><div class="mini-sun"></div><div><div style="font-weight:600">Online<span class="dot"></span></div><div class="faint">ollama · llama3.2</div></div></div>
+  </aside>
+  <main>
+    <div class="top">
+      <div class="search"><svg><use href="#search"/></svg>Search conversations, memory, models, experiments…<span class="kbd">Ctrl K</span></div>
+      <div class="ib" title="Talk"><svg><use href="#mic"/></svg></div>
+      <div class="ib" title="ORBIT"><svg><use href="#orbit"/></svg></div>
+      <div class="ib" style="margin-left:auto" title="Activity"><svg><use href="#bell"/></svg></div>
+    </div>
+    <div class="content">
+      <div class="screen s-home"><div class="home">
+        <div class="panel hero">
+          <div class="sun"><div class="ring" style="--r:0deg"></div><div class="ring" style="--r:50deg;inset:24px"></div><div class="ball"></div><div class="base"></div></div>
+          <div>
+            <div class="label" style="color:var(--gold)">Wednesday 2 December · idle</div>
+            <h1 style="margin:10px 0 8px">Welcome to<br>Prometheus</h1>
+            <p class="muted" style="font-size:16px;margin-bottom:20px">Turn ideas into reality.</p>
+            <span class="btn">Open Engineering Lab →</span>
+            <p class="faint" style="margin-top:20px;max-width:290px">The sun reflects real work: it brightens while a model runs or Prometheus thinks, and rests when nothing does.</p>
+          </div>
+        </div>
+        <div class="tiles">
+          <div class="panel tile ticks"><div class="label">Experiments</div><div class="v">14</div><div class="faint">3 this week · last: control loop, 2 h ago</div>
+            <svg width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none" style="margin-top:6px"><path d="M0 30 L28 26 L56 28 L84 18 L112 22 L140 10 L168 16 L200 6" fill="none" stroke="#F4B52C" stroke-width="2"/></svg></div>
+          <div class="panel tile ticks" style="display:flex;gap:12px;align-items:center"><div style="flex:1"><div class="label">Projects</div><div class="v">5</div><div class="faint">Forge missions: 7 of 9 finished</div></div>
+            <svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="30" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="7"/><circle cx="38" cy="38" r="30" fill="none" stroke="url(#gr)" stroke-width="7" stroke-linecap="round" stroke-dasharray="146.6 188.5" transform="rotate(-90 38 38)"/><defs><linearGradient id="gr"><stop offset="0" stop-color="#FFD27A"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient></defs></svg></div>
+        </div>
+        <div class="rows">
+          <div class="panel" style="padding:14px 18px"><h2 style="margin-bottom:4px">Recent activity</h2>
+            <div class="act"><span class="ai"><svg><use href="#check"/></svg></span><span>Fatigue analysis saved as an experiment</span><span class="faint">1 min ago</span></div>
+            <div class="act"><span class="ai cool"><svg><use href="#eng"/></svg></span><span>Truss model re-run: same outputs</span><span class="faint">3 min ago</span></div>
+            <div class="act"><span class="ai"><svg><use href="#flask"/></svg></span><span>Report exported (PDF): control loop</span><span class="faint">8 min ago</span></div>
+            <div class="act"><span class="ai"><svg><use href="#forge"/></svg></span><span>Builder mission finished: rocket-sim drag</span><span class="faint">1 h ago</span></div>
+            <div class="act"><span class="ai cool"><svg><use href="#mem"/></svg></span><span>Memory approved: rocket-sim uses SI units</span><span class="faint">Yesterday</span></div>
+          </div>
+          <div class="panel ticks" style="padding:14px 18px"><h2 style="margin-bottom:6px">System overview</h2>
+            <div class="meter"><span>CPU</span><span class="b"><i style="width:14%"></i></span><span class="mono" style="text-align:right">14%</span></div>
+            <div class="meter"><span>Memory</span><span class="b"><i style="width:42%"></i></span><span class="mono" style="text-align:right">42%</span></div>
+            <div class="meter"><span>Storage</span><span class="b"><i style="width:67%"></i></span><span class="mono" style="text-align:right">67%</span></div>
+            <p class="faint" style="margin-top:8px">Measured on this PC every 2 s while Home is open. GPU load is not measured.</p>
+            <div class="meter" style="margin-top:6px;grid-template-columns:70px 1fr"><span>Model</span><span class="muted" style="font-size:12.5px;white-space:nowrap">ollama · llama3.2 (local)</span></div>
+            <div class="meter" style="grid-template-columns:70px 1fr"><span>Approvals</span><span style="color:var(--ok);font-size:12.5px">Nothing waiting</span></div>
+            <div class="meter" style="grid-template-columns:70px 1fr"><span>Reminders</span><span class="muted" style="font-size:12.5px;white-space:nowrap">Today 19:13 · rocket-sim notes</span></div>
+          </div>
+        </div>
+        <div class="tools">
+          <div class="panel tool"><img src="plots/trajectory.svg" alt="Trajectory altitude from the example run"><div class="tt"><div><b>Engineering lab</b><span class="faint">24 models · trajectory shown</span></div><span class="arrow">→</span></div></div>
+          <div class="panel tool"><img src="plots/optimisation.svg" alt="Cantilever optimisation Pareto front"><div class="tt"><div><b>Optimise a design</b><span class="faint">Pareto front · cantilever</span></div><span class="arrow">→</span></div></div>
+          <div class="panel tool"><img src="plots/arm.svg" alt="Arm joint torques"><div class="tt"><div><b>Run an experiment</b><span class="faint">arm torques · simulation</span></div><span class="arrow">→</span></div></div>
+          <div class="panel tool"><img src="plots/control.svg" alt="Control step response"><div class="tt"><div><b>View results</b><span class="faint">reports · re-run · export</span></div><span class="arrow">→</span></div></div>
+        </div>
+      </div></div>
+
+      <div class="screen s-lab"><div class="lab">
+        <div class="panel lib"><div class="field" style="margin:0 0 4px">Search 24 models…</div>
+          <div class="label dom">Aerospace</div><div class="m on">3-DOF trajectory (RK4)</div><div class="m">Standard atmosphere 1976</div><div class="m">Nozzle performance</div><div class="m">Normal / oblique shock</div>
+          <div class="label dom">Structures</div><div class="m">2-D truss (direct stiffness)</div><div class="m">2-D frame</div>
+          <div class="label dom">Machine design</div><div class="m">Fatigue (Goodman)</div><div class="m">Shaft (DE-Goodman)</div><div class="m">Bolted joint</div>
+          <div class="label dom">Control &amp; robotics</div><div class="m">PID / state feedback</div><div class="m">Arm dynamics (RNEA)</div>
+        </div>
+        <div style="display:grid;gap:16px;align-content:start">
+          <div class="panel" style="padding:16px 18px"><div style="display:flex;align-items:center;gap:10px"><h2>3-DOF point-mass trajectory</h2><span class="chip">RK4 · model v1</span><span class="chip" style="color:var(--ok);margin-left:auto">numerically verified</span></div>
+            <div class="form">
+              <div class="in"><div class="faint">Initial mass</div><span class="mono">50 kg</span></div><div class="in"><div class="faint">Propellant</div><span class="mono">25 kg</span></div>
+              <div class="in"><div class="faint">Vacuum thrust</div><span class="mono">4 000 N</span></div><div class="in"><div class="faint">Isp (vacuum)</div><span class="mono">220 s</span></div>
+              <div class="in"><div class="faint">Reference area</div><span class="mono">0.0177 m²</span></div><div class="in"><div class="faint">Cd₀</div><span class="mono">0.45</span></div>
+              <div class="in"><div class="faint">Pitch kick</div><span class="mono">4° at 3 s</span></div><div class="in"><div class="faint">Time step</div><span class="mono">0.05 s</span></div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:12px"><span class="btn primary" style="height:36px">Run model</span><span class="btn" style="height:36px">Convergence study</span></div>
+          </div>
+          <div class="panel ticks" style="padding:16px 18px"><div class="label">Results · example run (gravity turn)</div>
+            <div class="kv"><div class="k"><div class="faint">Apogee</div><span class="mono">22 961 m</span></div><div class="k"><div class="faint">Max speed</div><span class="mono">928 m/s</span></div><div class="k"><div class="faint">Max Mach</div><span class="mono">2.95</span></div><div class="k"><div class="faint">Max q</div><span class="mono">270 kPa</span></div></div>
+            <div style="display:flex;gap:6px;margin-top:14px"><span class="chip" style="color:var(--gold);border-color:rgba(244,181,44,.5)">Altitude</span><span class="chip">Speed</span><span class="chip">Mach</span><span class="chip">Dynamic pressure</span><span class="chip">Flight-path angle</span><span class="faint" style="margin-left:auto;align-self:center">apogee 22 961 m at 67.2 s · impact 150.5 s</span></div>
+            <div style="position:relative;margin-top:10px;padding:0 0 22px 52px">
+              <img src="plots/trajectory.svg" alt="Altitude against time" style="display:block;width:100%;height:250px;border-radius:8px;background:#0B0B0E;border:1px solid rgba(168,107,45,.22)">
+              <span class="mono faint" style="position:absolute;left:0;top:4px">23 km</span><span class="mono faint" style="position:absolute;left:0;top:118px">11 km</span><span class="mono faint" style="position:absolute;left:14px;top:226px">0</span>
+              <span class="mono faint" style="position:absolute;left:52px;bottom:0">0 s</span><span class="mono faint" style="position:absolute;left:48%;bottom:0">75 s</span><span class="mono faint" style="position:absolute;right:0;bottom:0">150 s</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:grid;gap:16px;align-content:start">
+          <div class="panel" style="padding:16px 18px"><h2>Experiment record</h2>
+            <div class="check"><span class="ai"><svg><use href="#check"/></svg></span>Inputs and model stored</div>
+            <div class="check"><span class="ai"><svg><use href="#check"/></svg></span>Provenance hash <span class="mono faint">a41c…9e0f</span></div>
+            <div class="check"><span class="ai cool"><svg><use href="#check"/></svg></span>Status: <b>simulated</b> (no hardware)</div>
+            <div style="display:grid;gap:8px;margin-top:12px"><span class="btn" style="height:34px">Re-run exactly</span><span class="btn" style="height:34px">Export report (PDF)</span></div></div>
+          <div class="panel" style="padding:16px 18px"><h2>Assumptions</h2><p class="faint" style="margin-top:6px;font-size:12.5px;line-height:1.6">Point mass (3-DOF planar), no attitude dynamics · non-rotating spherical Earth · U.S. Standard Atmosphere 1976 to 86 km, vacuum above · prescribed pitch programme.</p></div>
+          <div class="panel" style="padding:16px 18px"><h2>Ask Prometheus</h2><div class="field">Explain the max-q point…</div></div>
+        </div>
+      </div></div>
+
+      <div class="screen s-components"><div class="sheet">
+        <div class="panel" style="padding:16px"><h2>Colour</h2><div class="sw">
+          <div><i style="background:#07070A"></i><small>bg</small></div><div><i style="background:rgba(24,22,20,.78)"></i><small>smoked</small></div><div><i style="background:#1A1A20"></i><small>elevated</small></div>
+          <div><i style="background:#F4B52C"></i><small>gold</small></div><div><i style="background:#FF8A24"></i><small>amber</small></div><div><i style="background:#A86B2D"></i><small>bronze</small></div>
+          <div><i style="background:#F7D98B"></i><small>champagne</small></div><div><i style="background:#5EB3F2"></i><small>data-cool</small></div><div><i style="background:linear-gradient(90deg,#FFD27A,#FF7A1A)"></i><small>plasma</small></div></div></div>
+        <div class="panel" style="padding:16px"><h2>Type</h2><div style="font:600 30px Inter;margin-top:10px">Display · Inter 600</div><div style="margin-top:6px">Body · Inter 14 — technical and calm.</div><div class="mono" style="color:var(--champ);margin-top:6px;font-size:15px">22 961 m · 270 kPa · Mach 2.95</div><div class="label" style="margin-top:10px">Eyebrow · 11 / 0.14em</div></div>
+        <div class="panel" style="padding:16px"><h2>Buttons</h2><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><span class="btn primary">Run model</span><span class="btn">Secondary</span><span class="btn" style="opacity:.45">Disabled</span><span class="btn" style="outline:2px solid var(--champ);outline-offset:2px">Focus</span></div></div>
+        <div class="panel" style="padding:16px"><h2>Fields</h2><div class="field">Search 24 models…</div><div class="field focus mono">4 000 N</div></div>
+        <div class="panel" style="padding:16px"><h2>Navigation states</h2><nav style="margin-top:8px"><div class="it"><svg><use href="#tasks"/></svg>Default</div><div class="it on"><svg><use href="#home"/></svg>Active</div><div class="it" style="background:rgba(255,255,255,.04);color:var(--t1)"><svg><use href="#forge"/></svg>Hover</div></nav></div>
+        <div class="panel" style="padding:16px;border-color:rgba(251,191,36,.35)"><h2 style="color:var(--warn)">Approval needed</h2><p style="font-size:13px;margin-top:8px"><b>Edit file</b> · rocket_sim/drag.py</p><pre class="mono" style="font-size:12px;margin-top:8px;color:#C9F7C9">+ cd = 0.45 if mach &lt; 0.8 else 0.6</pre><div style="display:flex;gap:8px;margin-top:10px"><span class="btn">Decline</span><span class="btn primary">Approve</span></div></div>
+        <div class="panel tile ticks"><div class="label">Instrument tile</div><div class="v">14</div><div class="faint">value from real records</div></div>
+        <div class="panel" style="padding:16px"><h2>System meter</h2><div class="meter"><span>CPU</span><span class="b"><i style="width:14%"></i></span><span class="mono" style="text-align:right">14%</span></div><div class="meter"><span>Storage</span><span class="b"><i style="width:67%"></i></span><span class="mono" style="text-align:right">67%</span></div></div>
+        <div class="panel" style="padding:16px"><h2>Status chips</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><span class="chip" style="color:var(--gold)">● Working</span><span class="chip" style="color:var(--ok)">numerically verified</span><span class="chip">simulated</span><span class="chip" style="color:var(--err)">Failed · retry</span></div></div>
+      </div></div>
+    </div>
+  </main>
+  <div class="proto">Prototype · sample data · trajectory inputs, results and charts are the lab's real example run</div>
+</div>
+<script>
+const s = new URLSearchParams(location.search).get("s") || "home";
+document.body.dataset.s = s;
+const NAV = [["Home","home"],"-",["Companion","chat"],["ORBIT","orbit"],"-",["Engineering","eng",["Lab","Simulations","Experiments","Calculation studio","Project intelligence"]],["Forge","forge"],["Workspace","ws"],"-",["Memory","mem"],["Obsidian","obs"],"-",["Reminders & tasks","tasks"],["Robot arm (simulation)","arm"],["Reflection","refl"],"-",["Trust & safety","shield"],["Settings","set"]];
+const active = { home:"Home", lab:"Engineering", components:"Home" }[s];
+document.getElementById("nav").innerHTML = NAV.map((n) => {
+  if (n === "-") return '<div class="div"></div>';
+  const [label, icon, sub] = n; const on = label === active;
+  const head = `<div class="it ${on && !sub ? "on" : ""} ${on && sub ? "grp" : ""}"><svg><use href="#${icon}"/></svg>${label}${sub ? `<span class="chev">${on ? "▾" : "▸"}</span>` : ""}</div>`;
+  return head + (on && sub ? `<div class="sub">${sub.map((x,k) => `<span class="${k===0?"on":""}">${x}</span>`).join("")}</div>` : "");
+}).join("");
+</script>
+</body>
+</html>
