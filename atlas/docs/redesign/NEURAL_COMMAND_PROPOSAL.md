@@ -1,6 +1,6 @@
 # ATLAS — "Neural Command" UI transformation: proposal for review
 
-**Status:** PROPOSAL (phases 1–3 of the transformation brief). Nothing here is implemented yet; implementation
+**Status:** DIRECTION APPROVED (2026-12-02) with refinements; revised prototypes below await final sign-off before implementation. Originally: PROPOSAL (phases 1–3 of the transformation brief). Nothing here is implemented yet; implementation
 starts only after the owner approves. **Baseline:** ATLAS 1.0.0 (+ the rail fit fix `2f01f62`).
 **Prototypes:** `prototypes/atlas-*.png` (rendered from `prototypes/atlas.html`, sample data, labelled as such).
 
@@ -217,15 +217,55 @@ success = toast + the item highlighted for 1.2 s.
 2. Keep the native title bar (recommended) or move to custom window controls as in the mockup?
 3. Animation intensity default: *Balanced* (recommended) or *Spectacular* as in the mockup?
 
-## 7. Prototypes
+## 7. Owner decisions (2026-12-02)
 
-Static HTML prototypes (`prototypes/*.html`) rendered at 1440×900 (2×) with `prototypes/render.mjs`
-(`node render.mjs <html> <outdir> atlas home companion project components`). They show layout, hierarchy and the visual language with labelled
-sample data; they are not the implemented app and contain no app code.
+* Labelled sidebar by default, optional compact icon mode, remembered per computer.
+* Native Windows title bar; the app customises its content only.
+* Animation *Balanced* by default; *Spectacular* optional (ORBIT is where spectacular motion belongs); reduced motion supported and following Windows.
+* Both existing themes (dark and light) preserved.
+* Complete layout reimagination; every route, action, accessibility label and test hook preserved.
+* Refinements: subtle glass (no excessive blur, glow, particles or decorative gradients); a Home hero that complements the
+  information rather than dominating it; strict project-context isolation, opt-out controls and transparency about what
+  is sent to providers; real application state and visual presentation strictly separate.
 
-| Prototype | Shows |
+## 8. Revised prototypes (v2)
+
+The first prototypes were judged too flat; v2 follows the owner's references (Vision-style depth and charts for ATLAS;
+the planet-horizon Home and a CAD-grade Engineering Lab for Prometheus). It is one interactive page
+(`prototypes/atlas.html`, also published privately for the owner: https://claude.ai/artifact/HGjzPKZZpbekcBJ7zSwntY) with a native Windows title bar, every major
+screen, six states (normal, active, empty, loading, error, offline), three window sizes (1024×700, 1320×860,
+1600×1000), both themes, both sidebar modes and three motion levels. Motion: staggered page entrance, chart draw-in,
+progress fill, a canvas neural core whose speed and colour follow the state shown, skeleton shimmer for loading; all off under
+reduced motion. The prototype contains no app code; sample data follows the shape of the app's real records.
+
+| Screen / state | Name |
 |---|---|
-| ![Home: hero with the real core, project/task stat cards, activity, system status, quick actions](prototypes/atlas-home.png) | Home: hero with the real core, project/task stat cards, activity, system status, quick actions |
-| ![Companion: conversations, thread with tool activity, composer, context drawer](prototypes/atlas-companion.png) | Companion: conversations, thread with tool activity, composer, context drawer |
-| ![Project workspace](prototypes/atlas-project.png) | Project workspace |
-| ![Component sheet: tokens, type, buttons, fields, nav states, approval, stat card, empty state, status chips](prototypes/atlas-components.png) | Component sheet: tokens, type, buttons, fields, nav states, approval, stat card, empty state, status chips |
+| ![home](prototypes/shots/atlas-home.jpg) | `home` |
+| ![companion](prototypes/shots/atlas-companion.jpg) | `companion` |
+| ![orbit](prototypes/shots/atlas-orbit.jpg) | `orbit` |
+| ![projects](prototypes/shots/atlas-projects.jpg) | `projects` |
+| ![project](prototypes/shots/atlas-project.jpg) | `project` |
+| ![tasks](prototypes/shots/atlas-tasks.jpg) | `tasks` |
+| ![forge](prototypes/shots/atlas-forge.jpg) | `forge` |
+| ![vault](prototypes/shots/atlas-vault.jpg) | `vault` |
+| ![memory](prototypes/shots/atlas-memory.jpg) | `memory` |
+| ![missions](prototypes/shots/atlas-missions.jpg) | `missions` |
+| ![trust](prototypes/shots/atlas-trust.jpg) | `trust` |
+| ![integrations](prototypes/shots/atlas-integrations.jpg) | `integrations` |
+| ![voice](prototypes/shots/atlas-voice.jpg) | `voice` |
+| ![settings](prototypes/shots/atlas-settings.jpg) | `settings` |
+| ![home-active](prototypes/shots/atlas-home-active.jpg) | `home-active` |
+| ![home-empty](prototypes/shots/atlas-home-empty.jpg) | `home-empty` |
+| ![home-loading](prototypes/shots/atlas-home-loading.jpg) | `home-loading` |
+| ![home-error](prototypes/shots/atlas-home-error.jpg) | `home-error` |
+| ![home-offline](prototypes/shots/atlas-home-offline.jpg) | `home-offline` |
+| ![companion-active](prototypes/shots/atlas-companion-active.jpg) | `companion-active` |
+| ![companion-empty](prototypes/shots/atlas-companion-empty.jpg) | `companion-empty` |
+| ![companion-error](prototypes/shots/atlas-companion-error.jpg) | `companion-error` |
+| ![companion-offline](prototypes/shots/atlas-companion-offline.jpg) | `companion-offline` |
+| ![home-1024x700](prototypes/shots/atlas-home-1024x700.jpg) | `home-1024x700` |
+| ![home-1600x1000](prototypes/shots/atlas-home-1600x1000.jpg) | `home-1600x1000` |
+| ![companion-1024x700](prototypes/shots/atlas-companion-1024x700.jpg) | `companion-1024x700` |
+| ![home-light](prototypes/shots/atlas-home-light.jpg) | `home-light` |
+| ![companion-light](prototypes/shots/atlas-companion-light.jpg) | `companion-light` |
+| ![home-compact](prototypes/shots/atlas-home-compact.jpg) | `home-compact` |

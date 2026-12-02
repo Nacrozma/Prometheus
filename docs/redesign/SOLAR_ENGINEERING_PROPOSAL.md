@@ -1,6 +1,6 @@
 # Prometheus — "Solar Engineering" UI transformation: proposal for review
 
-**Status:** PROPOSAL (phases 1–3 of the transformation brief). Nothing here is implemented yet; implementation
+**Status:** DIRECTION APPROVED (2026-12-02) with refinements; revised prototypes below await final sign-off before implementation. Originally: PROPOSAL (phases 1–3 of the transformation brief). Nothing here is implemented yet; implementation
 starts only after the owner approves. **Baseline:** Prometheus Desktop 2.6.0. **Prototypes:**
 `prototypes/prometheus-*.png` (rendered from `prototypes/prometheus.html`, sample data, labelled as such).
 
@@ -202,14 +202,62 @@ banner naming the feature; toast + highlight.
 3. Dark-first with a high-contrast option (recommended) or also build a light theme?
 4. Keep the native title bar (recommended) or custom window controls?
 
-## 7. Prototypes
+## 7. Owner decisions (2026-12-02)
 
-Static HTML prototypes (`prototypes/*.html`) rendered at 1440×900 (2×) with `prototypes/render.mjs`
-(`node render.mjs <html> <outdir> prometheus home lab components`). They show layout, hierarchy and the visual language with labelled
-sample data; they are not the implemented app and contain no app code.
+* Engineering is an expandable navigation group (Lab, Simulations, Experiments, Calculation studio, Project intelligence).
+* Inter (interface) and JetBrains Mono (code, engineering values, technical information) bundled, with their OFL
+  licences included in the installer.
+* Premium graphite and solar-gold theme by default, a high-contrast option, and a token system ready for a future light theme.
+* Native Windows title bar; labelled sidebar with an optional, remembered compact mode.
+* Complete layout reimagination.
+* Refinements: solar identity without excessive glow, permanent embers or decorative gradients; **no Forge-mission
+  statistic is labelled as project progress** (the Home panel now shows continuing work, needs-you and system state
+  instead of a "projects on track" ring); the Engineering Lab is the flagship (real drawing, units, significant figures,
+  provenance, reports); chart series always differ by colour and line; nothing implies hardware connectivity, active
+  simulations or background execution without the real state (the Lab shows *Running* only while the worker thread runs,
+  with an indeterminate bar, never an invented percentage).
 
-| Prototype | Shows |
+## 8. Revised prototypes (v2)
+
+The first prototypes were judged too flat; v2 follows the owner's references (Vision-style depth and charts for ATLAS;
+the planet-horizon Home and a CAD-grade Engineering Lab for Prometheus). It is one interactive page
+(`prototypes/prometheus.html`, also published privately for the owner: https://claude.ai/artifact/HMgTJ7731HcxMt9gHzrPYW) with a native Windows title bar, every major
+screen, six states (normal, active, empty, loading, error, offline), three window sizes (1024×700, 1320×860,
+1600×1000), both themes, both sidebar modes and three motion levels. Motion: staggered page entrance, chart draw-in,
+progress fill, a canvas sun whose speed and colour follow the state shown, skeleton shimmer for loading; all off under
+reduced motion. The prototype contains no app code; sample data follows the shape of the app's real records, and the Lab truss, its forces, reactions and deflected shape, and the trajectory chart and values, are the engineering lab’s real example runs.
+
+| Screen / state | Name |
 |---|---|
-| ![Home: sun hero, Experiments and Projects tiles, activity, system overview (psutil), tool cards with charts from real example runs](prototypes/prometheus-home.png) | Home: sun hero, Experiments and Projects tiles, activity, system overview (psutil), tool cards with charts from real example runs |
-| ![Engineering lab: library, inputs, results and plot of the real trajectory example run, experiment record](prototypes/prometheus-lab.png) | Engineering lab: library, inputs, results and plot of the real trajectory example run, experiment record |
-| ![Component sheet](prototypes/prometheus-components.png) | Component sheet |
+| ![home](prototypes/shots/prometheus-home.jpg) | `home` |
+| ![chat](prototypes/shots/prometheus-chat.jpg) | `chat` |
+| ![orbit](prototypes/shots/prometheus-orbit.jpg) | `orbit` |
+| ![lab](prototypes/shots/prometheus-lab.jpg) | `lab` |
+| ![sim](prototypes/shots/prometheus-sim.jpg) | `sim` |
+| ![exp](prototypes/shots/prometheus-exp.jpg) | `exp` |
+| ![calc](prototypes/shots/prometheus-calc.jpg) | `calc` |
+| ![forge](prototypes/shots/prometheus-forge.jpg) | `forge` |
+| ![ws](prototypes/shots/prometheus-ws.jpg) | `ws` |
+| ![memory](prototypes/shots/prometheus-memory.jpg) | `memory` |
+| ![obsidian](prototypes/shots/prometheus-obsidian.jpg) | `obsidian` |
+| ![tasks](prototypes/shots/prometheus-tasks.jpg) | `tasks` |
+| ![robot](prototypes/shots/prometheus-robot.jpg) | `robot` |
+| ![reflection](prototypes/shots/prometheus-reflection.jpg) | `reflection` |
+| ![shield](prototypes/shots/prometheus-shield.jpg) | `shield` |
+| ![settings](prototypes/shots/prometheus-settings.jpg) | `settings` |
+| ![home-active](prototypes/shots/prometheus-home-active.jpg) | `home-active` |
+| ![home-empty](prototypes/shots/prometheus-home-empty.jpg) | `home-empty` |
+| ![home-loading](prototypes/shots/prometheus-home-loading.jpg) | `home-loading` |
+| ![home-error](prototypes/shots/prometheus-home-error.jpg) | `home-error` |
+| ![home-offline](prototypes/shots/prometheus-home-offline.jpg) | `home-offline` |
+| ![lab-active](prototypes/shots/prometheus-lab-active.jpg) | `lab-active` |
+| ![lab-empty](prototypes/shots/prometheus-lab-empty.jpg) | `lab-empty` |
+| ![lab-error](prototypes/shots/prometheus-lab-error.jpg) | `lab-error` |
+| ![lab-offline](prototypes/shots/prometheus-lab-offline.jpg) | `lab-offline` |
+| ![home-1024x700](prototypes/shots/prometheus-home-1024x700.jpg) | `home-1024x700` |
+| ![home-1600x1000](prototypes/shots/prometheus-home-1600x1000.jpg) | `home-1600x1000` |
+| ![lab-1024x700](prototypes/shots/prometheus-lab-1024x700.jpg) | `lab-1024x700` |
+| ![lab-1600x1000](prototypes/shots/prometheus-lab-1600x1000.jpg) | `lab-1600x1000` |
+| ![home-highcontrast](prototypes/shots/prometheus-home-highcontrast.jpg) | `home-highcontrast` |
+| ![lab-highcontrast](prototypes/shots/prometheus-lab-highcontrast.jpg) | `lab-highcontrast` |
+| ![home-compact](prototypes/shots/prometheus-home-compact.jpg) | `home-compact` |

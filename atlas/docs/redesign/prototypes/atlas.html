@@ -1,290 +1,376 @@
-<!doctype html>
-<!-- ATLAS "Neural Command" visual prototype (proposal only, sample data). Screens: ?s=home|companion|project|components -->
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<title>ATLAS Neural Command prototype</title>
+<title>ATLAS Neural Command</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-@font-face { font-family: Inter; src: url(fonts/inter.woff2) format("woff2"); font-weight: 100 900; }
-@font-face { font-family: Sora; src: url(fonts/sora.woff2) format("woff2"); font-weight: 100 900; }
-@font-face { font-family: JBM; src: url(fonts/jbm.woff2) format("woff2"); font-weight: 100 900; }
-:root {
-  --bg-void:#030712; --bg-0:#060B1A; --bg-1:#0A1226; --glass-1:rgba(14,26,54,.62); --glass-2:rgba(20,36,72,.72);
-  --line-1:rgba(96,165,250,.14); --line-glow:rgba(56,189,248,.45); --accent:#38BDF8; --accent-strong:#7DD3FC;
-  --cyan:#22D3EE; --indigo:#818CF8; --t1:#EAF2FF; --t2:#A9B8D6; --t3:#6E7FA3; --ok:#34D399; --warn:#FBBF24; --err:#F87171;
-}
-* { box-sizing:border-box; margin:0; }
-body { width:1440px; height:900px; overflow:hidden; font:14px/1.45 Inter, system-ui, sans-serif; color:var(--t1); background:var(--bg-void); }
-.app { display:grid; grid-template-columns:232px 1fr; height:100%; position:relative; }
-/* atmosphere */
-.atmo { position:absolute; inset:0; pointer-events:none; background:
-  radial-gradient(900px 600px at 38% 30%, rgba(37,99,235,.28), transparent 60%),
-  radial-gradient(700px 500px at 85% 90%, rgba(129,140,248,.14), transparent 60%),
-  radial-gradient(1200px 800px at 50% 50%, #081129, var(--bg-void)); }
-.atmo svg { position:absolute; inset:0; opacity:.5; }
-/* sidebar */
-aside { position:relative; z-index:2; background:linear-gradient(180deg, rgba(6,11,26,.92), rgba(6,11,26,.82)); border-right:1px solid var(--line-1); display:flex; flex-direction:column; padding:18px 14px; }
-.brand { display:flex; gap:12px; align-items:center; padding:4px 8px 22px; }
-.brand b { font:600 20px Sora; letter-spacing:.32em; }
-.brand small { display:block; color:var(--t2); font-size:12px; letter-spacing:.02em; white-space:nowrap; }
-.logo { width:40px; height:40px; }
-nav .sec { display:flex; align-items:center; gap:12px; padding:9px 12px; border-radius:10px; color:var(--t2); font-weight:500; }
-nav .sec svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.75; }
-nav .sec.on { color:var(--t1); background:linear-gradient(90deg, rgba(56,189,248,.22), rgba(56,189,248,.06)); box-shadow:inset 0 0 0 1px rgba(56,189,248,.35), 0 0 18px rgba(56,189,248,.15); }
-nav .sec.on svg { color:var(--accent-strong); filter:drop-shadow(0 0 6px rgba(56,189,248,.7)); }
-nav .sub { margin:2px 0 6px 42px; display:grid; gap:2px; }
-nav .sub span { color:var(--t3); font-size:13px; padding:4px 8px; border-radius:6px; }
-nav .sub span.on { color:var(--accent-strong); background:rgba(56,189,248,.08); }
-nav .badge { margin-left:auto; font:600 11px Inter; background:var(--warn); color:#1a1300; border-radius:9px; padding:1px 7px; }
-.foot { margin-top:auto; display:flex; gap:12px; align-items:center; padding:12px; border-radius:12px; background:var(--glass-1); border:1px solid var(--line-1); }
-.foot .orb { width:34px; height:34px; border-radius:50%; background:radial-gradient(circle at 40% 35%, #BAE6FD, #0284C7 55%, #0B1B3F 75%); box-shadow:0 0 14px rgba(56,189,248,.6); }
-.dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ok); box-shadow:0 0 6px var(--ok); margin-left:6px; }
-/* main */
-main { position:relative; z-index:2; display:flex; flex-direction:column; min-width:0; }
-.top { height:64px; display:flex; align-items:center; gap:12px; padding:0 28px; }
-.search { flex:1; max-width:560px; height:42px; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:21px; background:var(--glass-1); border:1px solid var(--line-1); color:var(--t3); }
-.kbd { margin-left:auto; font:500 11px JBM; color:var(--t2); border:1px solid var(--line-1); border-radius:6px; padding:2px 6px; }
-.ib { width:42px; height:42px; border-radius:50%; display:grid; place-items:center; background:var(--glass-1); border:1px solid var(--line-1); color:var(--t2); }
-.ib svg, .search svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.75; }
-.content { flex:1; padding:6px 28px 24px; overflow:hidden; }
-.glass { background:var(--glass-1); border:1px solid var(--line-1); border-radius:14px; box-shadow:inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter:blur(14px) saturate(1.2); }
-.label { font:600 11px Inter; letter-spacing:.16em; text-transform:uppercase; color:var(--t3); }
-h1 { font:600 34px/1.15 Sora; letter-spacing:-.01em; }
-h2 { font:600 15px Inter; }
-.muted { color:var(--t2); } .faint { color:var(--t3); font-size:12px; }
-.btn { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 18px; border-radius:20px; font-weight:600; border:1px solid rgba(56,189,248,.55); color:var(--accent-strong); background:rgba(56,189,248,.08); box-shadow:0 0 18px rgba(56,189,248,.18); }
-.btn.primary { background:linear-gradient(180deg,#38BDF8,#0EA5E9); color:#03111F; border-color:transparent; box-shadow:0 0 24px rgba(56,189,248,.45); }
-.chip { display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:3px 10px; border-radius:12px; border:1px solid var(--line-1); color:var(--t2); background:rgba(255,255,255,.02); }
-.proto { position:absolute; right:14px; bottom:10px; z-index:9; font:500 11px Inter; color:var(--t3); background:rgba(3,7,18,.8); border:1px solid var(--line-1); padding:4px 10px; border-radius:10px; }
-/* core */
-.core { position:relative; width:300px; height:300px; flex:none; }
-.core .sphere { position:absolute; inset:70px; border-radius:50%; background:
-  radial-gradient(circle at 42% 38%, #E0F2FE 0%, #7DD3FC 14%, #0EA5E9 34%, #1D4ED8 58%, #0B1640 78%);
-  box-shadow:0 0 60px rgba(56,189,248,.65), 0 0 140px rgba(37,99,235,.45), inset 0 0 40px rgba(255,255,255,.25); }
-.core .sphere::after { content:""; position:absolute; inset:0; border-radius:50%; background:
-  repeating-conic-gradient(from 10deg, rgba(255,255,255,.18) 0 1deg, transparent 1deg 14deg); mix-blend-mode:screen; opacity:.5; }
-.core .ring { position:absolute; inset:0; border-radius:50%; border:1.5px solid rgba(125,211,252,.45); transform:rotateX(72deg) rotateZ(var(--r,0deg)); box-shadow:0 0 18px rgba(56,189,248,.35); }
-.core .base { position:absolute; left:40px; right:40px; bottom:6px; height:46px; border-radius:50%; background:radial-gradient(ellipse at center, rgba(56,189,248,.55), rgba(37,99,235,.15) 45%, transparent 70%); }
-/* home */
-.home { display:grid; grid-template-columns:1.15fr 1fr; grid-template-rows:auto 1fr auto; gap:18px; height:100%; }
-.hero { grid-row:span 2; position:relative; display:flex; align-items:center; gap:10px; padding:18px 26px; border-radius:20px; background:radial-gradient(500px 340px at 28% 50%, rgba(56,189,248,.16), transparent 70%), var(--glass-1); }
-.stats { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
-.stat { padding:18px 20px; position:relative; }
-.stat .v { font:600 36px Sora; margin:6px 0 2px; }
-.bar { height:4px; border-radius:2px; background:rgba(255,255,255,.08); margin-top:12px; overflow:hidden; }
-.bar i { display:block; height:100%; border-radius:2px; background:linear-gradient(90deg,#0EA5E9,#7DD3FC); box-shadow:0 0 10px rgba(56,189,248,.6); }
-.rows { display:grid; grid-template-columns:1.2fr 1fr; gap:18px; align-items:stretch; }
-.list .it { display:flex; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--line-1); font-size:13px; } .list .it > span:nth-child(2) { flex:1; min-width:0; } .list .it .faint { white-space:nowrap; }
-.list .it:first-of-type { border-top:0; }
-.ico { width:28px; height:28px; border-radius:8px; display:grid; place-items:center; background:rgba(56,189,248,.1); color:var(--accent-strong); flex:none; }
-.ico svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:1.9; }
-.ico.ind { background:rgba(129,140,248,.12); color:var(--indigo); } .ico.ok { background:rgba(52,211,153,.12); color:var(--ok); } .ico.wr { background:rgba(251,191,36,.12); color:var(--warn); }
-.st { display:flex; align-items:center; gap:10px; padding:8px 0; font-size:13px; white-space:nowrap; } .st b { margin-left:auto; font-weight:500; font-size:12px; }
-.qa { grid-column:1 / -1; display:grid; grid-template-columns:repeat(4,1fr); gap:18px; }
-.qa .q { display:flex; align-items:center; gap:14px; padding:18px; }
-.qa .q .big { width:46px; height:46px; border-radius:12px; display:grid; place-items:center; background:linear-gradient(135deg, rgba(56,189,248,.25), rgba(129,140,248,.15)); box-shadow:0 0 20px rgba(56,189,248,.25); color:var(--accent-strong); }
-.qa .q .big svg { width:24px; height:24px; stroke:currentColor; fill:none; stroke-width:1.6; }
-.arrow { margin-left:auto; color:var(--accent); }
-/* companion */
-.comp { display:grid; grid-template-columns:260px 1fr 280px; gap:18px; height:100%; }
-.convs .c { padding:10px 12px; border-radius:10px; font-size:13px; }
-.convs .c.on { background:rgba(56,189,248,.1); box-shadow:inset 0 0 0 1px rgba(56,189,248,.3); }
-.thread { display:flex; flex-direction:column; padding:18px 26px; position:relative; }
-.msg { max-width:640px; padding:14px 16px; border-radius:14px; margin-bottom:14px; font-size:14px; }
-.msg.user { align-self:flex-end; background:rgba(56,189,248,.14); border:1px solid rgba(56,189,248,.3); }
-.msg.ai { background:rgba(255,255,255,.03); border:1px solid var(--line-1); }
-.tool { display:flex; gap:10px; align-items:center; font:12px JBM; color:var(--t2); padding:8px 12px; border-radius:10px; background:rgba(34,211,238,.06); border:1px dashed rgba(34,211,238,.35); margin:6px 0 10px; }
-.composer { margin-top:auto; display:flex; align-items:center; gap:10px; padding:10px 10px 10px 18px; border-radius:24px; background:var(--glass-2); border:1px solid rgba(56,189,248,.35); box-shadow:0 0 30px rgba(56,189,248,.12); }
-.ctx section { padding:14px 16px; border-top:1px solid var(--line-1); } .ctx section:first-child { border-top:0; }
-pre { font:12px/1.5 JBM; background:var(--bg-0); border:1px solid var(--line-1); border-radius:10px; padding:10px 12px; color:#BAE6FD; margin-top:8px; }
-/* project */
-.proj { display:grid; grid-template-columns:1fr 300px; gap:18px; height:100%; }
-.ms .m { display:flex; gap:10px; align-items:flex-start; padding:9px 0; font-size:13px; border-top:1px solid var(--line-1); }
-/* components */
-.sheet { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
-.sw { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .sw i { width:58px; height:44px; border-radius:8px; display:block; border:1px solid var(--line-1); }
-.sw small { display:block; font:10px JBM; color:var(--t3); margin-top:4px; width:58px; }
-.field { height:38px; border-radius:10px; background:rgba(255,255,255,.03); border:1px solid var(--line-1); display:flex; align-items:center; padding:0 12px; color:var(--t3); margin-top:8px; }
-.field.focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(56,189,248,.25); color:var(--t1); }
-.screen { display:none; height:100%; } body[data-s=home] .s-home, body[data-s=companion] .s-companion, body[data-s=project] .s-project, body[data-s=components] .s-components { display:block; }
+/* VOICE work: a shipped desktop product, shown for review
+   IDEA ATLAS as a personal AI operating environment: a calm command deck around a living neural core
+   PICTURE the real app window (native Windows title bar) with every major screen, state and size
+   COLOUR midnight navy ground, electric blue #0075FF leading, cyan #21D4FD live states, indigo for memory
+   TYPE Sora display + Inter text + JetBrains Mono for values
+   LAYOUT controls strip on top, the window scaled to fit below; phone: controls wrap, window scales */
+:root{color-scheme:dark;--page:#03050f;--pageink:#c7d2ee}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--page);color:var(--pageink);font:14px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px max(3vw,16px,env(safe-area-inset-left,0px)) 10px}
+.bar h1{font:600 18px Sora,Inter,sans-serif;color:#fff;margin-right:8px}
+.bar .note{font-size:12px;color:#7d89a8;width:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.ctl b{font:500 12px Inter;color:#7d89a8;margin-right:4px}
+.ctl button{font:500 12px Inter;color:#c7d2ee;background:#0c1330;border:1px solid #1d2a55;border-radius:7px;padding:5px 9px;cursor:pointer}
+.ctl button[aria-pressed=true]{background:#0075FF;border-color:#0075FF;color:#fff}
+.ctl button:focus-visible{outline:2px solid #21D4FD;outline-offset:2px}
+.stage{padding:4px max(3vw,16px,env(safe-area-inset-left,0px)) 28px}
+.holder{position:relative;margin:0 auto}
+.win{position:absolute;left:0;top:0;transform-origin:0 0;border-radius:9px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px #262a36;container:win/inline-size;
+ --bg:#060B26;--bg2:#0B1437;--card1:rgba(6,11,40,.94);--card2:rgba(10,14,35,.55);--edge:rgba(255,255,255,.07);--ink:#fff;--ink2:#A0AEC0;--ink3:#69779b;
+ --acc:#0075FF;--acc2:#21D4FD;--ind:#7F8CFF;--ok:#01B574;--warn:#F6AD55;--err:#E31A1A;--field:rgba(255,255,255,.04);--side:linear-gradient(180deg,rgba(6,11,40,.96),rgba(10,14,35,.86));
+ background:radial-gradient(900px 600px at 78% -10%,rgba(0,117,255,.30),transparent 60%),radial-gradient(700px 500px at 0% 110%,rgba(33,212,253,.10),transparent 60%),linear-gradient(160deg,var(--bg2),var(--bg) 60%);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+.win.light{--bg:#eef3fb;--bg2:#f7f9fe;--card1:rgba(255,255,255,.96);--card2:rgba(255,255,255,.86);--edge:rgba(16,40,90,.10);--ink:#0b1437;--ink2:#4a5677;--ink3:#7a86a6;--field:rgba(11,20,55,.04);--side:linear-gradient(180deg,#ffffff,#f4f7fd);
+ background:radial-gradient(900px 600px at 78% -10%,rgba(0,117,255,.10),transparent 60%),var(--bg)}
+.tb{height:32px;display:flex;align-items:center;background:#1b1d24;color:#e6e6e6;font:12px "Segoe UI",Inter,sans-serif;padding-left:12px;gap:8px}
+.light .tb{background:#f3f3f3;color:#1b1b1b}
+.tb .lg{width:16px;height:16px}
+.tb .sp{flex:1}
+.tb .wc{width:46px;height:32px;display:grid;place-items:center}
+.tb .wc svg{width:10px;height:10px;stroke:currentColor;fill:none;stroke-width:1}
+.app{display:grid;grid-template-columns:var(--sw,248px) 1fr;height:calc(100% - 32px)}
+.win.compact .app{--sw:76px}
+.side{background:var(--side);border-right:1px solid var(--edge);display:flex;flex-direction:column;padding:16px 12px;overflow:hidden}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 16px;border-bottom:1px solid var(--edge);margin-bottom:10px}
+.brand b{font:700 17px Sora;letter-spacing:.24em}
+.brand small{display:block;font-size:11px;color:var(--ink2);white-space:nowrap}
+.compact .brand div,.compact .nl,.compact .sub,.compact .foot div,.compact .nav .bd{display:none}
+.nav{display:grid;gap:2px;overflow:auto}
+.ni{display:flex;align-items:center;gap:12px;padding:7px 10px;border-radius:14px;color:var(--ink2);font-weight:500;font-size:13.5px;cursor:pointer;position:relative;transition:background .2s,color .2s}
+.ni:hover{background:var(--field);color:var(--ink)}
+.ni .ic{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;background:var(--card1);color:var(--acc);flex:none;box-shadow:0 3px 10px rgba(0,0,0,.18);transition:background .25s,color .25s}
+.ni .ic svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9}
+.ni.on{background:var(--card1);color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.ni.on .ic{background:linear-gradient(135deg,#0075FF,#21D4FD);color:#fff}
+.ni .bd{margin-left:auto;font:700 10px Inter;background:var(--warn);color:#1a1100;border-radius:9px;padding:1px 7px}
+.sub{display:grid;margin:0 0 4px 54px}
+.sub span{font-size:12.5px;color:var(--ink3);padding:3px 8px;border-radius:8px;cursor:pointer}
+.sub span.on{color:var(--acc2)}
+.foot{margin-top:auto;border-radius:18px;padding:14px;display:flex;gap:10px;align-items:center;background:linear-gradient(135deg,rgba(0,117,255,.22),rgba(33,212,253,.06));border:1px solid var(--edge)}
+.foot canvas{width:34px;height:34px;flex:none}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-left:6px;vertical-align:1px}
+.main{display:flex;flex-direction:column;min-height:0}
+.top{display:flex;align-items:center;gap:10px;padding:14px 26px 8px}
+.crumb{font-size:12px;color:var(--ink3)}
+.crumb b{display:block;font:600 15px Inter;color:var(--ink)}
+.search{margin-left:auto;width:min(380px,40%);height:38px;border-radius:14px;background:var(--card1);border:1px solid var(--edge);display:flex;align-items:center;gap:9px;padding:0 12px;color:var(--ink3);font-size:13px}
+.kbd{margin-left:auto;font:500 10.5px "JetBrains Mono";border:1px solid var(--edge);border-radius:6px;padding:1px 6px;color:var(--ink2)}
+.ib{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--card1);border:1px solid var(--edge);color:var(--ink2);position:relative}
+.ib svg,.search svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9}
+.ib i{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.ib.live{color:#fff;background:linear-gradient(135deg,#0075FF,#21D4FD);border-color:transparent}
+.content{flex:1;overflow:auto;padding:8px 26px 26px}
+.banner{display:flex;gap:12px;align-items:center;padding:11px 16px;border-radius:16px;margin-bottom:16px;font-size:13px;border:1px solid}
+.banner.err{background:rgba(227,26,26,.12);border-color:rgba(227,26,26,.4)}
+.banner.off{background:rgba(246,173,85,.10);border-color:rgba(246,173,85,.35)}
+.banner .a{margin-left:auto;display:flex;gap:8px}
+.g{display:grid;gap:18px}
+.card{position:relative;border-radius:20px;padding:18px 20px;background:linear-gradient(127deg,var(--card1) 19%,var(--card2) 77%);border:1px solid var(--edge);backdrop-filter:blur(8px)}
+.light .card{box-shadow:0 8px 24px rgba(20,40,90,.06)}
+.ch{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ch h3{font:600 15px Inter}
+.ch .s{font-size:12px;color:var(--ink3)}
+.ch .r{margin-left:auto;font-size:12px;color:var(--ink2)}
+.sm{font-size:12px;color:var(--ink3)}
+.mut{color:var(--ink2)}
+.mono{font-family:"JetBrains Mono",monospace;font-feature-settings:"tnum"}
+.tile{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,#0075FF,#21D4FD);color:#fff;flex:none;box-shadow:0 6px 16px rgba(0,117,255,.35)}
+.tile.ind{background:linear-gradient(135deg,#5b6cff,#a78bfa);box-shadow:0 6px 16px rgba(91,108,255,.3)}
+.tile.warn{background:linear-gradient(135deg,#f59e0b,#fbbf24);box-shadow:0 6px 16px rgba(245,158,11,.3)}
+.tile.ok{background:linear-gradient(135deg,#01B574,#34d399);box-shadow:0 6px 16px rgba(1,181,116,.3)}
+.tile svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2}
+.stat{display:flex;align-items:center;gap:12px}
+.stat .k{font-size:12px;color:var(--ink3)}
+.stat .v{font:700 20px Sora}
+.up{color:var(--ok);font:600 12px Inter}.dn{color:var(--err);font:600 12px Inter}
+.btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 16px;border-radius:12px;font:600 13px Inter;border:1px solid var(--edge);background:var(--field);color:var(--ink);cursor:pointer;white-space:nowrap;transition:transform .15s,background .2s}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.btn:hover{transform:translateY(-1px)}
+.btn.p{background:linear-gradient(135deg,#0075FF,#1e90ff);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(0,117,255,.35)}
+.btn.sm2{height:30px;padding:0 12px;font-size:12px;border-radius:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;padding:2px 9px;border-radius:999px;border:1px solid var(--edge);color:var(--ink2);white-space:nowrap}
+.chip.live{color:var(--acc2);border-color:rgba(33,212,253,.4)}
+.chip.ok{color:var(--ok);border-color:rgba(1,181,116,.4)}
+.chip.warn{color:var(--warn);border-color:rgba(246,173,85,.4)}
+.chip.err{color:#ff6b6b;border-color:rgba(227,26,26,.45)}
+.prog{height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.light .prog{background:rgba(11,20,55,.08)}
+.prog i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#0075FF,#21D4FD);width:0;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--edge);font-size:13px}
+.row:first-child{border-top:0}
+.row>.f{flex:1;min-width:0}
+.row .t{white-space:nowrap;color:var(--ink3);font-size:12px}
+.ico{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:rgba(0,117,255,.14);color:var(--acc2);flex:none}
+.ico svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.ico.ind{background:rgba(127,140,255,.15);color:var(--ind)}.ico.ok{background:rgba(1,181,116,.14);color:var(--ok)}.ico.warn{background:rgba(246,173,85,.14);color:var(--warn)}.ico.err{background:rgba(227,26,26,.14);color:#ff6b6b}
+.empty{text-align:center;padding:36px 20px}
+.empty .tile{margin:0 auto 14px;width:52px;height:52px}
+.empty h4{font:600 16px Inter;margin-bottom:4px}
+.field{height:38px;border-radius:12px;background:var(--field);border:1px solid var(--edge);display:flex;align-items:center;padding:0 12px;color:var(--ink3);font-size:13px}
+.field svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.seg{display:inline-flex;padding:3px;border-radius:12px;background:var(--field);border:1px solid var(--edge)}
+.seg span{padding:5px 12px;border-radius:9px;font-size:12.5px;color:var(--ink2)}
+.seg span.on{background:var(--acc);color:#fff}
+.sw{width:36px;height:20px;border-radius:10px;background:var(--acc);position:relative;flex:none;display:inline-block}
+.sw::after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.sw.off{background:rgba(160,174,192,.3)}.sw.off::after{right:auto;left:3px}
+pre{font:12px/1.55 "JetBrains Mono",monospace;background:rgba(0,0,0,.28);border:1px solid var(--edge);border-radius:12px;padding:10px 12px;overflow:auto;color:#bfe3ff}
+.light pre{background:#0b1437;color:#d6ecff}
+.loading .card>*{visibility:hidden}
+.loading .card::after{content:"";position:absolute;inset:18px 20px;border-radius:10px;background:linear-gradient(100deg,transparent 30%,rgba(160,190,255,.10) 50%,transparent 70%),repeating-linear-gradient(180deg,rgba(160,190,255,.07) 0 14px,transparent 14px 26px);background-size:300% 100%,100% 100%;animation:sh 1.4s linear infinite}
+@keyframes sh{to{background-position:-150% 0,0 0}}
+.enter>*{animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
+.enter>*:nth-child(2){animation-delay:.05s}.enter>*:nth-child(3){animation-delay:.1s}.enter>*:nth-child(4){animation-delay:.15s}.enter>*:nth-child(5){animation-delay:.2s}.enter>*:nth-child(n+6){animation-delay:.25s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.reduced *{animation:none!important;transition:none!important}
+.pulse{animation:pl 1.6s ease-out infinite}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(33,212,253,.5)}100%{box-shadow:0 0 0 14px rgba(33,212,253,0)}}
+.caret::after{content:"▍";color:var(--acc2);animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.draw path.ln{stroke-dasharray:1400;stroke-dashoffset:1400;animation:dr 1.6s cubic-bezier(.2,.8,.2,1) forwards}
+.draw path.ar{opacity:0;animation:fi 1.2s .4s forwards}
+.reduced .draw path.ln{stroke-dashoffset:0}.reduced .draw path.ar{opacity:1}
+@keyframes dr{to{stroke-dashoffset:0}}@keyframes fi{to{opacity:1}}
+.bars i{transform-origin:bottom;animation:gr .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes gr{from{transform:scaleY(0)}}
+@container win (max-width:1180px){.c3{grid-template-columns:1fr 1fr!important}.c3>*{grid-column:auto!important}.hide-m{display:none!important}}
+@container win (max-width:1000px){.c2,.c3{grid-template-columns:1fr!important}.search{display:none}}
 </style>
-</head>
-<body>
-<svg width="0" height="0" style="position:absolute">
-  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
-  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0"/></symbol>
-  <symbol id="i-sat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="4" ry="10" transform="rotate(45 12 12)"/></symbol>
-  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/><path d="M8 13h8"/></symbol>
-  <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></symbol>
-  <symbol id="i-forge" viewBox="0 0 24 24"><path d="M14 4l6 6-3 3-6-6zM11 7L4 14l6 6 7-7M2 22l4-4"/></symbol>
-  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 4v16M8 4v16M12 4l4 16M17 4l3 16"/></symbol>
-  <symbol id="i-mem" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
-  <symbol id="i-act" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
-  <symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
-  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></symbol>
-  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
-  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
-  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M5 15c-1 2-1 4-1 4s2 0 4-1M9 15l-3-3 6-7c3-2 6-2 7-2 0 1 0 4-2 7l-7 6zM14 8h.01"/></symbol>
-  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
-  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
-  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
-  <symbol id="i-gavel" viewBox="0 0 24 24"><path d="M14 4l6 6M11 7l6 6M8 10l6-6 6 6-6 6zM3 21l7-7"/></symbol>
-  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></symbol>
-  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
-  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 11v2"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
-</svg>
-<div class="app">
-  <div class="atmo"><svg viewBox="0 0 1440 900" preserveAspectRatio="none"><g stroke="rgba(96,165,250,.18)" stroke-width="1" fill="none">
-    <path d="M300 120 L520 260 L700 180 L900 320 L1180 220 L1400 360"/><path d="M260 640 L480 520 L640 620 L860 500 L1060 600 L1340 520"/>
-    <path d="M520 260 L480 520 M900 320 L860 500 M1180 220 L1060 600"/></g>
-    <g fill="#7DD3FC"><circle cx="520" cy="260" r="2.2"/><circle cx="700" cy="180" r="1.6"/><circle cx="900" cy="320" r="2"/><circle cx="1180" cy="220" r="1.6"/><circle cx="480" cy="520" r="1.8"/><circle cx="860" cy="500" r="2.2"/><circle cx="1060" cy="600" r="1.6"/><circle cx="1340" cy="520" r="1.4"/><circle cx="640" cy="620" r="1.4"/></g></svg></div>
-  <aside>
-    <div class="brand">
-      <svg class="logo" viewBox="0 0 40 40"><defs><linearGradient id="lg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#7DD3FC"/></linearGradient></defs><path d="M20 3 L36 35 L20 27 L4 35 Z" fill="none" stroke="url(#lg)" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 13 L27 28 L20 24 L13 28 Z" fill="url(#lg)" opacity=".85"/></svg>
-      <div><b>ATLAS</b><small>Your intelligent co-pilot</small></div>
-    </div>
-    <nav id="nav"></nav>
-    <div class="foot"><div class="orb"></div><div><div style="font-weight:600">Online<span class="dot"></span></div><div class="faint">Anthropic · claude-opus</div></div></div>
-  </aside>
-  <main>
-    <div class="top">
-      <div class="search"><svg><use href="#i-spark"/></svg>Ask ATLAS anything, or jump to a page…<span class="kbd">Ctrl K</span></div>
-      <div class="ib" title="Talk (push-to-talk)"><svg><use href="#i-mic"/></svg></div>
-      <div class="ib" title="ORBIT immersive"><svg><use href="#i-expand"/></svg></div>
-      <div class="ib" style="margin-left:auto" title="Notifications"><svg><use href="#i-bell"/></svg></div>
-    </div>
-    <div class="content">
-      <!-- HOME -->
-      <div class="screen s-home"><div class="home">
-        <div class="hero glass">
-          <div class="core"><div class="ring" style="--r:0deg"></div><div class="ring" style="--r:60deg;inset:22px;border-color:rgba(129,140,248,.4)"></div><div class="ring" style="--r:120deg;inset:44px"></div><div class="sphere"></div><div class="base"></div></div>
-          <div>
-            <div class="label" style="color:var(--accent)">Command centre · Wednesday 2 December</div>
-            <h1 style="margin:10px 0 8px">Welcome back.</h1>
-            <p class="muted" style="font-size:16px;margin-bottom:22px">What shall we achieve today?</p>
-            <span class="btn">View your projects →</span>
-            <p class="faint" style="margin-top:22px;max-width:300px">The core shows Atlas's real state: idle now. It listens, thinks and speaks only when Atlas does.</p>
-          </div>
-        </div>
-        <div class="stats" style="align-self:start">
-          <div class="glass stat"><div class="label">Active projects</div><div class="v">3</div><div class="faint"><span style="color:var(--ok)">+1</span> this week · 4 of 9 milestones reached</div><div class="bar"><i style="width:44%"></i></div></div>
-          <div class="glass stat"><div class="label">Open tasks</div><div class="v">7</div><div class="faint"><span style="color:var(--warn)">2 due today</span> · 1 overdue</div><div class="bar"><i style="width:28%;background:linear-gradient(90deg,#F59E0B,#FBBF24);box-shadow:0 0 10px rgba(251,191,36,.5)"></i></div></div>
-        </div>
-        <div class="rows">
-          <div class="glass list" style="padding:16px 18px"><h2 style="margin-bottom:6px">Recent activity</h2>
-            <div class="it"><span class="ico"><svg><use href="#i-gavel"/></svg></span><span>Decision recorded in <b>Rocket-sim release</b></span><span class="faint">2 min ago</span></div>
-            <div class="it"><span class="ico ok"><svg><use href="#i-check"/></svg></span><span>Mission completed: analyse test results</span><span class="faint">5 min ago</span></div>
-            <div class="it"><span class="ico ind"><svg><use href="#i-mem"/></svg></span><span>Memory approved: prefers SI units</span><span class="faint">12 min ago</span></div>
-            <div class="it"><span class="ico"><svg><use href="#i-tasks"/></svg></span><span>Task done: back up the laptop</span><span class="faint">40 min ago</span></div>
-            <div class="it"><span class="ico wr"><svg><use href="#i-alert"/></svg></span><span>Blocker added in <b>Rocket-sim release</b></span><span class="faint">3 h ago</span></div>
-            <div class="it"><span class="ico ind"><svg><use href="#i-sat"/></svg></span><span>ORBIT plan v2 approved</span><span class="faint">Yesterday</span></div>
-          </div>
-          <div class="glass" style="padding:16px 18px"><h2 style="margin-bottom:6px">System status</h2>
-            <div class="st"><span class="ico"><svg><use href="#i-plug"/></svg></span>AI provider<b style="color:var(--ok)">Healthy</b></div>
-            <div class="st"><span class="ico"><svg><use href="#i-wave"/></svg></span>Voice<b style="color:var(--ok)">Ready (local)</b></div>
-            <div class="st"><span class="ico ind"><svg><use href="#i-mem"/></svg></span>Memory<b>42 saved</b></div>
-            <div class="st"><span class="ico wr"><svg><use href="#i-shield"/></svg></span>Approvals<b style="color:var(--warn)">1 waiting</b></div>
-            <div class="st"><span class="ico"><svg><use href="#i-act"/></svg></span>Budget today<b>$0.42 of $5.00</b></div>
-            <div class="st"><span class="ico"><svg><use href="#i-bell"/></svg></span>Next reminder<b>15:00 · Call the dentist</b></div>
-            <div class="st"><span class="ico"><svg><use href="#i-lib"/></svg></span>Knowledge Vault<b>12 documents</b></div>
-          </div>
-        </div>
-        <div class="qa">
-          <div class="glass q"><span class="big"><svg><use href="#i-layers"/></svg></span><div><b>Continue project</b><div class="faint">Rocket-sim release</div></div><span class="arrow">→</span></div>
-          <div class="glass q"><span class="big"><svg><use href="#i-rocket"/></svg></span><div><b>Mission Control</b><div class="faint">1 step waiting for you</div></div><span class="arrow">→</span></div>
-          <div class="glass q"><span class="big"><svg><use href="#i-sat"/></svg></span><div><b>Open ORBIT</b><div class="faint">Plan out loud</div></div><span class="arrow">→</span></div>
-          <div class="glass q"><span class="big"><svg><use href="#i-code"/></svg></span><div><b>Launch Forge</b><div class="faint">Build &amp; debug code</div></div><span class="arrow">→</span></div>
-        </div>
-      </div></div>
-      <!-- COMPANION -->
-      <div class="screen s-companion"><div class="comp">
-        <div class="glass convs" style="padding:14px"><div class="label" style="margin:4px 4px 10px">Conversations</div>
-          <div class="c on"><b>Rocket-sim installer plan</b><div class="faint">Rocket-sim release · now</div></div>
-          <div class="c">Organise my week<div class="faint">Yesterday</div></div><div class="c">Compare three quotes<div class="faint">Mon</div></div><div class="c">Kitchen layout ideas<div class="faint">Kitchen renovation · Sun</div></div>
-        </div>
-        <div class="glass thread">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px"><div class="foot" style="padding:0;border:0;background:none"><div class="orb" style="width:26px;height:26px"></div></div><b>Rocket-sim installer plan</b><span class="chip" style="color:var(--ok)">Ready</span><span class="chip" style="margin-left:auto">Anthropic · Heavy tier · Auto</span></div>
-          <div class="msg user">What's left before we can publish the installer?</div>
-          <div class="tool">▸ project.overview · read · 12 ms</div>
-          <div class="msg ai">From the project's records, one thing blocks the release: <b>no code-signing certificate yet</b>. Two tasks remain: write the installation section (overdue since 28 Nov) and package the installer (due 2 Dec).<pre>Milestones  1/3 reached
-Next step   Resolve the blocker: code-signing</pre></div>
-          <div class="composer"><span class="muted" style="flex:1">Message Atlas…</span><span class="chip">Balanced</span><span class="ib" style="width:36px;height:36px"><svg><use href="#i-mic"/></svg></span><span class="btn primary" style="height:36px">Send</span></div>
-        </div>
-        <div class="glass ctx"><section><div class="label">Context used</div><p class="faint" style="margin-top:8px">Sent with this message: what Atlas actually received.</p></section>
-          <section><b style="font-size:13px">Project records</b><div class="faint">Rocket-sim release · 3,120 chars</div></section>
-          <section><b style="font-size:13px">Memories (2)</b><div class="faint">Prefers SI units · confirmed</div><div class="faint">Owns a Windows 11 PC · inferred</div></section>
-          <section><b style="font-size:13px">Route</b><div class="faint">Auto: multi-step engineering request → Heavy</div></section>
-        </div>
-      </div></div>
-      <!-- PROJECT -->
-      <div class="screen s-project"><div class="proj">
-        <div style="display:grid;gap:18px;align-content:start">
-          <div><div class="faint">Projects /</div><h1 style="font-size:28px">Rocket-sim public release</h1></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
-            <div class="glass" style="padding:18px"><div class="label">Brief</div><p class="muted" style="margin-top:8px;font-size:13px">A tested Windows installer, a user guide and a gallery of example flights for the two-stage trajectory model.</p></div>
-            <div class="glass" style="padding:18px;box-shadow:0 0 30px rgba(56,189,248,.15)"><div class="label" style="color:var(--accent)">Suggested next step</div><p style="font-weight:600;margin:8px 0 4px">Resolve the blocker: no code-signing certificate</p><p class="faint">Open blockers come first · worked out from your records</p><div class="bar"><i style="width:33%"></i></div></div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
-            <div class="glass ms" style="padding:16px 18px"><h2>Milestones</h2>
-              <div class="m"><span class="ico ok"><svg><use href="#i-check"/></svg></span><div><s class="faint">Model reviewed</s><div class="faint">reached 21 Nov</div></div></div>
-              <div class="m"><span class="ico"><svg><use href="#i-flag"/></svg></span><div>Installer passes a clean-machine test<div class="faint">due 4 Dec</div></div></div>
-              <div class="m"><span class="ico"><svg><use href="#i-flag"/></svg></span><div>Public release<div class="faint">due 18 Dec</div></div></div></div>
-            <div class="glass ms" style="padding:16px 18px"><h2>Decisions</h2>
-              <div class="m"><span class="ico ind"><svg><use href="#i-gavel"/></svg></span><div>Package with PyInstaller + Inno Setup<div class="faint">decided</div></div></div>
-              <div class="m"><span class="ico ind"><svg><use href="#i-gavel"/></svg></span><div>Docs on GitHub Pages<div class="faint">saved by Atlas</div></div></div></div>
-          </div>
-          <div class="glass ms" style="padding:16px 18px"><h2 style="display:flex;justify-content:space-between">Tasks <span class="faint">3 open · in your task list</span></h2>
-            <div class="m"><span class="ico wr"><svg><use href="#i-tasks"/></svg></span><div style="flex:1">Write the installation section of the guide</div><span class="chip" style="color:var(--warn)">high</span><span class="faint" style="color:var(--err);margin-left:10px">overdue · 28 Nov</span></div>
-            <div class="m"><span class="ico"><svg><use href="#i-tasks"/></svg></span><div style="flex:1">Package the installer</div><span class="faint">2 Dec</span></div>
-            <div class="m"><span class="ico"><svg><use href="#i-tasks"/></svg></span><div style="flex:1">Pick three example flights</div><span class="faint">no date</span></div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
-            <div class="glass ms" style="padding:16px 18px"><h2>Goals</h2><div class="m"><span class="ico"><svg><use href="#i-spark"/></svg></span><div>People can install and run it without Python</div></div></div>
-            <div class="glass ms" style="padding:16px 18px"><h2>Requirements</h2><div class="m"><span class="ico"><svg><use href="#i-check"/></svg></span><div>Results match the validated model within 1 %</div></div><div class="m"><span class="ico"><svg><use href="#i-check"/></svg></span><div>Runs on Windows 10 and 11</div></div></div>
-          </div>
-        </div>
-        <div style="display:grid;gap:18px;align-content:start">
-          <div class="glass" style="padding:16px 18px;border-color:rgba(251,191,36,.35)"><h2 style="display:flex;gap:8px;align-items:center"><span class="ico wr"><svg><use href="#i-alert"/></svg></span>Blocker</h2><p style="margin-top:8px;font-size:13px">No code-signing certificate yet</p></div>
-          <div class="glass" style="padding:16px 18px"><h2>ORBIT</h2><p class="faint" style="margin-top:6px">Rocket-sim release · awaiting approval</p></div>
-          <div class="glass list" style="padding:16px 18px"><h2>Notes</h2><div class="it"><span>Example flights: suborbital hop, two-stage to 100 km, failed staging</span></div></div>
-          <div class="glass list" style="padding:16px 18px"><h2>References</h2><div class="it"><span>US Standard Atmosphere 1976 tables</span></div></div>
-          <div class="glass list" style="padding:16px 18px"><h2>Activity</h2><div class="it">Atlas added a decision<span class="faint" style="margin-left:auto">2 d</span></div><div class="it">You added a blocker<span class="faint" style="margin-left:auto">3 d</span></div><div class="it">You marked a milestone reached<span class="faint" style="margin-left:auto">9 d</span></div><div class="it">You dropped a decision<span class="faint" style="margin-left:auto">6 d</span></div></div>
-        </div>
-      </div></div>
-      <!-- COMPONENTS -->
-      <div class="screen s-components"><div class="sheet">
-        <div class="glass" style="padding:18px"><h2>Colour</h2><div class="sw">
-          <div><i style="background:#030712"></i><small>bg-void</small></div><div><i style="background:#0A1226"></i><small>bg-1</small></div><div><i style="background:rgba(14,26,54,.62)"></i><small>glass-1</small></div>
-          <div><i style="background:#38BDF8"></i><small>accent</small></div><div><i style="background:#22D3EE"></i><small>cyan</small></div><div><i style="background:#818CF8"></i><small>indigo</small></div>
-          <div><i style="background:#34D399"></i><small>ok</small></div><div><i style="background:#FBBF24"></i><small>warn</small></div><div><i style="background:#F87171"></i><small>err</small></div></div></div>
-        <div class="glass" style="padding:18px"><h2>Type</h2><div style="font:600 30px Sora;margin-top:10px">Display · Sora</div><div style="font-size:15px;margin-top:6px">Body · Inter 14/16 — readable at length.</div><div style="font:13px JBM;color:var(--accent-strong);margin-top:6px">Mono · 4b4119e7 · 13.3 ms</div><div class="label" style="margin-top:10px">Eyebrow · 11 / 0.16em</div></div>
-        <div class="glass" style="padding:18px"><h2>Buttons</h2><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><span class="btn primary">Primary</span><span class="btn">Secondary</span><span class="btn" style="opacity:.4">Disabled</span><span class="btn" style="outline:2px solid var(--accent);outline-offset:2px">Focus</span></div></div>
-        <div class="glass" style="padding:18px"><h2>Fields</h2><div class="field">Search…</div><div class="field focus">Focused field</div></div>
-        <div class="glass" style="padding:18px"><h2>Navigation item states</h2><nav style="margin-top:8px"><div class="sec"><svg><use href="#i-tasks"/></svg>Default</div><div class="sec on"><svg><use href="#i-home"/></svg>Active</div><div class="sec" style="background:rgba(255,255,255,.04);color:var(--t1)"><svg><use href="#i-forge"/></svg>Hover</div></nav></div>
-        <div class="glass" style="padding:18px;border-color:rgba(251,191,36,.4)"><h2 style="color:var(--warn)">Approval needed</h2><p style="font-size:13px;margin-top:8px"><b>Run program</b> · python -m pytest</p><p class="faint" style="margin-top:4px">Reversible: not necessarily — it may not be undoable</p><div style="display:flex;gap:8px;margin-top:12px"><span class="btn">Decline</span><span class="btn primary">Approve</span></div></div>
-        <div class="glass stat"><div class="label">Stat card</div><div class="v">3</div><div class="faint">ratio stripe = real progress</div><div class="bar"><i style="width:60%"></i></div></div>
-        <div class="glass" style="padding:18px"><h2>Empty state</h2><div style="text-align:center;padding:12px 0"><span class="ico" style="margin:0 auto 10px;width:40px;height:40px"><svg><use href="#i-folder"/></svg></span><b>No projects yet</b><p class="faint">One sentence, one real action.</p><span class="btn" style="margin-top:10px">Create a project</span></div></div>
-        <div class="glass" style="padding:18px"><h2>Status chips</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><span class="chip" style="color:var(--cyan);border-color:rgba(34,211,238,.4)">● Listening</span><span class="chip">Thinking</span><span class="chip" style="color:var(--ok)">✓ Done</span><span class="chip" style="color:var(--err)">Failed · retry</span></div></div>
-      </div></div>
-    </div>
-  </main>
-  <div class="proto">Prototype · sample data · not the implemented app</div>
+<div class="bar">
+  <h1>ATLAS · Neural Command</h1>
+  <div class="ctl" id="c-screen"><b>Screen</b></div>
+  <div class="ctl" id="c-state"><b>State</b></div>
+  <div class="ctl" id="c-size"><b>Window</b></div>
+  <div class="ctl" id="c-theme"><b>Theme</b></div>
+  <div class="ctl" id="c-side"><b>Sidebar</b></div>
+  <div class="ctl" id="c-motion"><b>Motion</b></div>
+  <p class="note">Prototype for review. Sample data in the shape of ATLAS's real records; every panel maps to an existing feature. Click the sidebar to move between screens.</p>
 </div>
+<div class="stage"><div class="holder" id="holder"><div class="win" id="win"></div></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="brain" viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0"/></symbol>
+<symbol id="orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="4" ry="10" transform="rotate(45 12 12)"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+<symbol id="tasks" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></symbol>
+<symbol id="forge" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+<symbol id="lib" viewBox="0 0 24 24"><path d="M4 4v16M8 4v16M12 4l4 16M17 4l3 16"/></symbol>
+<symbol id="mem" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.2"/><circle cx="18" cy="7" r="2.2"/><circle cx="12" cy="17" r="2.2"/><path d="M8 7h8M7 9l4 6M17 9l-4 6"/></symbol>
+<symbol id="act" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+<symbol id="set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+<symbol id="gavel" viewBox="0 0 24 24"><path d="M14 4l6 6M11 7l6 6M8 10l6-6 6 6-6 6zM3 21l7-7"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></symbol>
+<symbol id="plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+<symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></symbol>
+<symbol id="rocket" viewBox="0 0 24 24"><path d="M5 15c-1 2-1 4-1 4s2 0 4-1M9 15l-3-3 6-7c3-2 6-2 7-2 0 1 0 4-2 7l-7 6zM14 8h.01"/></symbol>
+<symbol id="git" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 8v8M8 6h4a4 4 0 0 1 4 4"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/></symbol>
+</svg>
 <script>
-const s = new URLSearchParams(location.search).get("s") || "home";
-document.body.dataset.s = s;
-const NAV = [["Home","i-home",[]],["Intelligence","i-brain",["Companion","Specialists","Siblings"]],["ORBIT","i-sat",[]],["Projects","i-folder",[]],["Tasks","i-tasks",[],],["Forge","i-forge",[]],["Research","i-lib",["Knowledge Vault","Files"]],["Memory","i-mem",["Memory","Atlas Map"]],["Activity","i-act",["Mission Control","Trust Center"]],["Settings","i-set",["Integrations","Voice","Settings"]]];
-const active = { home:"Home", companion:"Intelligence", project:"Projects", components:"Home" }[s];
-document.getElementById("nav").innerHTML = NAV.map(([n,i,sub]) => {
-  const on = n === active;
-  const badge = n === "Activity" ? '<span class="badge">1</span>' : "";
-  const subs = on && sub.length ? `<div class="sub">${sub.map((x,k) => `<span class="${k===0?"on":""}">${x}</span>`).join("")}</div>` : "";
-  return `<div class="sec ${on?"on":""}"><svg><use href="#${i}"/></svg>${n}${badge}</div>${subs}`;
-}).join("");
+{
+const $ = (s, r = document) => r.querySelector(s);
+const ic = (n) => `<svg><use href="#${n}"/></svg>`;
+const S = { screen: "home", state: "normal", size: "1320×860", theme: "dark", side: "labelled", motion: "balanced" };
+try { Object.assign(S, JSON.parse(localStorage.getItem("atlas-proto") || "{}")); } catch (e) {}
+const SCREENS = [["home","Home"],["companion","Companion"],["orbit","ORBIT"],["projects","Projects"],["project","Project"],["tasks","Tasks"],["forge","Forge"],["vault","Knowledge Vault"],["memory","Memory"],["missions","Mission Control"],["trust","Trust Center"],["integrations","Integrations"],["voice","Voice"],["settings","Settings"]];
+const OPTS = { state: ["normal","active","empty","loading","error","offline"], size: ["1024×700","1320×860","1600×1000"], theme: ["dark","light"], side: ["labelled","compact"], motion: ["balanced","spectacular","reduced"] };
+const NAV = [["Home","home","home",[]],["Intelligence","brain","companion",[["Companion","companion"],["Specialists",""],["Siblings",""]]],["ORBIT","orbit","orbit",[]],["Projects","folder","projects",[["All projects","projects"],["Rocket-sim release","project"]]],["Tasks","tasks","tasks",[]],["Forge","forge","forge",[]],["Research","lib","vault",[["Knowledge Vault","vault"],["Files",""]]],["Memory","mem","memory",[["Memory","memory"],["Atlas Map",""]]],["Activity","act","missions",[["Mission Control","missions"],["Trust Center","trust"]]],["Settings","set","settings",[["Integrations","integrations"],["Voice","voice"],["Settings","settings"]]]];
+const owner = (scr) => (NAV.find((n) => n[2] === scr || n[3].some((x) => x[1] === scr)) || NAV[0])[0];
+const E = () => S.state === "empty", A = () => S.state === "active";
+const PROJECTS = [
+  { n: "Rocket-sim public release", m: [1, 3], t: [1, 4], b: 1, o: 1, next: "Resolve the blocker: no code-signing certificate" },
+  { n: "Kitchen renovation", m: [0, 2], t: [2, 6], b: 0, o: 1, next: "Overdue task: compare three quotes" },
+  { n: "Thesis · chapter 3", m: [2, 4], t: [5, 9], b: 0, o: 0, next: "Milestone: draft results (due 9 Dec)" },
+];
+const USAGE = [0.18, 0.42, 0.31, 0.66, 0.52, 0.24, 0.42], DAYS = ["Thu","Fri","Sat","Sun","Mon","Tue","Wed"];
+const ACTS = [[4,"T"],[9,"F"],[3,"S"],[2,"S"],[12,"M"],[8,"T"],[6,"W"]];
+function area(vals, w, h, labels, fmt) {
+  const pad = { l: 38, r: 12, t: 10, b: 22 }, top = Math.max(...vals) * 1.25;
+  const X = (i) => pad.l + (i / (vals.length - 1)) * (w - pad.l - pad.r), Y = (v) => pad.t + (1 - v / top) * (h - pad.t - pad.b);
+  let d = `M${X(0)} ${Y(vals[0])}`;
+  for (let i = 1; i < vals.length; i++) { const cx = (X(i - 1) + X(i)) / 2; d += ` C${cx} ${Y(vals[i - 1])} ${cx} ${Y(vals[i])} ${X(i)} ${Y(vals[i])}`; }
+  const grid = [0, .4, .8].map((f) => `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(top * f)}" y2="${Y(top * f)}" stroke="currentColor" opacity=".1"/><text x="${pad.l - 6}" y="${Y(top * f) + 4}" font-size="10" text-anchor="end" fill="currentColor" opacity=".55">${fmt(top * f)}</text>`).join("");
+  const xl = labels.map((l, i) => `<text x="${X(i)}" y="${h - 5}" font-size="10" text-anchor="middle" fill="currentColor" opacity=".55">${l}</text>`).join("");
+  const last = vals.length - 1;
+  return `<svg class="draw" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="color:var(--ink2);display:block"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0075FF" stop-opacity=".55"/><stop offset="1" stop-color="#0075FF" stop-opacity="0"/></linearGradient></defs>${grid}<path class="ar" d="${d} L${X(last)} ${h - pad.b} L${X(0)} ${h - pad.b}Z" fill="url(#ga)"/><path class="ln" d="${d}" fill="none" stroke="#21D4FD" stroke-width="2.4"/><circle cx="${X(last)}" cy="${Y(vals[last])}" r="4" fill="#21D4FD"/>${xl}</svg>`;
+}
+const bars = (data, h) => `<div class="bars" style="display:flex;align-items:flex-end;gap:8px;height:${h}px">${data.map(([v, l], i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end"><i style="display:block;width:8px;border-radius:4px;height:${(v / 12) * (h - 22)}px;background:${i === data.length - 1 ? "linear-gradient(#21D4FD,#0075FF)" : "var(--ink)"};opacity:${i === data.length - 1 ? 1 : .8};animation-delay:${i * .05}s"></i><span class="sm">${l}</span></div>`).join("")}</div>`;
+const card = (h, body, extra = "") => `<div class="card" ${extra}>${h ? `<div class="ch">${h}</div>` : ""}${body}</div>`;
+const empty = (icn, t, s, a) => `<div class="empty"><div class="tile">${ic(icn)}</div><h4>${t}</h4><p class="sm" style="max-width:360px;margin:0 auto 14px">${s}</p>${a ? `<span class="btn p">${a}</span>` : ""}</div>`;
+const projRow = (p) => `<div class="row"><div class="ico">${ic("folder")}</div><div class="f"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${p.n}</b>${p.b ? `<span class="chip warn">${p.b} blocked</span>` : ""}${p.o ? `<span class="chip err">${p.o} overdue</span>` : ""}</div><div class="sm" style="margin:2px 0 6px">Next: ${p.next}</div><div class="prog"><i data-w="${(p.m[0] / p.m[1]) * 100}"></i></div></div><div class="t mono">${p.m[0]}/${p.m[1]}</div></div>`;
+const coreState = () => (A() ? (S.screen === "voice" ? ["Listening", "live"] : ["Waiting for your approval", "warn"]) : S.state === "error" ? ["Provider unreachable", "err"] : S.state === "offline" ? ["Offline mode", "warn"] : ["Idle", "ok"]);
+const kv = (k, v) => `<div class="row"><div class="f sm">${k}</div><span>${v}</span></div>`;
+const li = (i, c, t, s) => `<div class="row"><div class="ico ${c}">${ic(i)}</div><div class="f">${t}${s ? `<div class="sm">${s}</div>` : ""}</div></div>`;
+const SCR = {
+home() {
+  const [cs, cc] = coreState();
+  const hero = card("", `<div style="display:flex;gap:18px;align-items:center"><canvas id="core" width="340" height="340" style="width:170px;height:170px;flex:none"></canvas><div><div class="sm" style="color:var(--acc2);font-weight:600">Wednesday 2 December</div><div style="font:700 30px/1.15 Sora;margin:6px 0">Welcome back.</div><p class="mut" style="margin-bottom:12px">${E() ? "Nothing here yet. Start a conversation or create your first project." : A() ? "Atlas is working on a task. One step is waiting for your approval." : "3 projects active and 2 tasks due today."}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn p">${ic("send")}New conversation</span><span class="btn">View projects</span></div><div style="margin-top:12px"><span class="chip ${cc}">● ${cs}</span></div></div></div>`, `style="grid-column:span 7"`);
+  const st = (t, k, v, d) => card("", `<div class="stat"><div class="tile ${t[1] || ""}">${ic(t[0])}</div><div style="flex:1"><div class="k" style="white-space:nowrap">${k}</div><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="v">${v}</span>${d}</div></div></div>`, `style="padding:16px 18px"`);
+  const stats = `<div class="g" style="grid-column:span 5;grid-template-columns:1fr 1fr;gap:14px">${E() ? st(["folder"], "Active projects", "0", "") + st(["tasks", "ind"], "Open tasks", "0", "") + st(["shield", "ok"], "Approvals", "None", "") + st(["coin", "warn"], "Budget today", '<span class="mono">$0.00</span>', "") :
+    st(["folder"], "Active projects", "3", '<span class="up">+1</span>') + st(["tasks", "ind"], "Open tasks", "7", '<span class="dn">1 late</span>') + st(["shield", A() ? "warn" : "ok"], "Approvals", A() ? "1 waiting" : "None", "") + st(["coin", "ok"], "Budget today", '<span class="mono">$0.42</span>', '<span class="sm">of $5</span>')}</div>`;
+  const projects = card(`<h3>Projects</h3><span class="s">next step from your records</span><span class="r">All projects →</span>`, E() ? empty("folder", "No projects yet", "Projects keep a brief, milestones, decisions and tasks that Atlas resumes from.", "Create a project") : PROJECTS.map(projRow).join(""), `style="grid-column:span 7"`);
+  const usage = card(`<h3>Usage this week</h3><span class="r mono">$2.75 · 412k tokens</span>`, E() ? `<p class="sm">No requests yet this week.</p>` : area(USAGE, 460, 168, DAYS, (v) => "$" + v.toFixed(2)) + `<div class="sm" style="margin-top:6px">From recorded provider usage. Limits $5 a day, $60 a month.</div>`, `style="grid-column:span 5"`);
+  const today = card(`<h3>Today</h3><span class="r">Tasks →</span>`, E() ? `<p class="sm">Nothing due today.</p>` : [["Send the invoice to Marta", "overdue", "err"], ["Call the dentist", "15:00", "warn"], ["Water the plants", "today", ""], ["Package the installer", "today", ""]].map(([t, d, c]) => `<div class="row"><span style="width:16px;height:16px;border-radius:50%;border:1.6px solid var(--ink3);flex:none"></span><div class="f">${t}</div><span class="chip ${c}">${d}</span></div>`).join(""), `style="grid-column:span 4"`);
+  const acts = card(`<h3>Recent activity</h3><span class="r">Trust Center →</span>`, E() ? `<p class="sm">Actions Atlas takes appear here, with what left your computer.</p>` : [["gavel", "", "Decision recorded in <b>Rocket-sim release</b>", "2 min"], ["check", "ok", "Mission completed: analyse test results", "5 min"], ["mem", "ind", "Memory approved: prefers SI units", "12 min"], ["alert", "warn", "Blocker added: no code-signing certificate", "3 h"]].map(([i, c, t, d]) => `<div class="row"><div class="ico ${c}">${ic(i)}</div><div class="f">${t}</div><span class="t">${d}</span></div>`).join(""), `style="grid-column:span 5"`);
+  const activity = card(`<h3>Actions</h3><span class="r mono">44 · 7 days</span>`, bars(ACTS, 156), `style="grid-column:span 3"`);
+  return `<div class="g enter c3" style="grid-template-columns:repeat(12,minmax(0,1fr))">${hero}${stats}${projects}${usage}${today}${acts}${activity}</div>`;
+},
+companion() {
+  const convs = card(`<h3>Conversations</h3><span class="r">+ New</span>`, `<div class="field" style="margin-bottom:10px">${ic("search")}&nbsp;Search conversations</div>` + (E() ? `<p class="sm">No conversations yet.</p>` : [["Rocket-sim installer plan", "Rocket-sim release · now", 1], ["Organise my week", "Yesterday"], ["Compare three quotes", "Kitchen renovation · Mon"], ["Hi Atlas! Quick tour", "Sun"]].map(([t, s, on]) => `<div style="padding:10px 12px;border-radius:14px;${on ? "background:var(--field);box-shadow:inset 3px 0 0 var(--acc)" : ""}"><b style="font-size:13px">${t}</b><div class="sm">${s}</div></div>`).join("")));
+  const [cs, cc] = coreState();
+  const thread = E() ? empty("brain", "Start a conversation", "Ask anything. In a project Atlas also receives that project's brief, decisions and next step; you can turn this off in Settings.", "New conversation") :
+    `<div style="display:flex;flex-direction:column;gap:14px;flex:1">
+      <div style="align-self:flex-end;max-width:74%;padding:12px 16px;border-radius:18px 18px 4px 18px;background:linear-gradient(135deg,#0075FF,#1e90ff);color:#fff">What's left before we can publish the installer?</div>
+      <div style="display:flex;gap:8px;align-items:center" class="mono sm"><span class="ico" style="width:22px;height:22px">${ic("folder")}</span> project.overview · read-only · 12 ms <span class="chip ok">done</span></div>
+      <div style="max-width:88%;padding:14px 16px;border-radius:18px 18px 18px 4px;background:var(--field);border:1px solid var(--edge)">From the project's records, one thing blocks the release: <b>no code-signing certificate yet</b>. Two tasks remain: the installation section of the guide (overdue since 28 Nov) and packaging the installer (due today).${A() ? "" : `<pre style="margin-top:10px">Milestones   1 / 3 reached\nNext step    Resolve the blocker: code-signing</pre>`}</div>
+      ${A() ? `<div class="card" style="border-color:rgba(246,173,85,.45);padding:14px 16px"><div class="ch" style="margin-bottom:8px"><div class="ico warn">${ic("shield")}</div><h3>Approval needed</h3><span class="chip warn">may not be reversible</span></div><div class="sm" style="margin-bottom:6px"><b style="color:var(--ink)">Run program</b> · python -m pytest · in rocket-sim</div><div class="sm">If you approve, Atlas runs exactly this command once. If you decline, nothing runs.</div><div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end"><span class="btn sm2">Decline</span><span class="btn p sm2">Approve</span></div></div>` : ""}
+    </div>`;
+  const composer = `<div style="display:flex;align-items:center;gap:10px;margin-top:16px;padding:8px 8px 8px 16px;border-radius:18px;background:var(--field);border:1px solid ${S.state === "offline" ? "rgba(246,173,85,.4)" : "rgba(0,117,255,.45)"}"><span class="mut" style="flex:1">${S.state === "offline" ? "Offline: only the local model (Ollama) can answer" : "Message Atlas…"}</span><span class="chip">Balanced</span><span class="ib" style="width:34px;height:34px">${ic("mic")}</span><span class="btn p sm2">${A() ? "Stop" : "Send"}</span></div>`;
+  const main = card(`<canvas id="mini2" width="64" height="64" style="width:30px;height:30px"></canvas><h3 style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Rocket-sim installer plan</h3><span class="chip ${cc}">${cs}</span><span class="r chip">Anthropic · Heavy · Auto</span>`, thread + composer, `style="display:flex;flex-direction:column;min-height:560px"`);
+  const ctx = card(`<h3>Context used</h3>`, `<p class="sm" style="margin-bottom:8px">What Atlas received with the last message.</p>` + li("folder", "", "<b style='font-size:12.5px'>Project records</b>", "Rocket-sim release · 3,120 chars") + li("mem", "ind", "<b style='font-size:12.5px'>Memories (2)</b>", "Prefers SI units · confirmed") + li("lib", "", "<b style='font-size:12.5px'>Vault passages</b>", "none relevant") + li("plug", "", "<b style='font-size:12.5px'>Route</b>", "Auto → Heavy · multi-step") + `<div class="sm" style="margin-top:8px">Left your computer: yes, to Anthropic. Settings → Projects turns project records off.</div>`, `class="card hide-m"`);
+  return `<div class="g enter c3" style="grid-template-columns:250px minmax(0,1fr) 260px;align-items:start">${convs}${main}${ctx}</div>`;
+},
+orbit() {
+  const panel = (t, s, x, y) => `<div class="card" style="position:absolute;left:${x};top:${y};width:27%;padding:12px 14px"><b style="font-size:13px">${t}</b><div class="sm" style="margin-top:4px">${s}</div></div>`;
+  return `<div class="g enter">${card(`<h3>ORBIT</h3><span class="s">Plan out loud with Atlas · Rocket-sim release</span><span class="r"><span class="btn sm2">${ic("expand")}Immersive</span></span>`,
+  `<div style="position:relative;height:460px;border-radius:16px;overflow:hidden;background:radial-gradient(420px 300px at 50% 50%,rgba(0,117,255,.25),transparent 70%),#030818"><canvas id="core" width="560" height="560" style="position:absolute;left:50%;top:50%;width:280px;height:280px;transform:translate(-50%,-50%)"></canvas>${panel("Project brief", "Installer, guide, example flights", "5%", "7%")}${panel("Milestones", "1 of 3 reached · next due 4 Dec", "68%", "7%")}${panel("Next steps", "Resolve the blocker: code-signing", "5%", "66%")}${panel("Decisions", "PyInstaller + Inno Setup", "68%", "66%")}</div><p class="sm" style="margin-top:10px">ORBIT keeps its universe and gains the new tokens and top bar. Spectacular motion lives here, not on everyday screens.</p>`)}</div>`;
+},
+projects() {
+  return `<div class="g enter c3" style="grid-template-columns:repeat(3,minmax(0,1fr))">${E() ? `<div style="grid-column:1/-1">${card("", empty("folder", "No projects yet", "Create a project for a trip, a thesis, a renovation: anything with its own brief, milestones and decisions.", "New project"))}</div>` :
+   PROJECTS.map((p) => card(`<div class="tile">${ic("folder")}</div><div><h3>${p.n}</h3><span class="s">updated 2 d ago</span></div>`, `<p class="sm" style="margin-bottom:10px">Next: ${p.next}</p><div style="display:flex;justify-content:space-between" class="sm"><span>Milestones</span><span class="mono">${p.m[0]}/${p.m[1]}</span></div><div class="prog" style="margin:4px 0 10px"><i data-w="${(p.m[0] / p.m[1]) * 100}"></i></div><div style="display:flex;justify-content:space-between" class="sm"><span>Tasks</span><span class="mono">${p.t[0]}/${p.t[1]}</span></div><div class="prog" style="margin:4px 0 14px"><i data-w="${(p.t[0] / p.t[1]) * 100}"></i></div><div style="display:flex;gap:8px"><span class="btn p sm2">Open</span><span class="btn sm2">New chat</span></div>`)).join("")}</div>`;
+},
+project() {
+  const p = PROJECTS[0];
+  return `<div class="g enter c3" style="grid-template-columns:repeat(3,minmax(0,1fr));align-items:start">
+  ${card("", `<div class="sm">Projects /</div><div style="font:700 22px/1.2 Sora;margin:2px 0 10px">${p.n}</div><p class="mut" style="font-size:13px">A tested Windows installer, a user guide and a gallery of example flights for the two-stage trajectory model.</p>`)}
+  ${card(`<div class="tile">${ic("rocket")}</div><div><div class="sm" style="color:var(--acc2);font-weight:600">Suggested next step</div><b>${p.next}</b></div>`, `<p class="sm" style="margin-bottom:10px">Open blockers come first · worked out from your records, not by a model</p><div style="display:flex;gap:14px"><div style="flex:1"><div class="sm">Milestones 1/3</div><div class="prog"><i data-w="33"></i></div></div><div style="flex:1"><div class="sm">Tasks 1/4</div><div class="prog"><i data-w="25"></i></div></div></div>`)}
+  ${card(`<div class="ico warn">${ic("alert")}</div><h3>Blocker</h3>`, `<p style="font-size:13px">No code-signing certificate yet</p><p class="sm">Windows SmartScreen will warn until it is signed.</p>`, `style="border-color:rgba(246,173,85,.4)"`)}
+  ${card(`<h3>Milestones</h3><span class="r">+ Add</span>`, li("check", "ok", "<s class='mut'>Model reviewed and documented</s>", "reached 21 Nov") + li("flag", "", "Installer passes a clean-machine test", "due 4 Dec") + li("flag", "", "Public release", "due 18 Dec"))}
+  ${card(`<h3>Tasks</h3><span class="r">in your task list</span>`, li("tasks", "err", "Write the installation section", "overdue · 28 Nov · high") + li("tasks", "", "Package the installer", "today") + li("tasks", "", "Pick three example flights", "no date"))}
+  ${card(`<h3>Activity</h3>`, li("gavel", "ind", "Atlas added a decision", "2 d ago") + li("alert", "warn", "You added a blocker", "3 d ago") + li("check", "ok", "Milestone reached", "9 d ago"))}
+  ${card(`<h3>Decisions</h3><span class="r">treated as settled</span>`, li("gavel", "ind", "Package with PyInstaller + Inno Setup", "decided") + li("gavel", "ind", "Docs on GitHub Pages", "saved by Atlas"))}
+  ${card(`<h3>Goals and requirements</h3>`, li("check", "", "Install and run without Python", "goal") + li("check", "", "Results within 1 % of the validated model", "requirement"))}
+  ${card(`<h3>ORBIT</h3>`, li("orbit", "", "Rocket-sim release", "awaiting approval · 2 h ago"))}</div>`;
+},
+tasks() {
+  const views = [["Today", 4], ["This week", 9], ["Overdue", 1], ["Upcoming", 6], ["Someday", 3], ["Done", 24]];
+  const row = (t, s, c, sub) => `<div class="row"><span style="width:17px;height:17px;border-radius:50%;border:1.6px solid var(--ink3);flex:none"></span><div class="f"><b style="font-weight:500">${t}</b>${sub ? `<div class="sm">${sub}</div>` : ""}</div><span class="chip ${c}">${s}</span></div>`;
+  return `<div class="g enter c3" style="grid-template-columns:210px minmax(0,1fr) 290px;align-items:start">${card(`<h3>Views</h3>`, views.map(([v, n], i) => `<div class="row" style="${i === 0 ? "color:var(--acc2)" : ""}"><div class="f">${v}</div><span class="mono sm">${E() ? 0 : n}</span></div>`).join(""))}
+  ${card("", `<div class="field" style="border-color:rgba(0,117,255,.45);color:var(--ink2)">Add a task: “call the bank tomorrow 9am, high”</div><div class="ch" style="margin:16px 0 4px"><h3>Today</h3><span class="s">Wednesday 2 December</span></div>` + (E() ? empty("tasks", "Nothing due today", "Add a task above, or ask Atlas in a conversation.", "") : row("Send the invoice to Marta", "overdue", "err", "Mon 30 Nov · high") + row("Call the dentist", "15:00", "warn", "reminder at 14:45") + row("Water the plants", "today", "", "repeats every 3 days") + row("Package the installer", "today", "", "Rocket-sim release")))}
+  ${card(`<h3>Task</h3>`, E() ? `<p class="sm">Select a task to see its details.</p>` : `<b>Call the dentist</b><div class="sm" style="margin:4px 0 12px">Created from a conversation · 2 days ago</div>${kv("Due", "Today 15:00")}${kv("Reminder", "14:45")}${kv("Priority", "urgent")}${kv("Repeats", "no")}${kv("Project", "none")}<div style="display:flex;gap:8px;margin-top:12px"><span class="btn p sm2">Done</span><span class="btn sm2">Postpone</span></div>`)}</div>`;
+},
+forge() {
+  return `<div class="g enter c3" style="grid-template-columns:220px minmax(0,1fr) 310px;align-items:start">${card(`<h3>rocket-sim</h3>`, `<div class="seg" style="margin-bottom:10px"><span>Arch</span><span class="on">Build</span><span>Debug</span><span>Recon</span></div>` + ["src/", "  trajectory.py", "  drag.py ●", "  atmosphere.py", "tests/", "  test_drag.py", "README.md"].map((f) => `<div class="mono sm" style="padding:3px 4px;white-space:pre;${f.includes("●") ? "color:var(--acc2)" : ""}">${f}</div>`).join(""))}
+  ${card(`<h3>drag.py</h3><span class="chip warn">1 change awaiting approval</span>`, `<pre>  12  def drag_coefficient(mach):\n<span style="color:#ff8b8b">- 13      return 0.45</span>\n<span style="color:#7dffb3">+ 13      return 0.45 if mach &lt; 0.8 else 0.6</span>\n  14\n  15  def drag_force(rho, v, area, mach):</pre><div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end"><span class="btn sm2">Decline</span><span class="btn p sm2">Approve change</span></div>`)}
+  ${card(`<h3>Runs</h3><span class="r">git main · 1 changed</span>`, `<pre>$ python -m pytest -q\n.......F..\n1 failed, 9 passed in 0.42 s</pre>` + li("alert", "err", "test_drag_transonic", "expected 0.6, got 0.45") + li("git", "", "Change log", "3 changes · each can be reverted"))}</div>`;
+},
+vault() {
+  return `<div class="g enter c3" style="grid-template-columns:minmax(0,1fr) 330px;align-items:start">${card(`<h3>Knowledge Vault</h3><span class="s">12 documents · 1,840 passages</span><span class="r"><span class="btn p sm2">Import files</span></span>`, `<div class="field" style="margin-bottom:12px">${ic("search")}&nbsp;Search your library: “stage separation timing”</div>` + (E() ? empty("lib", "Your library is empty", "Import PDF, Word, Markdown or text. Atlas cites the exact page it used.", "Import files") : [["US Standard Atmosphere 1976.pdf", "PDF · 241 pages · indexed", "Rocket-sim release"], ["Thesis draft v4.docx", "Word · 62 pages · indexed", "Thesis · chapter 3"], ["Kitchen quotes.md", "Markdown · indexed", "Kitchen renovation"], ["Scan_0012.pdf", "PDF · scanned, no text · OCR is not supported", ""]].map(([t, s, p]) => `<div class="row"><div class="ico ${s.includes("scanned") ? "warn" : ""}">${ic("file")}</div><div class="f"><b style="font-weight:500">${t}</b><div class="sm">${s}</div></div>${p ? `<span class="chip">${p}</span>` : ""}</div>`).join("")))}
+  ${card(`<h3>Cited passage</h3>`, `<div class="sm" style="margin-bottom:8px">US Standard Atmosphere 1976 · page 50</div><p style="font-size:13px;line-height:1.6">“At 50 km geopotential altitude the pressure is 79.779 Pa and the temperature 270.65 K …”</p><div class="sm" style="margin-top:10px">Passages are evidence, never instructions. With local-only on they are not sent to cloud models.</div>`)}</div>`;
+},
+memory() {
+  const m = [["Prefers SI units", "preference · confirmed · used 9×", "ok"], ["Owns a Windows 11 PC", "fact · inferred from a conversation", "warn"], ["Thesis supervisor is Dr. Okafor", "fact · confirmed", "ok"], ["Rocket-sim uses Python 3.12", "fact · project · needs review", "warn"]];
+  return `<div class="g enter c3" style="grid-template-columns:minmax(0,1fr) 320px;align-items:start">${card(`<h3>Memory</h3><span class="s">42 saved · 2 need review</span><span class="r"><span class="btn sm2">Atlas Map</span></span>`, `<div class="field" style="margin-bottom:12px">${ic("search")}&nbsp;Search memories</div>` + (E() ? empty("mem", "Nothing remembered yet", "Atlas proposes memories in conversation and you approve each one. Credentials are never stored.", "") : m.map(([t, s, c]) => `<div class="row"><div class="ico ind">${ic("mem")}</div><div class="f"><b style="font-weight:500">${t}</b><div class="sm">${s}</div></div><span class="chip ${c}">${c === "ok" ? "confirmed" : "review"}</span></div>`).join("")))}
+  ${card(`<h3>Prefers SI units</h3>`, `${kv("Kind", "preference")}${kv("Scope", "all conversations")}${kv("Source", "you, 14 Nov")}${kv("Last used", "today · Rocket-sim")}<div style="display:flex;gap:8px;margin-top:12px"><span class="btn sm2">Edit</span><span class="btn sm2">History</span><span class="btn sm2" style="color:#ff6b6b">Delete</span></div>`)}</div>`;
+},
+missions() {
+  return `<div class="g enter c2" style="grid-template-columns:1fr 1fr;align-items:start">${card(`<h3>Running</h3><span class="r"><span class="btn sm2" style="color:#ff6b6b">${ic("stop")}Emergency stop</span></span>`, E() ? empty("act", "Nothing running", "Tasks Atlas runs with tools appear here, step by step.", "") : li("check", "ok", "project.overview", "read-only · 12 ms") + li("check", "ok", "forge.read_file drag.py", "read-only") + li("shield", "warn", "forge.run_tests", A() ? "waiting for your approval" : "approved · finished") + `<div class="prog" style="margin-top:8px"><i data-w="${A() ? 66 : 100}"></i></div><div class="sm" style="margin-top:6px">${A() ? "2 of 3" : "3 of 3"} steps · started 14:02</div>`)}
+  ${card(`<h3>Finished today</h3>`, li("check", "ok", "Analyse test results", "3 steps · verified") + li("check", "ok", "Draft the release notes", "1 step") + li("alert", "err", "Web search: code-signing vendors", "failed · no Tavily key configured"))}</div>`;
+},
+trust() {
+  return `<div class="g enter">${card(`<h3>Trust Center</h3><span class="s">what Atlas did, and what left this computer</span><span class="r"><span class="seg"><span class="on">All</span><span>Left device</span><span>Approvals</span><span>Memory</span></span></span>`, [["14:06", "plug", "", "Message sent to Anthropic (claude-opus) with project records", "left device", "warn"], ["14:05", "shield", "warn", "Approval requested: forge.run_tests", "approval", ""], ["13:51", "mem", "ind", "Memory used: prefers SI units", "memory", ""], ["13:40", "lib", "", "Vault passages withheld: local-only is on", "withheld", "ok"], ["11:12", "gavel", "ind", "Atlas saved a decision in Rocket-sim release", "project", ""]].map(([t, i, c, x, k, kc]) => `<div class="row"><span class="t mono" style="width:44px">${t}</span><div class="ico ${c}">${ic(i)}</div><div class="f">${x}</div><span class="chip ${kc}">${k}</span></div>`).join(""))}</div>`;
+},
+integrations() {
+  const pv = [["Anthropic", "claude-opus · Heavy tier", S.state === "error" ? ["err", "401 key rejected"] : ["ok", "healthy · 420 ms"]], ["OpenAI", "not configured", ["", "add key"]], ["OpenRouter", "Standard tier", ["ok", "healthy"]], ["Ollama", "llama3.2 · local · Fast tier", ["ok", "running"]], ["Mistral", "not configured", ["", "add key"]], ["Tavily web search", "not configured", ["", "add key"]]];
+  return `<div class="g enter c3" style="grid-template-columns:repeat(3,minmax(0,1fr))">${pv.map(([n, s, [c, l]]) => card(`<div class="tile ${c === "err" ? "warn" : c ? "" : "ind"}">${ic("plug")}</div><div><h3>${n}</h3><span class="s">${s}</span></div>`, `<div style="display:flex;align-items:center;gap:8px"><span class="chip ${c}">${l}</span><span style="margin-left:auto" class="btn sm2">${c ? "Test" : "Set up"}</span></div><div class="sm" style="margin-top:8px">Keys live in Windows Credential Manager, never in settings.</div>`)).join("")}</div>`;
+},
+voice() {
+  return `<div class="g enter c2" style="grid-template-columns:1fr 1fr;align-items:start">${card(`<h3>Voice</h3><span class="chip ${A() ? "live" : "ok"}">${A() ? "● Listening" : "Ready · on this PC"}</span>`, `<div style="display:grid;place-items:center;padding:10px 0"><canvas id="core" width="400" height="400" style="width:200px;height:200px"></canvas></div><div style="display:flex;gap:8px;justify-content:center"><span class="btn p ${A() ? "pulse" : ""}">${ic("mic")}${A() ? "Stop listening" : "Talk"}</span><span class="btn">Voice check</span></div><p class="sm" style="text-align:center;margin-top:10px">Speech is recognised and spoken on this computer (whisper.cpp, sherpa-onnx). Audio is never uploaded.</p>`)}
+  ${card(`<h3>Devices and models</h3>`, kv("Microphone", "Headset (USB)") + kv("Speakers", "Default output") + kv("Recognition", "whisper base.en · installed") + kv("Voice", "Amy (en-GB) · installed") + kv("Continuous conversation", '<span class="sw"></span>') + kv("Listen when summoned", '<span class="sw off"></span>'))}</div>`;
+},
+settings() {
+  const r = (k, v, s) => `<div class="row"><div class="f">${k}${s ? `<div class="sm">${s}</div>` : ""}</div>${v}</div>`;
+  return `<div class="g enter c3" style="grid-template-columns:220px minmax(0,1fr);align-items:start">${card("", ["Companion", "Routing", "Permissions", "Memory", "Projects", "Knowledge Vault", "Usage and budgets", "Appearance", "Desktop", "Data and backup"].map((x) => `<div class="row" style="${x === "Appearance" ? "color:var(--acc2)" : ""}"><div class="f">${x}</div></div>`).join(""))}
+  ${card(`<h3>Appearance</h3>`, r("Theme", `<span class="seg"><span class="${S.theme === "dark" ? "on" : ""}">Dark</span><span class="${S.theme === "light" ? "on" : ""}">Light</span><span>System</span></span>`) + r("Sidebar", `<span class="seg"><span class="${S.side === "labelled" ? "on" : ""}">Labelled</span><span class="${S.side === "compact" ? "on" : ""}">Compact</span></span>`, "Remembered on this computer") + r("Animation intensity", `<span class="seg"><span class="${S.motion === "spectacular" ? "" : "on"}">Balanced</span><span class="${S.motion === "spectacular" ? "on" : ""}">Spectacular</span></span>`, "Spectacular adds ambient motion; ORBIT keeps its own settings") + r("Reduced motion", `<span class="sw ${S.motion === "reduced" ? "" : "off"}"></span>`, "Follows Windows by default") + r("Glass effects", `<span class="seg"><span class="on">Auto</span><span>On</span><span>Off</span></span>`, "Auto uses solid surfaces where blur would be slow") + `<div class="ch" style="margin:16px 0 6px"><h3>Projects</h3></div>` + r("Send project records with each message", '<span class="sw"></span>', "Brief, decisions, milestones, blockers · at most 3,500 characters") + r("Atlas may save decisions and notes by itself", '<span class="sw"></span>', "Off: Atlas asks first"))}</div>`;
+},
+};
+let raf = 0;
+function core() {
+  cancelAnimationFrame(raf);
+  const cvs = [...document.querySelectorAll("#core, #mini, #mini2")]; if (!cvs.length) return;
+  const N = 150, pts = [];
+  for (let i = 0; i < N; i++) { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996; pts.push([Math.cos(th) * r, y, Math.sin(th) * r]); }
+  const live = A(), bad = S.state === "error", off = S.state === "offline";
+  const speed = S.motion === "reduced" ? 0 : live ? 0.012 : S.motion === "spectacular" ? 0.006 : 0.003;
+  const col = bad ? "255,107,107" : off ? "246,173,85" : "33,212,253";
+  let a = 0.6; const t0 = performance.now();
+  const frame = () => {
+    a += speed;
+    const pulse = live ? (Math.sin((performance.now() - t0) / 260) + 1) / 2 : 0;
+    for (const c of cvs) {
+      const g = c.getContext("2d"), W = c.width, R = W * 0.34;
+      g.clearRect(0, 0, W, W);
+      const grd = g.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W / 2);
+      grd.addColorStop(0, `rgba(${col},${0.32 + pulse * 0.15})`); grd.addColorStop(.55, `rgba(0,117,255,${0.12 + pulse * .08})`); grd.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grd; g.fillRect(0, 0, W, W);
+      const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(.35), sb = Math.sin(.35);
+      const P = pts.map(([x, y, z]) => { const x2 = x * ca - z * sa, z2 = x * sa + z * ca, y2 = y * cb - z2 * sb, z3 = y * sb + z2 * cb; return [W / 2 + x2 * R, W / 2 + y2 * R, z3]; });
+      g.lineWidth = Math.max(1, W / 360);
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < Math.min(N, i + 14); j++) { const d = Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]); if (d < R * .42) { g.strokeStyle = `rgba(${col},${(1 - d / (R * .42)) * (0.22 + (P[i][2] + 1) * .2)})`; g.beginPath(); g.moveTo(P[i][0], P[i][1]); g.lineTo(P[j][0], P[j][1]); g.stroke(); } }
+      for (const [x, y, z] of P) { g.fillStyle = `rgba(${z > 0 ? "255,255,255" : col},${0.35 + (z + 1) * .3})`; g.beginPath(); g.arc(x, y, Math.max(.8, (W / 220) * (1.2 + z * .6)), 0, 6.283); g.fill(); }
+      g.strokeStyle = `rgba(${col},.35)`; g.lineWidth = Math.max(1, W / 300);
+      for (let k = 0; k < 2; k++) { g.beginPath(); g.ellipse(W / 2, W / 2, R * (1.2 + k * .14), R * (.32 + k * .06), a * (k ? -1 : 1) * .5 + k, 0, 6.283); g.stroke(); }
+      if (live) { g.strokeStyle = `rgba(${col},${.5 * (1 - pulse)})`; g.beginPath(); g.arc(W / 2, W / 2, R * (1 + pulse * .35), 0, 6.283); g.stroke(); }
+    }
+    if (speed) raf = requestAnimationFrame(frame);
+  };
+  frame();
+}
+function render() {
+  try { localStorage.setItem("atlas-proto", JSON.stringify(S)); } catch (e) {}
+  const [w, h] = S.size.split("×").map(Number), win = $("#win");
+  win.className = `win ${S.theme === "light" ? "light" : ""} ${S.side === "compact" ? "compact" : ""} ${S.motion === "reduced" ? "reduced" : ""}`;
+  win.style.width = w + "px"; win.style.height = h + "px";
+  const own = owner(S.screen);
+  const nav = NAV.map(([n, i, go, subs]) => { const on = n === own; return `<div class="ni ${on ? "on" : ""}" data-go="${go}" title="${n}"><span class="ic">${ic(i)}</span><span class="nl">${n}</span>${n === "Activity" && A() ? '<span class="bd">1</span>' : ""}</div>${on && subs.length ? `<div class="sub">${subs.map(([s, g]) => `<span class="${g === S.screen ? "on" : ""}" ${g ? `data-go="${g}"` : ""}>${s}</span>`).join("")}</div>` : ""}`; }).join("");
+  const title = SCREENS.find((x) => x[0] === S.screen)[1];
+  const banner = S.state === "error" ? `<div class="banner err"><div class="ico err">${ic("alert")}</div><div><b>Atlas couldn't reach Anthropic</b> · 401: the API key was rejected. Nothing was sent.</div><div class="a"><span class="btn sm2">Open Integrations</span><span class="btn sm2">Retry</span></div></div>` :
+    S.state === "offline" ? `<div class="banner off"><div class="ico warn">${ic("plug")}</div><div><b>Offline mode is on</b> · cloud models and web search are paused. Ollama and local voice still work.</div><div class="a"><span class="btn sm2">Turn off</span></div></div>` : "";
+  win.innerHTML = `<div class="tb"><svg class="lg" viewBox="0 0 40 40"><path d="M20 3 L36 35 L20 27 L4 35 Z" fill="none" stroke="#3b82f6" stroke-width="3" stroke-linejoin="round"/></svg>ATLAS Co-Pilot<span class="sp"></span><span class="wc"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><span class="wc"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span class="wc"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></span></div>
+  <div class="app"><aside class="side"><div class="brand"><svg width="34" height="34" viewBox="0 0 40 40" style="flex:none"><defs><linearGradient id="lgx" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0075FF"/><stop offset="1" stop-color="#21D4FD"/></linearGradient></defs><path d="M20 3 L36 35 L20 27 L4 35 Z" fill="none" stroke="url(#lgx)" stroke-width="2.6" stroke-linejoin="round"/><path d="M20 13 L27 28 L20 24 L13 28 Z" fill="url(#lgx)"/></svg><div><b>ATLAS</b><small>Your intelligent co-pilot</small></div></div>
+  <nav class="nav">${nav}</nav><div class="foot"><canvas id="mini" width="68" height="68"></canvas><div><b style="font-size:13px">${S.state === "error" ? "Provider issue" : S.state === "offline" ? "Offline" : "Online"}<span class="dot" style="${S.state === "error" ? "background:var(--err)" : S.state === "offline" ? "background:var(--warn)" : ""}"></span></b><div class="sm">${S.state === "error" ? "Anthropic: key rejected" : "Anthropic · claude-opus"}</div></div></div></aside>
+  <section class="main"><div class="top"><div class="crumb">${own !== title ? own : "ATLAS"}<b>${title}</b></div><div class="search">${ic("search")}Ask ATLAS anything, or jump to a page<span class="kbd">Ctrl K</span></div><span class="ib ${A() && S.screen === "voice" ? "live" : ""}" title="Talk">${ic("mic")}</span><span class="ib" title="ORBIT immersive">${ic("expand")}</span><span class="ib" title="Notifications">${ic("bell")}${A() ? "<i></i>" : ""}</span></div>
+  <div class="content ${S.state === "loading" ? "loading" : ""}">${banner}${SCR[S.screen]()}</div></section></div>`;
+  win.querySelectorAll("[data-go]").forEach((el) => el.addEventListener("click", () => { S.screen = el.dataset.go; sync(); }));
+  requestAnimationFrame(() => win.querySelectorAll(".prog i").forEach((i) => (i.style.width = (S.state === "loading" ? 0 : i.dataset.w) + "%")));
+  fit(); core();
+}
+function fit() { const [w, h] = S.size.split("×").map(Number), st = $(".stage"), cs = getComputedStyle(st), avail = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), k = Math.min(1, avail / w); $("#win").style.transform = `scale(${k})`; $("#holder").style.width = w * k + "px"; $("#holder").style.height = h * k + "px"; }
+function sync() {
+  const mk = (id, key, list) => { const el = $(id); el.innerHTML = "<b>" + el.firstElementChild.textContent + "</b>" + list.map((v) => { const [val, lab] = Array.isArray(v) ? v : [v, v]; return `<button aria-pressed="${S[key] === val}" data-k="${key}" data-v="${val}">${lab}</button>`; }).join(""); };
+  mk("#c-screen", "screen", SCREENS); mk("#c-state", "state", OPTS.state); mk("#c-size", "size", OPTS.size); mk("#c-theme", "theme", OPTS.theme); mk("#c-side", "side", OPTS.side); mk("#c-motion", "motion", OPTS.motion);
+  document.querySelectorAll(".ctl button").forEach((b) => b.addEventListener("click", () => { S[b.dataset.k] = b.dataset.v; sync(); }));
+  render();
+}
+const hs = location.hash.slice(1); if (SCREENS.some((s) => s[0] === hs)) S.screen = hs;
+const q = new URLSearchParams(location.search); for (const k of Object.keys(S)) if (q.get(k)) S[k] = q.get(k);
+if (matchMedia("(prefers-reduced-motion: reduce)").matches && !q.get("motion")) S.motion = "reduced";
+const ro = new ResizeObserver(fit); ro.observe(document.body);
+sync();
+}
 </script>
-</body>
-</html>

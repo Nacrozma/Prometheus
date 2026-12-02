@@ -124,10 +124,13 @@ Release process for ATLAS now: `atlas-release` with `publish: false` first (buil
 then `publish: true`; `atlas-install-gates` re-runs only the gates on an earlier run's installer. Prometheus code
 was not changed by this mission.
 
-## UI transformation proposal (2026-12-02): WAITING FOR THE OWNER'S REVIEW
+## UI transformation (2026-12-02): direction APPROVED; revised v2 prototypes waiting for final sign-off
 Phases 1–3 of the owner's "Complete UI transformation" brief, for both apps, separately:
 `docs/redesign/SOLAR_ENGINEERING_PROPOSAL.md` (Prometheus) and `atlas/docs/redesign/NEURAL_COMMAND_PROPOSAL.md`
 (ATLAS): audit, design system, component inventory, screen-by-screen plan, mockup-to-reality mapping, decisions
 requested, and rendered prototypes in each `prototypes/` folder. **Do not implement until the owner approves**;
 then follow §5 of each proposal. Also done today: ATLAS rail fits the default window (e2e 27/27 locally) and all
 54 ATLAS real-app screenshots were retaken (`2f01f62`).
+Owner approved the direction with decisions and refinements (recorded in §7 of each proposal). v2 interactive
+prototypes: `atlas/docs/redesign/prototypes/atlas.html`, `docs/redesign/prototypes/prometheus.html` (+ JPEG galleries
+in `prototypes/shots/`). Next: owner sign-off on v2, then implement per §5, one commit per screen or component group.

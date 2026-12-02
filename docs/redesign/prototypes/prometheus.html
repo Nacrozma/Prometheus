@@ -1,254 +1,334 @@
-<!doctype html>
-<!-- Prometheus "Solar Engineering" visual prototype (proposal only, sample data; chart thumbnails are drawn from the
-     engineering lab's real example runs). Screens: ?s=home|lab|components -->
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<title>Prometheus Solar Engineering prototype</title>
+<title>Prometheus Solar Engineering</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-@font-face { font-family: Inter; src: url(fonts/inter.woff2) format("woff2"); font-weight: 100 900; }
-@font-face { font-family: JBM; src: url(fonts/jbm.woff2) format("woff2"); font-weight: 100 900; }
-:root { --bg:#07070A; --side:#0E0F14; --glass:rgba(24,22,20,.78); --elev:#1A1A20; --raised:#23222A; --gold:#F4B52C; --amber:#FF8A24; --bronze:#A86B2D;
-  --champ:#F7D98B; --t1:#F4F1EA; --t2:#A39E93; --t3:#6F6A61; --ok:#4ADE80; --warn:#FBBF24; --err:#F87171; --cool:#5EB3F2; --line:rgba(168,107,45,.28); }
-* { box-sizing:border-box; margin:0; }
-body { width:1440px; height:900px; overflow:hidden; font:14px/1.45 Inter, system-ui, sans-serif; color:var(--t1); background:var(--bg); }
-.app { display:grid; grid-template-columns:236px 1fr; height:100%; position:relative; }
-.atmo { position:absolute; inset:0; pointer-events:none; background:
-  radial-gradient(760px 520px at 36% 30%, rgba(255,138,36,.22), transparent 62%),
-  radial-gradient(500px 360px at 30% 34%, rgba(244,181,44,.18), transparent 60%),
-  linear-gradient(transparent 23px, rgba(244,181,44,.035) 24px) 0 0/24px 24px,
-  linear-gradient(90deg, transparent 23px, rgba(244,181,44,.035) 24px) 0 0/24px 24px, var(--bg); }
-aside { position:relative; z-index:2; background:linear-gradient(180deg, rgba(14,15,20,.95), rgba(10,10,13,.92)); border-right:1px solid var(--line); display:flex; flex-direction:column; padding:16px 12px; }
-.brand { display:flex; gap:12px; align-items:center; padding:2px 8px 16px; }
-.brand b { font:600 18px Inter; letter-spacing:.16em; color:var(--gold); }
-.brand small { display:block; color:var(--t2); font-size:12px; white-space:nowrap; }
-nav .it { display:flex; align-items:center; gap:11px; padding:7px 12px; border-radius:8px; color:var(--t2); font-weight:500; font-size:13.5px; }
-nav .it svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:1.7; }
-nav .it.on { color:#1A1204; background:linear-gradient(90deg, #F4B52C, #E89A1E); box-shadow:0 0 18px rgba(244,181,44,.35); font-weight:600; }
-nav .it.grp { color:var(--t1); }
-nav .div { height:1px; background:var(--line); margin:6px 8px; opacity:.6; }
-nav .sub { margin:2px 0 4px 40px; display:grid; gap:1px; }
-nav .sub span { font-size:12.5px; color:var(--t3); padding:3px 8px; border-radius:6px; }
-nav .sub span.on { color:var(--gold); background:rgba(244,181,44,.08); }
-.chev { margin-left:auto; color:var(--t3); font-size:11px; }
-.foot { margin-top:auto; display:flex; gap:12px; align-items:center; padding:10px 12px; border-radius:12px; background:var(--glass); border:1px solid var(--line); }
-.mini-sun { width:30px; height:30px; border-radius:50%; background:radial-gradient(circle at 42% 38%, #FFF2C4, #FFC24A 35%, #FF7A1A 70%, #7A2E06); box-shadow:0 0 16px rgba(255,138,36,.7); }
-.dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ok); margin-left:6px; box-shadow:0 0 6px var(--ok); }
-main { position:relative; z-index:2; display:flex; flex-direction:column; min-width:0; }
-.top { height:62px; display:flex; align-items:center; gap:12px; padding:0 26px; }
-.search { flex:1; max-width:560px; height:40px; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:10px; background:var(--glass); border:1px solid var(--line); color:var(--t3); }
-.kbd { margin-left:auto; font:500 11px JBM; color:var(--t2); border:1px solid var(--line); border-radius:5px; padding:2px 6px; }
-.ib { width:40px; height:40px; border-radius:10px; display:grid; place-items:center; background:var(--glass); border:1px solid var(--line); color:var(--t2); }
-.ib svg, .search svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.7; }
-.content { flex:1; padding:4px 26px 22px; overflow:hidden; }
-.panel { position:relative; background:var(--glass); border-radius:12px; border:1px solid rgba(255,255,255,.05);
-  box-shadow:inset 0 1px 0 rgba(255,235,200,.06); }
-.panel::before { content:""; position:absolute; inset:0; border-radius:12px; padding:1px; pointer-events:none;
-  background:linear-gradient(135deg, rgba(244,181,44,.55), rgba(168,107,45,.15) 30%, transparent 60%); -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
-.ticks::after { content:""; position:absolute; inset:6px; pointer-events:none; background:
-  linear-gradient(var(--bronze),var(--bronze)) left top/10px 1px no-repeat, linear-gradient(var(--bronze),var(--bronze)) left top/1px 10px no-repeat,
-  linear-gradient(var(--bronze),var(--bronze)) right bottom/10px 1px no-repeat, linear-gradient(var(--bronze),var(--bronze)) right bottom/1px 10px no-repeat; opacity:.8; }
-.label { font:600 11px Inter; letter-spacing:.14em; text-transform:uppercase; color:var(--t3); }
-h1 { font:600 36px/1.12 Inter; letter-spacing:-.01em; }
-h2 { font:600 14.5px Inter; }
-.mono { font-family:JBM; font-feature-settings:"tnum"; }
-.muted { color:var(--t2); } .faint { color:var(--t3); font-size:12px; }
-.btn { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 18px; border-radius:10px; font-weight:600; border:1px solid rgba(244,181,44,.6); color:var(--champ); background:rgba(244,181,44,.06); box-shadow:0 0 16px rgba(244,181,44,.15); }
-.btn.primary { background:linear-gradient(180deg,#F8C557,#F4B52C 45%,#E0961C); color:#1A1204; border-color:transparent; box-shadow:0 0 22px rgba(244,181,44,.45); }
-.chip { display:inline-flex; gap:6px; align-items:center; font-size:12px; padding:3px 10px; border-radius:6px; border:1px solid var(--line); color:var(--t2); }
-.proto { position:absolute; right:14px; bottom:10px; z-index:9; font:500 11px Inter; color:var(--t3); background:rgba(7,7,10,.85); border:1px solid var(--line); padding:4px 10px; border-radius:8px; }
-/* sun */
-.sun { position:relative; width:300px; height:300px; flex:none; }
-.sun .ball { position:absolute; inset:66px; border-radius:50%; background:
-  radial-gradient(circle at 42% 38%, #FFF6D8 0%, #FFD66B 18%, #FFA530 42%, #F06A0F 66%, #8A2D04 88%);
-  box-shadow:0 0 50px rgba(255,170,60,.85), 0 0 120px rgba(255,120,30,.55), 0 0 220px rgba(255,90,20,.3); }
-.sun .ball::after { content:""; position:absolute; inset:0; border-radius:50%; background:
-  radial-gradient(circle at 30% 60%, rgba(255,255,255,.18) 0 6%, transparent 7%), radial-gradient(circle at 64% 30%, rgba(120,30,0,.35) 0 5%, transparent 6%),
-  radial-gradient(circle at 58% 70%, rgba(120,30,0,.25) 0 4%, transparent 5%); opacity:.8; }
-.sun .ring { position:absolute; inset:0; border-radius:50%; border:1.3px solid rgba(247,217,139,.38); transform:rotateX(74deg) rotateZ(var(--r,0deg)); }
-.sun .base { position:absolute; left:46px; right:46px; bottom:4px; height:40px; border-radius:50%; background:radial-gradient(ellipse, rgba(255,160,50,.45), transparent 70%); }
-/* home */
-.home { display:grid; grid-template-columns:1.12fr 1fr; grid-template-rows:auto 1fr auto; gap:16px; height:100%; }
-.hero { grid-row:span 2; display:flex; align-items:center; gap:8px; padding:16px 24px; }
-.tiles { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-self:start; }
-.tile { padding:16px 18px; min-height:132px; }
-.tile .v { font:600 34px JBM; margin:4px 0 0; color:var(--t1); }
-.rows { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; }
-.act { display:flex; gap:11px; align-items:center; padding:9px 0; border-top:1px solid rgba(168,107,45,.18); font-size:13px; } .act:first-of-type { border-top:0; }
-.act > span:nth-child(2) { flex:1; min-width:0; } .act .faint { white-space:nowrap; }
-.ai { width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:radial-gradient(circle, rgba(244,181,44,.3), rgba(244,181,44,.08)); color:var(--gold); flex:none; font-size:12px; }
-.ai svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.9; }
-.ai.cool { background:rgba(94,179,242,.15); color:var(--cool); }
-.meter { display:grid; grid-template-columns:70px 1fr 44px; gap:10px; align-items:center; padding:7px 0; font-size:12.5px; }
-.meter .b { height:6px; border-radius:3px; background:rgba(255,255,255,.06); overflow:hidden; } .meter .b i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,#FFB547,#FF7A1A); box-shadow:0 0 8px rgba(255,138,36,.6); }
-.tools { grid-column:1 / -1; display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
-.tool { padding:0; overflow:hidden; } .tool img { display:block; width:100%; height:112px; object-fit:cover; background:#0B0B0E; border-bottom:1px solid rgba(168,107,45,.25); }
-.tool .tt { padding:10px 14px 12px; display:flex; align-items:center; } .tool .tt b { display:block; font-size:13.5px; } .arrow { margin-left:auto; color:var(--gold); }
-/* lab */
-.lab { display:grid; grid-template-columns:250px 1fr 290px; gap:16px; height:100%; }
-.lib { padding:14px; } .lib .dom { margin:12px 4px 6px; } .lib .m { padding:6px 10px; border-radius:7px; font-size:13px; color:var(--t2); }
-.lib .m.on { color:var(--t1); background:rgba(244,181,44,.1); box-shadow:inset 2px 0 0 var(--gold); }
-.form { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:10px; }
-.in { background:var(--elev); border:1px solid rgba(255,255,255,.06); border-radius:8px; padding:7px 10px; }
-.in .faint { font-size:11px; } .in .mono { font-size:14px; }
-.kv { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px; }
-.kv .k { padding:10px 12px; border-radius:8px; background:#121116; border:1px solid rgba(168,107,45,.22); }
-.kv .k .mono { font-size:20px; color:var(--champ); }
-.check { display:flex; gap:8px; align-items:center; font-size:12.5px; padding:5px 0; }
-.sheet { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
-.sw { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .sw i { width:58px; height:42px; border-radius:7px; display:block; border:1px solid var(--line); } .sw small { display:block; font:10px JBM; color:var(--t3); margin-top:4px; width:58px; }
-.field { height:36px; border-radius:8px; background:var(--elev); border:1px solid rgba(255,255,255,.06); display:flex; align-items:center; padding:0 12px; color:var(--t3); margin-top:8px; }
-.field.focus { border-color:var(--champ); box-shadow:0 0 0 3px rgba(247,217,139,.22); color:var(--t1); }
-.screen { display:none; height:100%; } body[data-s=home] .s-home, body[data-s=lab] .s-lab, body[data-s=components] .s-components { display:block; }
+/* VOICE work: a premium engineering workstation, shown for review
+   IDEA a solar engineering laboratory: instrument panels and CAD-grade drawings lit by the Prometheus sun
+   PICTURE the real app window (native title bar); the Engineering Lab draws the real truss example run
+   COLOUR graphite #0B0B0E ground, solar gold #F4B52C leading, amber for compression, cool blue #5EB3F2 for tension
+   TYPE Inter for the interface + JetBrains Mono for every engineering value
+   LAYOUT controls strip on top, window scaled to fit below; phone: controls wrap, window scales */
+:root{color-scheme:dark;--page:#060607;--pageink:#cfc8bb}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--page);color:var(--pageink);font:14px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px max(3vw,16px,env(safe-area-inset-left,0px)) 10px}
+.bar h1{font:600 18px Inter;color:#F4B52C;margin-right:8px;letter-spacing:.04em}
+.bar .note{font-size:12px;color:#8a8273;width:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.ctl b{font:500 12px Inter;color:#8a8273;margin-right:4px}
+.ctl button{font:500 12px Inter;color:#d8d0c2;background:#141316;border:1px solid #2b2620;border-radius:7px;padding:5px 9px;cursor:pointer}
+.ctl button[aria-pressed=true]{background:#F4B52C;border-color:#F4B52C;color:#1A1204}
+.ctl button:focus-visible{outline:2px solid #F7D98B;outline-offset:2px}
+.stage{padding:4px max(3vw,16px,env(safe-area-inset-left,0px)) 28px}
+.holder{position:relative;margin:0 auto}
+.win{position:absolute;left:0;top:0;transform-origin:0 0;border-radius:9px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 0 1px #2a2722;container:win/inline-size;
+ --bg:#09090B;--side:#0E0E11;--panel:#141317;--panel2:#18171B;--raised:#201F24;--edge:rgba(255,236,200,.07);--warm:rgba(244,181,44,.28);--ink:#F4F1EA;--ink2:#ABA597;--ink3:#77715f;
+ --gold:#F4B52C;--amber:#FF8A24;--champ:#F7D98B;--cool:#5EB3F2;--ok:#4ADE80;--warn:#FBBF24;--err:#F87171;--grid:rgba(244,181,44,.05);
+ background:radial-gradient(800px 520px at 30% -8%,rgba(255,138,36,.14),transparent 60%),var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+.win.hc{--bg:#000;--side:#000;--panel:#0a0a0a;--panel2:#0a0a0a;--raised:#1a1a1a;--edge:rgba(255,255,255,.45);--warm:rgba(255,210,90,.8);--ink:#fff;--ink2:#f0f0f0;--ink3:#d0d0d0;--gold:#FFD25A;--amber:#FFB04A;--cool:#7cc8ff;--grid:transparent;background:#000}
+.tb{height:32px;display:flex;align-items:center;background:#1b1b1d;color:#e6e6e6;font:12px "Segoe UI",Inter,sans-serif;padding-left:12px;gap:8px}
+.tb .sp{flex:1}.tb .wc{width:46px;height:32px;display:grid;place-items:center}.tb .wc svg{width:10px;height:10px;stroke:currentColor;fill:none;stroke-width:1}
+.app{display:grid;grid-template-columns:var(--sw,244px) 1fr;height:calc(100% - 32px)}
+.win.compact .app{--sw:74px}
+.side{background:var(--side);border-right:1px solid var(--edge);display:flex;flex-direction:column;padding:14px 12px;overflow:hidden}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 14px}
+.brand b{font:700 16px Inter;letter-spacing:.14em;color:var(--gold)}
+.brand small{display:block;font-size:11px;color:var(--ink2);white-space:nowrap}
+.compact .brand div,.compact .nl,.compact .sub,.compact .foot div,.compact .chev{display:none}
+.nav{display:grid;gap:1px;overflow:auto}
+.ni{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:10px;color:var(--ink2);font-weight:500;font-size:13.5px;cursor:pointer;transition:background .2s,color .2s}
+.ni svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.6;flex:none}
+.ni:hover{background:var(--raised);color:var(--ink)}
+.ni.on{color:#1A1204;background:linear-gradient(90deg,#F8C557,#F4B52C 55%,#E39A1D);box-shadow:0 0 0 1px rgba(255,214,120,.5) inset,0 6px 18px rgba(244,181,44,.22);font-weight:600}
+.ni.grp{color:var(--ink)}
+.chev{margin-left:auto;font-size:10px;color:var(--ink3)}
+.dv{height:1px;background:var(--edge);margin:6px 10px}
+.sub{display:grid;margin:1px 0 4px 43px}
+.sub span{font-size:12.5px;color:var(--ink3);padding:4px 10px;border-radius:7px;cursor:pointer}
+.sub span.on{color:var(--gold);background:rgba(244,181,44,.08)}
+.foot{margin-top:auto;border-radius:14px;overflow:hidden;position:relative;border:1px solid var(--warm);min-height:84px;padding:12px 14px;display:flex;align-items:flex-end}
+.foot svg.hz{position:absolute;inset:0;width:100%;height:100%}
+.foot div{position:relative}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-left:6px;vertical-align:1px}
+.main{display:flex;flex-direction:column;min-height:0}
+.top{display:flex;align-items:center;gap:10px;padding:12px 24px 8px;border-bottom:1px solid var(--edge)}
+.crumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);white-space:nowrap}
+.crumb svg{width:16px;height:16px;stroke:var(--gold);fill:none;stroke-width:1.8}
+.crumb b{color:var(--ink);font-weight:600}
+.search{margin-left:auto;width:min(360px,38%);height:36px;border-radius:10px;background:var(--panel);border:1px solid var(--edge);display:flex;align-items:center;gap:9px;padding:0 12px;color:var(--ink3);font-size:13px}
+.search svg,.ib svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8}
+.kbd{margin-left:auto;font:500 10.5px "JetBrains Mono";border:1px solid var(--edge);border-radius:5px;padding:1px 6px;color:var(--ink2)}
+.model{height:36px;border-radius:10px;border:1px solid var(--edge);background:var(--panel);display:flex;align-items:center;gap:8px;padding:0 12px;font:500 12px "JetBrains Mono";color:var(--ink2);white-space:nowrap}
+.ib{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--edge);color:var(--ink2);position:relative}
+.ib i{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:8px;background:var(--gold);color:#1a1204;font:700 10px/16px Inter;text-align:center;font-style:normal}
+.content{flex:1;overflow:auto;padding:16px 24px 24px;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/28px 28px}
+.status{height:26px;display:flex;align-items:center;gap:16px;padding:0 16px;border-top:1px solid var(--edge);background:var(--side);font:11px "JetBrains Mono";color:var(--ink3)}
+.status b{color:var(--ink2);font-weight:500}.status .r{margin-left:auto}
+.banner{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:12px;margin-bottom:14px;font-size:13px;border:1px solid}
+.banner.err{background:rgba(248,113,113,.10);border-color:rgba(248,113,113,.45)}
+.banner.off{background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.35)}
+.banner .a{margin-left:auto;display:flex;gap:8px}
+.g{display:grid;gap:16px}
+.card{position:relative;border-radius:14px;padding:16px 18px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--edge)}
+.card.warm{border-color:var(--warm)}
+.card.inst::after{content:"";position:absolute;inset:7px;pointer-events:none;background:linear-gradient(var(--gold),var(--gold)) left top/10px 1px no-repeat,linear-gradient(var(--gold),var(--gold)) left top/1px 10px no-repeat,linear-gradient(var(--gold),var(--gold)) right bottom/10px 1px no-repeat,linear-gradient(var(--gold),var(--gold)) right bottom/1px 10px no-repeat;opacity:.55}
+.ch{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ch h3{font:700 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.ch .r{margin-left:auto;font-size:12px;color:var(--ink2)}
+.ch svg{width:17px;height:17px;stroke:var(--gold);fill:none;stroke-width:1.8}
+.sm{font-size:12px;color:var(--ink3)}
+.mut{color:var(--ink2)}
+.mono{font-family:"JetBrains Mono",monospace;font-feature-settings:"tnum"}
+.btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:9px;font:600 13px Inter;border:1px solid var(--edge);background:var(--raised);color:var(--ink);cursor:pointer;white-space:nowrap;transition:transform .15s}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.btn:hover{transform:translateY(-1px)}
+.btn.p{background:linear-gradient(180deg,#F8C557,#F4B52C 50%,#E0961C);border-color:transparent;color:#1A1204;box-shadow:0 4px 16px rgba(244,181,44,.28)}
+.btn.o{background:transparent;border-color:var(--warm);color:var(--champ)}
+.btn.sm2{height:28px;padding:0 11px;font-size:12px;border-radius:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;padding:2px 9px;border-radius:6px;border:1px solid var(--edge);color:var(--ink2);white-space:nowrap}
+.chip.gold{color:var(--gold);border-color:var(--warm)}.chip.ok{color:var(--ok);border-color:rgba(74,222,128,.4)}.chip.warn{color:var(--warn);border-color:rgba(251,191,36,.4)}.chip.err{color:var(--err);border-color:rgba(248,113,113,.45)}.chip.cool{color:var(--cool);border-color:rgba(94,179,242,.4)}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--edge);font-size:13px}
+.row:first-child{border-top:0}
+.row>.f{flex:1;min-width:0}
+.row .t{white-space:nowrap;color:var(--ink3);font-size:12px}
+.ico{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(244,181,44,.22),rgba(244,181,44,.06));color:var(--gold);flex:none}
+.ico svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9}
+.ico.cool{background:rgba(94,179,242,.14);color:var(--cool)}.ico.ok{background:rgba(74,222,128,.12);color:var(--ok)}.ico.err{background:rgba(248,113,113,.12);color:var(--err)}
+.empty{text-align:center;padding:30px 20px}
+.empty .ico{width:52px;height:52px;margin:0 auto 12px}.empty .ico svg{width:24px;height:24px}
+.empty h4{font:600 16px Inter;margin-bottom:4px}
+.field{height:36px;border-radius:9px;background:var(--raised);border:1px solid var(--edge);display:flex;align-items:center;padding:0 12px;color:var(--ink3);font-size:13px}
+.in{border-radius:9px;background:var(--raised);border:1px solid var(--edge);padding:6px 10px}
+.in .sm{font-size:11px}.in .mono{font-size:13.5px;color:var(--ink)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kv>div{border-radius:10px;background:#0f0e12;border:1px solid var(--warm);padding:9px 12px}
+.hc .kv>div{background:#000}
+.kv .mono{font-size:17px;color:var(--champ);white-space:nowrap}
+.seg{display:inline-flex;padding:3px;border-radius:9px;background:var(--raised);border:1px solid var(--edge)}
+.seg span{padding:4px 11px;border-radius:7px;font-size:12.5px;color:var(--ink2)}
+.seg span.on{background:var(--gold);color:#1a1204;font-weight:600}
+.sw{width:34px;height:19px;border-radius:10px;background:var(--gold);position:relative;flex:none;display:inline-block}
+.sw::after{content:"";position:absolute;right:3px;top:3px;width:13px;height:13px;border-radius:50%;background:#1a1204}
+.sw.off{background:#3a3833}.sw.off::after{right:auto;left:3px;background:#bbb}
+.meter{display:grid;grid-template-columns:76px 1fr 46px;gap:10px;align-items:center;padding:6px 0;font-size:12.5px}
+.meter .b{height:6px;border-radius:3px;background:rgba(255,255,255,.06);overflow:hidden}
+.meter .b i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#FFC24A,#FF8A24);width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+pre{font:12px/1.55 "JetBrains Mono",monospace;background:#0c0b0e;border:1px solid var(--edge);border-radius:10px;padding:10px 12px;overflow:auto;color:#ffe2a8}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--edge);margin:-4px 0 14px}
+.tabs span{padding:7px 14px;font-size:12.5px;color:var(--ink3);border-radius:8px 8px 0 0;display:flex;gap:8px;align-items:center}
+.tabs span.on{color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-bottom-color:var(--panel);margin-bottom:-1px}
+.tabs span.on::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--gold)}
+.loading .card>*{visibility:hidden}
+.loading .card::after{content:"";position:absolute;inset:16px 18px;border-radius:8px;background:linear-gradient(100deg,transparent 30%,rgba(255,220,160,.07) 50%,transparent 70%),repeating-linear-gradient(180deg,rgba(255,220,160,.05) 0 13px,transparent 13px 24px);background-size:300% 100%,100% 100%;animation:sh 1.5s linear infinite}
+@keyframes sh{to{background-position:-150% 0,0 0}}
+.enter>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.enter>*:nth-child(2){animation-delay:.05s}.enter>*:nth-child(3){animation-delay:.1s}.enter>*:nth-child(4){animation-delay:.15s}.enter>*:nth-child(n+5){animation-delay:.2s}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.draw .m{stroke-dasharray:600;stroke-dashoffset:600;animation:dr 1.2s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes dr{to{stroke-dashoffset:0}}
+.defl{animation:fl 1.6s 1s cubic-bezier(.4,0,.2,1) both}
+@keyframes fl{from{opacity:0}to{opacity:1}}
+.indet{height:4px;border-radius:2px;background:rgba(244,181,44,.12);overflow:hidden;position:relative}
+.indet::after{content:"";position:absolute;inset:0;width:30%;background:linear-gradient(90deg,transparent,var(--gold),transparent);animation:ind 1.1s linear infinite}
+@keyframes ind{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+.reduced *{animation:none!important;transition:none!important}
+.reduced .draw .m{stroke-dashoffset:0}
+@container win (max-width:1180px){.c3{grid-template-columns:1fr 1fr!important}.c3>*{grid-column:auto!important}.hide-m{display:none!important}}
+@container win (max-width:1000px){.c2,.c3{grid-template-columns:1fr!important}.search,.model{display:none}}
 </style>
-</head>
-<body>
-<svg width="0" height="0" style="position:absolute">
-  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
-  <symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
-  <symbol id="orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4"/></symbol>
-  <symbol id="eng" viewBox="0 0 24 24"><path d="M3 20h18M5 20L12 6l7 14M8.5 13h7"/></symbol>
-  <symbol id="mem" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="10" cy="18" r="2"/><path d="M8 6.5l8 1.2M17 10l-5.5 6.5M7 8l2.3 8"/></symbol>
-  <symbol id="obs" viewBox="0 0 24 24"><path d="M12 3l7 5-2 12H7L5 8z"/></symbol>
-  <symbol id="forge" viewBox="0 0 24 24"><path d="M4 9h16l-2 4H6zM8 13v5M16 13v5M6 18h12"/></symbol>
-  <symbol id="ws" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
-  <symbol id="tasks" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h2M3 12h2M3 18h2"/></symbol>
-  <symbol id="arm" viewBox="0 0 24 24"><path d="M4 20h8M8 20v-4l6-6M14 10l4-3M18 7l2 2"/><circle cx="14" cy="10" r="1.5"/></symbol>
-  <symbol id="refl" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
-  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
-  <symbol id="set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
-  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
-  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
-  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
-  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
-  <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4 20h16L14 9V3"/></symbol>
-</svg>
-<div class="app">
-  <div class="atmo"></div>
-  <aside>
-    <div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><g stroke="#F4B52C" stroke-width="2" stroke-linecap="round"><path d="M20 2v6M20 32v6M2 20h6M32 20h6M7 7l4 4M29 29l4 4M7 33l4-4M29 11l4-4"/></g><circle cx="20" cy="20" r="8" fill="#F4B52C"/><circle cx="20" cy="20" r="11" fill="none" stroke="#F4B52C" stroke-opacity=".4"/></svg>
-      <div><b>PROMETHEUS</b><small>Engineering laboratory</small></div></div>
-    <nav id="nav"></nav>
-    <div class="foot"><div class="mini-sun"></div><div><div style="font-weight:600">Online<span class="dot"></span></div><div class="faint">ollama · llama3.2</div></div></div>
-  </aside>
-  <main>
-    <div class="top">
-      <div class="search"><svg><use href="#search"/></svg>Search conversations, memory, models, experiments…<span class="kbd">Ctrl K</span></div>
-      <div class="ib" title="Talk"><svg><use href="#mic"/></svg></div>
-      <div class="ib" title="ORBIT"><svg><use href="#orbit"/></svg></div>
-      <div class="ib" style="margin-left:auto" title="Activity"><svg><use href="#bell"/></svg></div>
-    </div>
-    <div class="content">
-      <div class="screen s-home"><div class="home">
-        <div class="panel hero">
-          <div class="sun"><div class="ring" style="--r:0deg"></div><div class="ring" style="--r:50deg;inset:24px"></div><div class="ball"></div><div class="base"></div></div>
-          <div>
-            <div class="label" style="color:var(--gold)">Wednesday 2 December · idle</div>
-            <h1 style="margin:10px 0 8px">Welcome to<br>Prometheus</h1>
-            <p class="muted" style="font-size:16px;margin-bottom:20px">Turn ideas into reality.</p>
-            <span class="btn">Open Engineering Lab →</span>
-            <p class="faint" style="margin-top:20px;max-width:290px">The sun reflects real work: it brightens while a model runs or Prometheus thinks, and rests when nothing does.</p>
-          </div>
-        </div>
-        <div class="tiles">
-          <div class="panel tile ticks"><div class="label">Experiments</div><div class="v">14</div><div class="faint">3 this week · last: control loop, 2 h ago</div>
-            <svg width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none" style="margin-top:6px"><path d="M0 30 L28 26 L56 28 L84 18 L112 22 L140 10 L168 16 L200 6" fill="none" stroke="#F4B52C" stroke-width="2"/></svg></div>
-          <div class="panel tile ticks" style="display:flex;gap:12px;align-items:center"><div style="flex:1"><div class="label">Projects</div><div class="v">5</div><div class="faint">Forge missions: 7 of 9 finished</div></div>
-            <svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="30" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="7"/><circle cx="38" cy="38" r="30" fill="none" stroke="url(#gr)" stroke-width="7" stroke-linecap="round" stroke-dasharray="146.6 188.5" transform="rotate(-90 38 38)"/><defs><linearGradient id="gr"><stop offset="0" stop-color="#FFD27A"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient></defs></svg></div>
-        </div>
-        <div class="rows">
-          <div class="panel" style="padding:14px 18px"><h2 style="margin-bottom:4px">Recent activity</h2>
-            <div class="act"><span class="ai"><svg><use href="#check"/></svg></span><span>Fatigue analysis saved as an experiment</span><span class="faint">1 min ago</span></div>
-            <div class="act"><span class="ai cool"><svg><use href="#eng"/></svg></span><span>Truss model re-run: same outputs</span><span class="faint">3 min ago</span></div>
-            <div class="act"><span class="ai"><svg><use href="#flask"/></svg></span><span>Report exported (PDF): control loop</span><span class="faint">8 min ago</span></div>
-            <div class="act"><span class="ai"><svg><use href="#forge"/></svg></span><span>Builder mission finished: rocket-sim drag</span><span class="faint">1 h ago</span></div>
-            <div class="act"><span class="ai cool"><svg><use href="#mem"/></svg></span><span>Memory approved: rocket-sim uses SI units</span><span class="faint">Yesterday</span></div>
-          </div>
-          <div class="panel ticks" style="padding:14px 18px"><h2 style="margin-bottom:6px">System overview</h2>
-            <div class="meter"><span>CPU</span><span class="b"><i style="width:14%"></i></span><span class="mono" style="text-align:right">14%</span></div>
-            <div class="meter"><span>Memory</span><span class="b"><i style="width:42%"></i></span><span class="mono" style="text-align:right">42%</span></div>
-            <div class="meter"><span>Storage</span><span class="b"><i style="width:67%"></i></span><span class="mono" style="text-align:right">67%</span></div>
-            <p class="faint" style="margin-top:8px">Measured on this PC every 2 s while Home is open. GPU load is not measured.</p>
-            <div class="meter" style="margin-top:6px;grid-template-columns:70px 1fr"><span>Model</span><span class="muted" style="font-size:12.5px;white-space:nowrap">ollama · llama3.2 (local)</span></div>
-            <div class="meter" style="grid-template-columns:70px 1fr"><span>Approvals</span><span style="color:var(--ok);font-size:12.5px">Nothing waiting</span></div>
-            <div class="meter" style="grid-template-columns:70px 1fr"><span>Reminders</span><span class="muted" style="font-size:12.5px;white-space:nowrap">Today 19:13 · rocket-sim notes</span></div>
-          </div>
-        </div>
-        <div class="tools">
-          <div class="panel tool"><img src="plots/trajectory.svg" alt="Trajectory altitude from the example run"><div class="tt"><div><b>Engineering lab</b><span class="faint">24 models · trajectory shown</span></div><span class="arrow">→</span></div></div>
-          <div class="panel tool"><img src="plots/optimisation.svg" alt="Cantilever optimisation Pareto front"><div class="tt"><div><b>Optimise a design</b><span class="faint">Pareto front · cantilever</span></div><span class="arrow">→</span></div></div>
-          <div class="panel tool"><img src="plots/arm.svg" alt="Arm joint torques"><div class="tt"><div><b>Run an experiment</b><span class="faint">arm torques · simulation</span></div><span class="arrow">→</span></div></div>
-          <div class="panel tool"><img src="plots/control.svg" alt="Control step response"><div class="tt"><div><b>View results</b><span class="faint">reports · re-run · export</span></div><span class="arrow">→</span></div></div>
-        </div>
-      </div></div>
-
-      <div class="screen s-lab"><div class="lab">
-        <div class="panel lib"><div class="field" style="margin:0 0 4px">Search 24 models…</div>
-          <div class="label dom">Aerospace</div><div class="m on">3-DOF trajectory (RK4)</div><div class="m">Standard atmosphere 1976</div><div class="m">Nozzle performance</div><div class="m">Normal / oblique shock</div>
-          <div class="label dom">Structures</div><div class="m">2-D truss (direct stiffness)</div><div class="m">2-D frame</div>
-          <div class="label dom">Machine design</div><div class="m">Fatigue (Goodman)</div><div class="m">Shaft (DE-Goodman)</div><div class="m">Bolted joint</div>
-          <div class="label dom">Control &amp; robotics</div><div class="m">PID / state feedback</div><div class="m">Arm dynamics (RNEA)</div>
-        </div>
-        <div style="display:grid;gap:16px;align-content:start">
-          <div class="panel" style="padding:16px 18px"><div style="display:flex;align-items:center;gap:10px"><h2>3-DOF point-mass trajectory</h2><span class="chip">RK4 · model v1</span><span class="chip" style="color:var(--ok);margin-left:auto">numerically verified</span></div>
-            <div class="form">
-              <div class="in"><div class="faint">Initial mass</div><span class="mono">50 kg</span></div><div class="in"><div class="faint">Propellant</div><span class="mono">25 kg</span></div>
-              <div class="in"><div class="faint">Vacuum thrust</div><span class="mono">4 000 N</span></div><div class="in"><div class="faint">Isp (vacuum)</div><span class="mono">220 s</span></div>
-              <div class="in"><div class="faint">Reference area</div><span class="mono">0.0177 m²</span></div><div class="in"><div class="faint">Cd₀</div><span class="mono">0.45</span></div>
-              <div class="in"><div class="faint">Pitch kick</div><span class="mono">4° at 3 s</span></div><div class="in"><div class="faint">Time step</div><span class="mono">0.05 s</span></div>
-            </div>
-            <div style="display:flex;gap:10px;margin-top:12px"><span class="btn primary" style="height:36px">Run model</span><span class="btn" style="height:36px">Convergence study</span></div>
-          </div>
-          <div class="panel ticks" style="padding:16px 18px"><div class="label">Results · example run (gravity turn)</div>
-            <div class="kv"><div class="k"><div class="faint">Apogee</div><span class="mono">22 961 m</span></div><div class="k"><div class="faint">Max speed</div><span class="mono">928 m/s</span></div><div class="k"><div class="faint">Max Mach</div><span class="mono">2.95</span></div><div class="k"><div class="faint">Max q</div><span class="mono">270 kPa</span></div></div>
-            <div style="display:flex;gap:6px;margin-top:14px"><span class="chip" style="color:var(--gold);border-color:rgba(244,181,44,.5)">Altitude</span><span class="chip">Speed</span><span class="chip">Mach</span><span class="chip">Dynamic pressure</span><span class="chip">Flight-path angle</span><span class="faint" style="margin-left:auto;align-self:center">apogee 22 961 m at 67.2 s · impact 150.5 s</span></div>
-            <div style="position:relative;margin-top:10px;padding:0 0 22px 52px">
-              <img src="plots/trajectory.svg" alt="Altitude against time" style="display:block;width:100%;height:250px;border-radius:8px;background:#0B0B0E;border:1px solid rgba(168,107,45,.22)">
-              <span class="mono faint" style="position:absolute;left:0;top:4px">23 km</span><span class="mono faint" style="position:absolute;left:0;top:118px">11 km</span><span class="mono faint" style="position:absolute;left:14px;top:226px">0</span>
-              <span class="mono faint" style="position:absolute;left:52px;bottom:0">0 s</span><span class="mono faint" style="position:absolute;left:48%;bottom:0">75 s</span><span class="mono faint" style="position:absolute;right:0;bottom:0">150 s</span>
-            </div>
-          </div>
-        </div>
-        <div style="display:grid;gap:16px;align-content:start">
-          <div class="panel" style="padding:16px 18px"><h2>Experiment record</h2>
-            <div class="check"><span class="ai"><svg><use href="#check"/></svg></span>Inputs and model stored</div>
-            <div class="check"><span class="ai"><svg><use href="#check"/></svg></span>Provenance hash <span class="mono faint">a41c…9e0f</span></div>
-            <div class="check"><span class="ai cool"><svg><use href="#check"/></svg></span>Status: <b>simulated</b> (no hardware)</div>
-            <div style="display:grid;gap:8px;margin-top:12px"><span class="btn" style="height:34px">Re-run exactly</span><span class="btn" style="height:34px">Export report (PDF)</span></div></div>
-          <div class="panel" style="padding:16px 18px"><h2>Assumptions</h2><p class="faint" style="margin-top:6px;font-size:12.5px;line-height:1.6">Point mass (3-DOF planar), no attitude dynamics · non-rotating spherical Earth · U.S. Standard Atmosphere 1976 to 86 km, vacuum above · prescribed pitch programme.</p></div>
-          <div class="panel" style="padding:16px 18px"><h2>Ask Prometheus</h2><div class="field">Explain the max-q point…</div></div>
-        </div>
-      </div></div>
-
-      <div class="screen s-components"><div class="sheet">
-        <div class="panel" style="padding:16px"><h2>Colour</h2><div class="sw">
-          <div><i style="background:#07070A"></i><small>bg</small></div><div><i style="background:rgba(24,22,20,.78)"></i><small>smoked</small></div><div><i style="background:#1A1A20"></i><small>elevated</small></div>
-          <div><i style="background:#F4B52C"></i><small>gold</small></div><div><i style="background:#FF8A24"></i><small>amber</small></div><div><i style="background:#A86B2D"></i><small>bronze</small></div>
-          <div><i style="background:#F7D98B"></i><small>champagne</small></div><div><i style="background:#5EB3F2"></i><small>data-cool</small></div><div><i style="background:linear-gradient(90deg,#FFD27A,#FF7A1A)"></i><small>plasma</small></div></div></div>
-        <div class="panel" style="padding:16px"><h2>Type</h2><div style="font:600 30px Inter;margin-top:10px">Display · Inter 600</div><div style="margin-top:6px">Body · Inter 14 — technical and calm.</div><div class="mono" style="color:var(--champ);margin-top:6px;font-size:15px">22 961 m · 270 kPa · Mach 2.95</div><div class="label" style="margin-top:10px">Eyebrow · 11 / 0.14em</div></div>
-        <div class="panel" style="padding:16px"><h2>Buttons</h2><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><span class="btn primary">Run model</span><span class="btn">Secondary</span><span class="btn" style="opacity:.45">Disabled</span><span class="btn" style="outline:2px solid var(--champ);outline-offset:2px">Focus</span></div></div>
-        <div class="panel" style="padding:16px"><h2>Fields</h2><div class="field">Search 24 models…</div><div class="field focus mono">4 000 N</div></div>
-        <div class="panel" style="padding:16px"><h2>Navigation states</h2><nav style="margin-top:8px"><div class="it"><svg><use href="#tasks"/></svg>Default</div><div class="it on"><svg><use href="#home"/></svg>Active</div><div class="it" style="background:rgba(255,255,255,.04);color:var(--t1)"><svg><use href="#forge"/></svg>Hover</div></nav></div>
-        <div class="panel" style="padding:16px;border-color:rgba(251,191,36,.35)"><h2 style="color:var(--warn)">Approval needed</h2><p style="font-size:13px;margin-top:8px"><b>Edit file</b> · rocket_sim/drag.py</p><pre class="mono" style="font-size:12px;margin-top:8px;color:#C9F7C9">+ cd = 0.45 if mach &lt; 0.8 else 0.6</pre><div style="display:flex;gap:8px;margin-top:10px"><span class="btn">Decline</span><span class="btn primary">Approve</span></div></div>
-        <div class="panel tile ticks"><div class="label">Instrument tile</div><div class="v">14</div><div class="faint">value from real records</div></div>
-        <div class="panel" style="padding:16px"><h2>System meter</h2><div class="meter"><span>CPU</span><span class="b"><i style="width:14%"></i></span><span class="mono" style="text-align:right">14%</span></div><div class="meter"><span>Storage</span><span class="b"><i style="width:67%"></i></span><span class="mono" style="text-align:right">67%</span></div></div>
-        <div class="panel" style="padding:16px"><h2>Status chips</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><span class="chip" style="color:var(--gold)">● Working</span><span class="chip" style="color:var(--ok)">numerically verified</span><span class="chip">simulated</span><span class="chip" style="color:var(--err)">Failed · retry</span></div></div>
-      </div></div>
-    </div>
-  </main>
-  <div class="proto">Prototype · sample data · trajectory inputs, results and charts are the lab's real example run</div>
+<div class="bar">
+  <h1>PROMETHEUS · Solar Engineering</h1>
+  <div class="ctl" id="c-screen"><b>Screen</b></div>
+  <div class="ctl" id="c-state"><b>State</b></div>
+  <div class="ctl" id="c-size"><b>Window</b></div>
+  <div class="ctl" id="c-theme"><b>Theme</b></div>
+  <div class="ctl" id="c-side"><b>Sidebar</b></div>
+  <div class="ctl" id="c-motion"><b>Motion</b></div>
+  <p class="note">Prototype for review. Sample data in the shape of Prometheus's records; the Engineering Lab truss, its forces, reactions and deflection are the engineering lab's real example run. Click the sidebar to move between screens.</p>
 </div>
+<div class="stage"><div class="holder" id="holder"><div class="win" id="win"></div></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+<symbol id="orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4"/></symbol>
+<symbol id="eng" viewBox="0 0 24 24"><path d="M2 20h20M4 20L9 9l5 11M9 9l7-5 5 16M9 9h7"/></symbol>
+<symbol id="forge" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+<symbol id="ws" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+<symbol id="mem" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.2"/><circle cx="18" cy="7" r="2.2"/><circle cx="12" cy="17" r="2.2"/><path d="M8 7h8M7 9l4 6M17 9l-4 6"/></symbol>
+<symbol id="obs" viewBox="0 0 24 24"><path d="M12 3l7 5-2 12H7L5 8z"/><path d="M12 3v17"/></symbol>
+<symbol id="tasks" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 9l2 2 4-4M8 15h8"/></symbol>
+<symbol id="arm" viewBox="0 0 24 24"><path d="M4 21h9M8 21v-4l6-6M14 11l4-4M18 7l3 3"/><circle cx="14" cy="11" r="1.6"/><circle cx="8" cy="17" r="1.6"/></symbol>
+<symbol id="refl" viewBox="0 0 24 24"><path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4 20h16L14 9V3M7 15h10"/></symbol>
+<symbol id="calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h2"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+<symbol id="wrench" viewBox="0 0 24 24"><path d="M14 7a4 4 0 0 0 5 5l-8 8a2 2 0 0 1-3-3l8-8a4 4 0 0 0-2-2z"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+<symbol id="redo" viewBox="0 0 24 24"><path d="M20 7v5h-5M20 12a8 8 0 1 1-2.3-5.7"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+</svg>
 <script>
-const s = new URLSearchParams(location.search).get("s") || "home";
-document.body.dataset.s = s;
-const NAV = [["Home","home"],"-",["Companion","chat"],["ORBIT","orbit"],"-",["Engineering","eng",["Lab","Simulations","Experiments","Calculation studio","Project intelligence"]],["Forge","forge"],["Workspace","ws"],"-",["Memory","mem"],["Obsidian","obs"],"-",["Reminders & tasks","tasks"],["Robot arm (simulation)","arm"],["Reflection","refl"],"-",["Trust & safety","shield"],["Settings","set"]];
-const active = { home:"Home", lab:"Engineering", components:"Home" }[s];
-document.getElementById("nav").innerHTML = NAV.map((n) => {
-  if (n === "-") return '<div class="div"></div>';
-  const [label, icon, sub] = n; const on = label === active;
-  const head = `<div class="it ${on && !sub ? "on" : ""} ${on && sub ? "grp" : ""}"><svg><use href="#${icon}"/></svg>${label}${sub ? `<span class="chev">${on ? "▾" : "▸"}</span>` : ""}</div>`;
-  return head + (on && sub ? `<div class="sub">${sub.map((x,k) => `<span class="${k===0?"on":""}">${x}</span>`).join("")}</div>` : "");
-}).join("");
+{
+const $ = (s, r = document) => r.querySelector(s);
+const ic = (n) => `<svg><use href="#${n}"/></svg>`;
+const S = { screen: "home", state: "normal", size: "1320×860", theme: "graphite", side: "labelled", motion: "balanced" };
+try { Object.assign(S, JSON.parse(localStorage.getItem("prom-proto") || "{}")); } catch (e) {}
+const SCREENS = [["home","Home"],["chat","Companion"],["orbit","ORBIT"],["lab","Engineering lab"],["sim","Simulations"],["exp","Experiments"],["calc","Calculation studio"],["forge","Forge"],["ws","Workspace"],["memory","Memory"],["obsidian","Obsidian"],["tasks","Reminders & tasks"],["robot","Robot arm (simulation)"],["reflection","Reflection"],["shield","Trust & safety"],["settings","Settings"]];
+const OPTS = { state: ["normal","active","empty","loading","error","offline"], size: ["1024×700","1320×860","1600×1000"], theme: ["graphite","high contrast"], side: ["labelled","compact"], motion: ["balanced","spectacular","reduced"] };
+const NAV = [["Home","home","home",[]],"-",["Companion","chat","chat",[]],["ORBIT","orbit","orbit",[]],"-",["Engineering","eng","lab",[["Lab","lab"],["Simulations","sim"],["Experiments","exp"],["Calculation studio","calc"],["Project intelligence",""]]],["Forge","forge","forge",[]],["Workspace","ws","ws",[]],"-",["Memory","mem","memory",[]],["Obsidian","obs","obsidian",[]],"-",["Reminders & tasks","tasks","tasks",[]],["Robot arm (simulation)","arm","robot",[]],["Reflection","refl","reflection",[]],"-",["Trust & safety","shield","shield",[]],["Settings","set","settings",[]]];
+const owner = (scr) => { const n = NAV.find((x) => x !== "-" && (x[2] === scr || x[3].some((y) => y[1] === scr))); return n ? n[0] : "Home"; };
+const E = () => S.state === "empty", A = () => S.state === "active";
+const card = (h, body, extra = "") => `<div class="card" ${extra}>${h ? `<div class="ch">${h}</div>` : ""}${body}</div>`;
+const empty = (i, t, s, a) => `<div class="empty"><div class="ico">${ic(i)}</div><h4>${t}</h4><p class="sm" style="max-width:360px;margin:0 auto 12px">${s}</p>${a ? `<span class="btn p">${a}</span>` : ""}</div>`;
+const li = (i, c, t, s, r) => `<div class="row"><div class="ico ${c}">${ic(i)}</div><div class="f">${t}${s ? `<div class="sm">${s}</div>` : ""}</div>${r ? `<span class="t">${r}</span>` : ""}</div>`;
+const kvrow = (k, v) => `<div class="row"><div class="f sm">${k}</div><span>${v}</span></div>`;
+// ---------- the real truss example run (eng.registry "truss_stiffness") ----------
+const T = { nodes: { A: [0, 0], B: [2, 0], C: [4, 0], D: [1, 1.5], E: [3, 1.5] }, members: [["A","B",1723.9,"t"],["B","C",-1723.9,"c"],["A","D",-8910.7,"c"],["D","B",-3107.8,"c"],["B","E",3107.8,"t"],["E","C",-8413.0,"c"],["D","E",-3218.8,"c"],["A","E",-1310.1,"c"]],
+  disp: { A: [0, 0], B: [3.448e-5, -2.306e-4], C: [0, 0], D: [9.589e-5, -2.570e-4], E: [3.151e-5, -1.613e-4] }, loads: { D: [0, -10000], E: [2000, -5000] }, react: { A: [4390.6, 8000.0], C: [-6390.6, 7000.0] } };
+function truss(W, H) {
+  const sx = Math.max(55, Math.min((W - 230) / 4, (H - 240) / 1.5)), sy = sx, ox = Math.max(70, (W - 4 * sx) / 2 - 30), oy = H - 130;
+  const P = (n, k = 0) => { const [x, y] = T.nodes[n], d = T.disp[n]; return [ox + (x + d[0] * k) * sx, oy - (y + d[1] * k) * sy]; };
+  const K = 1500, hc = S.theme === "high contrast", nar = W < 560, lw = nar ? 46 : 60, fs = nar ? 9.5 : 11;
+  const col = (s) => (s === "t" ? "var(--cool)" : "var(--amber)");
+  let g = "";
+  for (let x = 0; x <= W; x += 28) g += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="var(--grid)"/>`;
+  for (let y = 0; y <= H; y += 28) g += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="var(--grid)"/>`;
+  const mem = T.members.map(([a, b, f, s], i) => { const [x1, y1] = P(a), [x2, y2] = P(b); const mx = (x1 + x2) / 2, my = (y1 + y2) / 2; return `<line class="m" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col(s)}" stroke-width="${2 + Math.abs(f) / 2500}" stroke-linecap="round" style="animation-delay:${i * .07}s"/><g transform="translate(${mx},${my})"><rect x="${-lw / 2}" y="-10" width="${lw}" height="19" rx="4" fill="var(--bg)" stroke="${col(s)}" stroke-opacity=".6"/><text text-anchor="middle" y="4" font-size="${fs}" fill="${col(s)}" class="mono">${(f / 1000).toFixed(nar ? 1 : 2)}${nar ? "" : " kN"}</text></g>`; }).join("");
+  const defl = T.members.map(([a, b]) => { const [x1, y1] = P(a, K), [x2, y2] = P(b, K); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--champ)" stroke-width="1.2" stroke-dasharray="5 4" opacity=".75"/>`; }).join("");
+  const nodes = Object.keys(T.nodes).map((n) => { const [x, y] = P(n); return `<circle cx="${x}" cy="${y}" r="6" fill="var(--bg)" stroke="var(--gold)" stroke-width="2"/><text x="${x + (n === "A" ? -26 : n === "C" ? 16 : n === "B" ? 10 : -6)}" y="${y + (y < oy - 10 ? -14 : 18)}" font-size="13" font-weight="600" fill="var(--ink)">${n}</text>`; }).join("");
+  const arrow = (x, y, dx, dy, c, label) => { const L = 46, n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n, x0 = x - ux * L, y0 = y + uy * L; return `<line x1="${x0}" y1="${y0}" x2="${x - ux * 8}" y2="${y + uy * 8}" stroke="${c}" stroke-width="2.2"/><path d="M${x - ux * 8} ${y + uy * 8} l${-ux * 9 - uy * 5} ${uy * 9 - ux * 5} M${x - ux * 8} ${y + uy * 8} l${-ux * 9 + uy * 5} ${uy * 9 + ux * 5}" stroke="${c}" stroke-width="2.2" fill="none"/><text x="${x0 + (ux ? -6 : 8)}" y="${y0 + (uy ? (uy < 0 ? 16 : -6) : 4)}" font-size="11.5" fill="${c}" class="mono" text-anchor="${ux > 0 ? "end" : "start"}">${label}</text>`; };
+  const loads = arrow(...P("D"), 0, -10000, "var(--err)", "10.0 kN") + arrow(...P("E"), 0, -5000, "var(--err)", "5.0 kN") + arrow(P("E")[0], P("E")[1] - 22, 2000, 0, "var(--err)", "2.0 kN") + `<line x1="${P("E")[0]}" y1="${P("E")[1] - 22}" x2="${P("E")[0]}" y2="${P("E")[1] - 8}" stroke="var(--err)" stroke-dasharray="2 2"/>`;
+  const sup = ["A", "C"].map((n) => { const [x, y] = P(n); return `<path d="M${x} ${y + 6} l-13 20 h26 z" fill="none" stroke="var(--ink2)" stroke-width="1.6"/><line x1="${x - 20}" y1="${y + 30}" x2="${x + 20}" y2="${y + 30}" stroke="var(--ink2)" stroke-width="1.6"/>${[...Array(5)].map((_, k) => `<line x1="${x - 18 + k * 9}" y1="${y + 30}" x2="${x - 24 + k * 9}" y2="${y + 37}" stroke="var(--ink3)"/>`).join("")}`; }).join("");
+  const react = arrow(P("A")[0], P("A")[1] + 40, 0, 8000, "var(--ok)", "Ay 8.00 kN") + arrow(P("C")[0], P("C")[1] + 40, 0, 7000, "var(--ok)", "Cy 7.00 kN").replace(/<text x="([\d.]+)"([^>]*)>Cy/, (m, x, r) => `<text x="${+x - 16}" text-anchor="end"${r}>Cy`);
+  const dim = (x1, x2, y, t) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="var(--ink3)"/><line x1="${x1}" y1="${y - 5}" x2="${x1}" y2="${y + 5}" stroke="var(--ink3)"/><line x1="${x2}" y1="${y - 5}" x2="${x2}" y2="${y + 5}" stroke="var(--ink3)"/><text x="${(x1 + x2) / 2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="var(--ink2)" class="mono">${t}</text>`;
+  const dims = dim(P("A")[0], P("B")[0], oy + 118, "2.000 m") + dim(P("B")[0], P("C")[0], oy + 118, "2.000 m") + `<line x1="${P("C")[0] + 44}" y1="${oy}" x2="${P("C")[0] + 44}" y2="${P("E")[1]}" stroke="var(--ink3)"/><text x="${P("C")[0] + 50}" y="${(oy + P("E")[1]) / 2 + 4}" font-size="11" fill="var(--ink2)" class="mono">1.500 m</text>`;
+  return `<svg class="draw" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block">${hc ? "" : g}${dims}<g class="defl">${defl}</g>${mem}${sup}${react}${loads}${nodes}<text x="18" y="24" font-size="11" fill="var(--ink3)" class="mono">${nar ? `kN · deflection ×${K} dashed` : `deflected shape ×${K} (dashed) · tension blue · compression amber`}</text></svg>`;
+}
+const traj = () => `<img src="plots/trajectory.svg" alt="" style="width:100%;height:100%;object-fit:fill;display:block">`;
+const SCR = {
+home() {
+  const hero = `<div class="card warm" style="grid-column:1/-1;padding:0;overflow:hidden;min-height:250px">
+    <svg viewBox="0 0 1000 260" preserveAspectRatio="xMidYMax slice" style="position:absolute;inset:0;width:100%;height:100%"><defs><radialGradient id="pl" cx=".5" cy="1.9" r="1.35"><stop offset=".72" stop-color="#0b0a0c"/><stop offset=".745" stop-color="#3b2208"/><stop offset=".76" stop-color="#ffb347" stop-opacity=".9"/><stop offset=".8" stop-color="#ff8a24" stop-opacity=".25"/><stop offset="1" stop-color="#ff8a24" stop-opacity="0"/></radialGradient><radialGradient id="flare" cx=".66" cy=".5" r=".3"><stop offset="0" stop-color="#fff1c4" stop-opacity=".9"/><stop offset=".25" stop-color="#ffb347" stop-opacity=".35"/><stop offset="1" stop-color="#ff8a24" stop-opacity="0"/></radialGradient></defs><rect width="1000" height="260" fill="#0a090b"/>${[...Array(70)].map((_, i) => { let s = (i * 7919) % 997; return `<circle cx="${(s * 13) % 1000}" cy="${(s * 7) % 170}" r="${(s % 3) * .4 + .3}" fill="#fff" opacity="${(s % 5) / 8 + .1}"/>`; }).join("")}<rect width="1000" height="260" fill="url(#pl)"/><ellipse cx="660" cy="214" rx="300" ry="60" fill="url(#flare)"/></svg>
+    <div style="position:relative;display:flex;gap:22px;align-items:center;padding:24px 28px"><canvas id="sun" width="300" height="300" style="width:150px;height:150px;flex:none"></canvas><div style="flex:1"><div style="font:600 34px/1.1 Inter;letter-spacing:-.01em">Good afternoon.</div><div class="mut" style="font-size:17px;margin:6px 0 16px">What shall we engineer today?</div>
+    <div style="display:flex;align-items:center;gap:10px;max-width:640px;padding:6px 6px 6px 14px;border-radius:12px;background:rgba(10,9,11,.75);border:1px solid var(--warm)"><span class="mut" style="flex:1;font-size:14px">Ask Prometheus anything…</span><span class="btn p sm2">${ic("send")}Ask</span></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${["Plan", "Calculate", "Review a project", "Remember"].map((x) => `<span class="btn o sm2">${x}</span>`).join("")}</div></div>
+    <div class="hide-m" style="align-self:flex-start"><span class="chip ${A() ? "gold" : S.state === "error" ? "err" : "ok"}">● ${A() ? "Working: truss model" : S.state === "error" ? "Ollama not running" : "Idle"}</span></div></div></div>`;
+  const cont = card(`${ic("file")}<h3>Continue</h3>`, E() ? `<p class="sm">Conversations, missions and experiments you start appear here.</p>` : [["chat", "What delta-v does a stage with Isp 311 s and…", "Using the rocket equation: about 4.23 km/s (ideal, no gravity or drag losses).", "Resume"], ["eng", "Truss · indeterminate example", "Experiment EXP-0014 · max stress 17.8 MPa (A–D, compression)", "Open"], ["forge", "Builder mission · rocket-sim", "Add drag to the trajectory model · 1 change waiting", "Open"], ["tasks", "Plan the next step for rocket-sim", "Companion", "Open"]].map(([i, t, s, b]) => `<div class="row"><div class="ico">${ic(i)}</div><div class="f"><b style="font-weight:600">${t}</b><div class="sm">${s}</div></div><span class="btn sm2">${b}</span></div>`).join(""), `style="grid-column:span 7"`);
+  const needs = card(`${ic("bolt")}<h3>Needs you</h3>`, A() ? li("alert", "", "Forge wants to edit <b>drag.py</b>", "Builder · rocket-sim · review the diff", "now") : `<div style="color:var(--ok);font-size:13.5px">✓ All clear. Nothing is waiting for you.</div>`) ;
+  const sys = card(`${ic("refl")}<h3>System</h3><span class="r">this PC · every 2 s</span>`, [["CPU", 14], ["Memory", 42], ["Storage", 67]].map(([k, v]) => `<div class="meter"><span>${k}</span><span class="b"><i data-w="${S.state === "loading" ? 0 : v}"></i></span><span class="mono" style="text-align:right">${v}%</span></div>`).join("") + `<div class="sm" style="margin-top:6px">GPU load is not measured. Model: <span class="mono">ollama · llama3.2</span> (local)</div>`);
+  const glance = card(`${ic("star")}<h3>At a glance</h3>`, li("star", "", "Remembers 8 things about you and your work", "", "→") + li("flask", "", "14 experiments recorded · 3 this week", "", "→") + li("wrench", "", "Used its tools 12 times · every call in the audit log", "", "→"));
+  const today = card(`${ic("clock")}<h3>Today and next</h3>`, E() ? `<p class="sm">No reminders scheduled.</p>` : [["Today 19:15", "Review the rocket-sim trajectory notes", ""], ["Tomorrow 17:15", "Daily: check pending Forge patches", "repeats"]].map(([t, x, r]) => `<div class="row"><span class="mono sm" style="width:118px;color:var(--ink2)">${t}</span><div class="f">${x}</div>${r ? `<span class="chip">${r}</span>` : ""}</div>`).join(""), `style="grid-column:span 7"`);
+  const recent = card(`${ic("clock")}<h3>Recent activity</h3><span class="r">View all →</span>`, li("check", "ok", "Truss model re-run: identical outputs", "", "2m") + li("file", "", "Report exported: control loop (PDF)", "", "8m") + li("forge", "cool", "Builder mission finished: rocket-sim drag", "", "1h"));
+  return `<div class="g enter c3" style="grid-template-columns:repeat(12,minmax(0,1fr))">${hero}${cont}<div class="g" style="grid-column:span 5;gap:16px">${needs}${sys}</div>${today}<div class="g" style="grid-column:span 5;gap:16px">${glance}${recent}</div></div>`;
+},
+lab() {
+  const running = A();
+  const ins = [["Nodes", "5"], ["Members", "8"], ["E", "200 GPa"], ["A", "5.00 cm²"], ["Load at D", "(0, −10.0) kN"], ["Load at E", "(2.0, −5.0) kN"], ["Supports", "A, C pinned"]];
+  return `<div class="tabs"><span class="on">truss_stiffness</span><span>trajectory</span><span>cantilever_optimisation</span><span>+</span></div>
+  <div class="g enter c3" style="grid-template-columns:230px minmax(0,1fr) 260px;align-items:start">
+  <div class="g">${card(`${ic("eng")}<h3>Model</h3>`, `<b>2-D truss · direct stiffness</b><div class="sm" style="margin:2px 0 10px">Structures · model v1 · <span style="color:var(--ok)">verified against closed forms</span></div>` + ins.map(([k, v]) => `<div class="in" style="margin-bottom:6px"><div class="sm">${k}</div><span class="mono">${v}</span></div>`).join("") + `<div style="display:flex;gap:8px;margin-top:10px"><span class="btn p sm2">${ic("play")}${running ? "Running…" : "Run"}</span><span class="btn sm2">Edit geometry</span></div>`)}</div>
+  <div class="g">${card(`${ic("eng")}<h3>Structure</h3><span class="r"><span class="seg"><span class="on">Forces</span><span>Stress</span><span>Deflection</span></span></span>`, running ? `<div style="height:420px;display:grid;place-items:center;text-align:center"><div style="width:60%"><div class="mono" style="font-size:13px;margin-bottom:10px">Assembling stiffness matrix · solving 10 DOF</div><div class="indet"></div><div class="sm" style="margin-top:10px">Shown only while the worker thread runs; no percentage is invented.</div></div></div>` : `<div id="truss" style="height:440px;margin:-4px -6px 0"></div>`, `class="card inst"`)}
+  ${card(`${ic("bolt")}<h3>Results</h3><span class="r chip ${running ? "gold" : "ok"}">${running ? "running" : "equilibrium ✓ residual 4×10⁻¹² N"}</span>`, running ? `<div class="indet"></div>` : `<div class="kv"><div><div class="sm">Max |stress|</div><span class="mono">17.82 MPa</span><div class="sm">A–D · compression</div></div><div><div class="sm">Max displacement</div><span class="mono">0.274 mm</span><div class="sm">node D</div></div><div><div class="sm">Reaction A</div><span class="mono">4.39, 8.00 kN</span><div class="sm">x, y</div></div><div><div class="sm">Reaction C</div><span class="mono">−6.39, 7.00 kN</span><div class="sm">x, y</div></div><div><div class="sm">Indeterminacy</div><span class="mono">2</span><div class="sm">condition no. 9.65</div></div></div>`)}</div>
+  <div class="g">${card(`${ic("flask")}<h3>Experiment</h3>`, `<b class="mono">EXP-0014</b><div class="sm" style="margin-bottom:8px">recorded 2 Dec 14:02 · Prometheus 2.6.0</div>` + li("check", "ok", "Inputs and model stored", "") + li("check", "ok", "Provenance hash", `<span class="mono">a41c…9e0f</span>`) + li("check", "cool", "Status: numerically verified", "no physical test") + `<div style="display:grid;gap:8px;margin-top:10px"><span class="btn sm2">${ic("redo")}Re-run exactly</span><span class="btn sm2">${ic("file")}Report · MD HTML JSON CSV PDF</span></div>`)}
+  ${card(`${ic("alert")}<h3>Assumptions</h3>`, `<p class="sm" style="line-height:1.6">Linear elastic, small displacements · pin-jointed members carry axial force only · loads at nodes · self-weight ignored.</p>`)}</div></div>`;
+},
+sim() {
+  return `<div class="g enter c3" style="grid-template-columns:minmax(0,1fr) 300px;align-items:start">${card(`${ic("eng")}<h3>3-DOF trajectory · gravity turn</h3><span class="r"><span class="chip ok">RK4 · 4th-order convergence verified</span></span>`, `<div style="display:flex;gap:6px;margin-bottom:10px">${["Altitude", "Speed", "Mach", "Dynamic pressure", "Flight-path angle"].map((x, i) => `<span class="chip ${i ? "" : "gold"}">${x}</span>`).join("")}</div><div style="position:relative;height:340px;padding:0 0 22px 50px"><div style="height:100%;border-radius:10px;border:1px solid var(--warm);overflow:hidden;background:#0b0a0d">${traj()}</div><span class="mono sm" style="position:absolute;left:0;top:2px">23 km</span><span class="mono sm" style="position:absolute;left:14px;top:300px">0</span><span class="mono sm" style="position:absolute;left:50px;bottom:0">0 s</span><span class="mono sm" style="position:absolute;right:0;bottom:0">150 s</span></div><div class="kv" style="margin-top:12px"><div><div class="sm">Apogee</div><span class="mono">22 961 m</span></div><div><div class="sm">Max speed</div><span class="mono">928 m/s</span></div><div><div class="sm">Max Mach</div><span class="mono">2.95</span></div><div><div class="sm">Max q</div><span class="mono">270 kPa</span></div></div>`, `class="card inst"`)}
+  ${card(`${ic("calc")}<h3>Inputs</h3>`, [["Initial mass", "50 kg"], ["Propellant", "25 kg"], ["Vacuum thrust", "4 000 N"], ["Isp (vacuum)", "220 s"], ["Reference area", "0.0177 m²"], ["Cd₀", "0.45"], ["Pitch kick", "4° at 3 s"], ["Time step", "0.05 s"]].map(([k, v]) => `<div class="in" style="margin-bottom:6px"><div class="sm">${k}</div><span class="mono">${v}</span></div>`).join("") + `<span class="btn p sm2" style="margin-top:6px">${ic("play")}Run</span>`)}</div>`;
+},
+exp() {
+  const rows = [["EXP-0014", "2-D truss · indeterminate", "numerically verified", "2 Dec 14:02", "ok"], ["EXP-0013", "Control loop · PID, 1-sample delay", "simulated", "2 Dec 11:40", "cool"], ["EXP-0012", "Arm dynamics · 0.5 s cubic move", "simulated", "1 Dec 18:05", "cool"], ["EXP-0011", "Calibration · link lengths", "pending measurement", "30 Nov", "warn"], ["EXP-0010", "Cantilever optimisation · Pareto", "numerically verified", "29 Nov", "ok"]];
+  return `<div class="g enter">${card(`${ic("flask")}<h3>Experiments</h3><span class="r">14 recorded · re-run any of them exactly</span>`, E() ? empty("flask", "No experiments yet", "Run a model in the lab and save the result: inputs, outputs, plots and a provenance hash are kept.", "Open the lab") : `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr class="sm" style="text-align:left">${["Record", "Model", "Status", "When", ""].map((h) => `<th style="padding:6px 8px;font-weight:600">${h}</th>`).join("")}</tr></thead><tbody>${rows.map(([id, m, st, w, c]) => `<tr style="border-top:1px solid var(--edge)"><td class="mono" style="padding:10px 8px">${id}</td><td style="padding:10px 8px">${m}</td><td style="padding:10px 8px"><span class="chip ${c}">${st}</span></td><td class="mono sm" style="padding:10px 8px">${w}</td><td style="padding:10px 8px;text-align:right"><span class="btn sm2">Open</span></td></tr>`).join("")}</tbody></table></div><p class="sm" style="margin-top:10px">“Hardware tested” is only ever set with evidence from a physical test; none exists yet.</p>`)}</div>`;
+},
+calc() {
+  return `<div class="g enter c3" style="grid-template-columns:260px minmax(0,1fr) 300px;align-items:start">${card(`${ic("calc")}<h3>Calculators</h3>`, `<div class="field" style="margin-bottom:8px">Search 61 calculators…</div>` + ["Rocket equation (Δv)", "Beam deflection", "Kt elliptical hole", "Marin factors", "Bolted joint", "Ideal gas"].map((x, i) => `<div class="row" style="${i === 0 ? "color:var(--gold)" : ""}"><div class="f">${x}</div></div>`).join(""))}
+  ${card(`${ic("calc")}<h3>Rocket equation</h3>`, `<pre style="font-size:14px">Δv = Isp · g₀ · ln(m₀ / m_f)</pre><div class="kv" style="margin:12px 0"><div><div class="sm">Isp</div><span class="mono">311 s</span></div><div><div class="sm">m₀</div><span class="mono">4 000 kg</span></div><div><div class="sm">m_f</div><span class="mono">1 000 kg</span></div></div><div class="card warm inst" style="text-align:center;padding:20px"><div class="sm">Δv (ideal)</div><div class="mono" style="font-size:34px;color:var(--champ)">4.23 km/s</div><div class="sm">no gravity or drag losses · 3 significant figures</div></div>`)}
+  ${card(`${ic("clock")}<h3>History</h3>`, li("calc", "", "Rocket equation", "4.23 km/s", "now") + li("calc", "", "Beam deflection", "3.1 mm", "1h") + li("calc", "", "Ideal gas", "1.20 kg/m³", "Mon"))}</div>`;
+},
+chat() {
+  return `<div class="g enter c3" style="grid-template-columns:250px minmax(0,1fr);align-items:start">${card(`${ic("chat")}<h3>Conversations</h3>`, E() ? `<p class="sm">No conversations yet.</p>` : ["Delta-v for a 311 s stage", "rocket-sim: add drag", "Fatigue of the bracket", "Plan the next step"].map((t, i) => `<div style="padding:9px 10px;border-radius:9px;${i === 0 ? "background:var(--raised);box-shadow:inset 3px 0 0 var(--gold)" : ""}"><b style="font-size:13px;font-weight:${i ? 500 : 600}">${t}</b></div>`).join(""))}
+  ${card(`<canvas id="sun2" width="64" height="64" style="width:28px;height:28px"></canvas><h3 style="color:var(--ink);letter-spacing:0;text-transform:none;font-size:15px">Delta-v for a 311 s stage</h3><span class="r chip ${A() ? "gold" : "ok"}">${A() ? "Thinking" : "Ready"} · ollama · llama3.2</span>`, E() ? empty("chat", "Ask Prometheus anything", "Plan, calculate, review a project or remember something. Tools ask before they change anything.", "") : `<div style="display:flex;flex-direction:column;gap:12px"><div style="align-self:flex-end;max-width:70%;padding:11px 15px;border-radius:14px 14px 4px 14px;background:rgba(244,181,44,.14);border:1px solid var(--warm)">What delta-v does a stage with Isp 311 s and a mass ratio of 4 give?</div><div class="mono sm">▸ engineering.calculate · rocket_equation · 3 ms <span class="chip ok">done</span></div><div style="max-width:86%;padding:13px 15px;border-radius:14px 14px 14px 4px;background:var(--raised);border:1px solid var(--edge)" class="${A() ? "" : ""}">Using the rocket equation, Δv = Isp · g₀ · ln(m₀/m_f) = 311 × 9.807 × ln 4 ≈ <b class="mono">4.23 km/s</b> (ideal, no gravity or drag losses).${A() ? `<span style="color:var(--gold)"> ▍</span>` : ""}</div></div><div style="display:flex;align-items:center;gap:10px;margin-top:14px;padding:7px 7px 7px 14px;border-radius:12px;background:var(--raised);border:1px solid var(--warm)"><span class="mut" style="flex:1">${S.state === "offline" ? "Offline: the local model still answers" : "Ask Prometheus anything…"}</span><span class="ib" style="width:32px;height:32px">${ic("mic")}</span><span class="btn p sm2">${A() ? "Stop" : "Send"}</span></div>`, `style="min-height:520px"`)}</div>`;
+},
+orbit() { return `<div class="g enter">${card(`${ic("orbit")}<h3>ORBIT</h3><span class="r">rocket-sim · Design</span>`, `<div style="height:440px;border-radius:12px;overflow:hidden;position:relative;background:radial-gradient(420px 300px at 50% 50%,rgba(255,138,36,.18),transparent 70%),#070608"><canvas id="sun" width="520" height="520" style="position:absolute;left:50%;top:50%;width:260px;height:260px;transform:translate(-50%,-50%)"></canvas>${[["Plan", "4 phases · 9 steps", "5%", "8%"], ["Approvals", "1 change waiting", "70%", "8%"], ["Activity", "Builder · tests 9/10", "5%", "68%"], ["Structure", "drag → trajectory → tests", "70%", "68%"]].map(([t, s, x, y]) => `<div class="card warm" style="position:absolute;left:${x};top:${y};width:25%;padding:11px 13px"><b style="font-size:13px">${t}</b><div class="sm">${s}</div></div>`).join("")}</div><p class="sm" style="margin-top:8px">ORBIT keeps its solar universe; spectacular motion belongs here.</p>`)}</div>`; },
+forge() { return `<div class="g enter c3" style="grid-template-columns:220px minmax(0,1fr) 300px;align-items:start">${card(`${ic("forge")}<h3>rocket-sim</h3>`, `<div class="seg" style="margin-bottom:10px"><span>Architect</span><span class="on">Builder</span></div>` + ["src/", "  trajectory.py", "  drag.py ●", "tests/", "  test_drag.py"].map((f) => `<div class="mono sm" style="white-space:pre;padding:3px;${f.includes("●") ? "color:var(--gold)" : ""}">${f}</div>`).join(""))}${card(`${ic("file")}<h3>drag.py</h3><span class="r chip warn">awaiting approval</span>`, `<pre>  12  def drag_coefficient(mach):\n<span style="color:#ff9b9b">- 13      return 0.45</span>\n<span style="color:#9bf5b9">+ 13      return 0.45 if mach &lt; 0.8 else 0.6</span></pre><div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end"><span class="btn sm2">Decline</span><span class="btn p sm2">Approve change</span></div>`)}${card(`${ic("play")}<h3>Tests</h3>`, `<pre>$ python -m pytest -q\n.......F..  1 failed, 9 passed</pre>`)}</div>`; },
+ws() { return `<div class="g enter c3" style="grid-template-columns:280px minmax(0,1fr);align-items:start">${card(`${ic("ws")}<h3>Workspace</h3>`, ["~/Prometheus/workspace", "  notes/", "  rocket-sim/", "  reports/EXP-0014.pdf", "  bracket.step"].map((f) => `<div class="mono sm" style="white-space:pre;padding:3px">${f}</div>`).join(""))}${card(`${ic("file")}<h3>EXP-0014.pdf</h3>`, `<div style="height:300px;border-radius:10px;border:1px solid var(--edge);background:#f3efe6;color:#222;padding:20px;font-size:12px"><b style="font-size:16px">2-D truss · indeterminate</b><p style="margin-top:8px">Experiment EXP-0014 · validation status: numerically verified</p><p style="margin-top:8px">Max |stress| 17.82 MPa (A–D) · max displacement 0.274 mm (D)</p></div>`)}</div>`; },
+memory() { return `<div class="g enter c3" style="grid-template-columns:minmax(0,1fr) 320px;align-items:start">${card(`${ic("mem")}<h3>Memory</h3><span class="r">8 items · 1 to review</span>`, E() ? empty("mem", "Nothing remembered yet", "Prometheus proposes memories and you approve each one.", "") : [["rocket-sim uses SI units", "confirmed", "ok"], ["Prefers derivations shown step by step", "confirmed", "ok"], ["Arm servos are MG996R", "needs review", "warn"]].map(([t, s, c]) => li("mem", "", t, "", `<span class="chip ${c}">${s}</span>`)).join(""))}${card(`${ic("mem")}<h3>Map</h3>`, `<svg viewBox="0 0 280 200" width="100%" height="200">${[[60, 60], [200, 50], [140, 120], [60, 160], [220, 160]].map(([x, y], i, a) => (i ? `<line x1="${a[2][0]}" y1="${a[2][1]}" x2="${x}" y2="${y}" stroke="var(--warm)"/>` : "")).join("")}${[[60, 60], [200, 50], [140, 120], [60, 160], [220, 160]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i === 2 ? 11 : 7}" fill="${i === 4 ? "var(--amber)" : "var(--gold)"}" opacity=".9"/>`).join("")}</svg>`)}</div>`; },
+obsidian() { return `<div class="g enter">${card(`${ic("obs")}<h3>Obsidian vault</h3><span class="r">412 notes · read-only</span>`, li("file", "", "Trajectory notes", "rocket-sim/notes.md · edited yesterday") + li("file", "", "Bracket fatigue", "eng/bracket.md"))}</div>`; },
+tasks() { return `<div class="g enter c2" style="grid-template-columns:1fr 1fr">${card(`${ic("tasks")}<h3>Today</h3>`, E() ? empty("tasks", "Nothing scheduled", "Ask Prometheus to remind you, or add one here.", "") : li("clock", "", "Review the rocket-sim trajectory notes", "19:15") + li("clock", "", "Order load cell for servo test", "no time"))}${card(`${ic("tasks")}<h3>Upcoming</h3>`, li("redo", "", "Daily: check pending Forge patches", "tomorrow 17:15 · repeats"))}</div>`; },
+robot() { return `<div class="g enter c3" style="grid-template-columns:minmax(0,1fr) 300px">${card(`${ic("arm")}<h3>Robot arm · simulation</h3><span class="r chip warn">no hardware connected</span>`, `<svg viewBox="0 0 600 300" width="100%" height="300"><line x1="60" y1="260" x2="540" y2="260" stroke="var(--edge)"/><path class="m" d="M200 260 L220 170 L360 120 L440 160" fill="none" stroke="var(--gold)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>${[[220, 170], [360, 120], [440, 160]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="var(--bg)" stroke="var(--champ)" stroke-width="3"/>`).join("")}<text x="18" y="22" font-size="11" fill="var(--ink3)" class="mono">simulated pose · firmware model (FirmwareSim) · disarmed</text></svg>`)}${card(`${ic("bolt")}<h3>Joints</h3>`, [["Yaw", "12.0°", "0.11 N·m"], ["Shoulder", "48.5°", "0.57 N·m"], ["Elbow", "−31.0°", "0.31 N·m"], ["Wrist", "5.0°", "0.04 N·m"]].map(([j, a, t]) => `<div class="row"><div class="f">${j}</div><span class="mono">${a}</span><span class="mono sm" style="width:70px;text-align:right">${t}</span></div>`).join("") + `<div class="sm" style="margin-top:8px">Boots disarmed · e-stop latch modelled · physical tests pending</div>`)}</div>`; },
+reflection() { return `<div class="g enter c2" style="grid-template-columns:1fr 1fr">${card(`${ic("refl")}<h3>Tool reliability</h3>`, `<div style="display:flex;align-items:flex-end;gap:12px;height:180px">${[96, 100, 88, 100, 92, 100, 97].map((v, i) => `<div style="flex:1;height:${v * 1.6}px;border-radius:6px 6px 0 0;background:linear-gradient(#FFC24A,#FF8A24);opacity:${.55 + i * .06}"></div>`).join("")}</div><div class="sm" style="margin-top:6px">success rate per day · last 7 days</div>`)}${card(`${ic("refl")}<h3>Usage</h3>`, [["engineering", 38], ["files", 22], ["memory", 14], ["forge", 9]].map(([k, v]) => `<div class="meter"><span>${k}</span><span class="b"><i data-w="${v * 2.2}"></i></span><span class="mono" style="text-align:right">${v}</span></div>`).join(""))}</div>`; },
+shield() { return `<div class="g enter">${card(`${ic("shield")}<h3>Oversight timeline</h3>`, [["14:02", "Engineering lab run · truss_stiffness", "local", "ok"], ["13:55", "Approval requested · forge.edit drag.py", "approval", "warn"], ["13:40", "Memory used · rocket-sim uses SI units", "memory", "cool"]].map(([t, x, k, c]) => `<div class="row"><span class="mono t" style="width:46px">${t}</span><div class="f">${x}</div><span class="chip ${c}">${k}</span></div>`).join(""))}</div>`; },
+settings() { const r = (k, v, s) => `<div class="row"><div class="f">${k}${s ? `<div class="sm">${s}</div>` : ""}</div>${v}</div>`; return `<div class="g enter c3" style="grid-template-columns:220px minmax(0,1fr);align-items:start">${card("", ["Providers", "Routing", "Memory", "Voice", "Appearance", "Data"].map((x) => `<div class="row" style="${x === "Appearance" ? "color:var(--gold)" : ""}"><div class="f">${x}</div></div>`).join(""))}${card(`${ic("set")}<h3>Appearance</h3>`, r("Theme", `<span class="seg"><span class="${S.theme === "graphite" ? "on" : ""}">Graphite</span><span class="${S.theme !== "graphite" ? "on" : ""}">High contrast</span></span>`, "A light theme can be added later: every colour is a token") + r("Sidebar", `<span class="seg"><span class="${S.side === "labelled" ? "on" : ""}">Labelled</span><span class="${S.side === "compact" ? "on" : ""}">Compact</span></span>`, "Remembered") + r("Animation", `<span class="seg"><span class="${S.motion === "spectacular" ? "" : "on"}">Balanced</span><span class="${S.motion === "spectacular" ? "on" : ""}">Spectacular</span></span>`) + r("Reduced motion", `<span class="sw ${S.motion === "reduced" ? "" : "off"}"></span>`, "Follows Windows by default") + r("Fonts", `<span class="mono sm">Inter · JetBrains Mono (bundled, OFL)</span>`))}</div>`; },
+};
+let raf = 0;
+function sun() {
+  cancelAnimationFrame(raf);
+  const cvs = [...document.querySelectorAll("#sun, #sun2, #mini")]; if (!cvs.length) return;
+  const live = A(), bad = S.state === "error";
+  const speed = S.motion === "reduced" ? 0 : live ? 1.8 : S.motion === "spectacular" ? 1.2 : .6;
+  const t0 = performance.now();
+  const frame = () => {
+    const t = (performance.now() - t0) / 1000 * speed;
+    for (const c of cvs) {
+      const g = c.getContext("2d"), W = c.width, R = W * .26, cx = W / 2;
+      g.clearRect(0, 0, W, W);
+      const halo = g.createRadialGradient(cx, cx, R * .8, cx, cx, W / 2);
+      halo.addColorStop(0, bad ? "rgba(248,113,113,.45)" : `rgba(255,170,60,${.45 + (live ? Math.sin(t * 3) * .1 : 0)})`); halo.addColorStop(1, "rgba(255,120,30,0)");
+      g.fillStyle = halo; g.fillRect(0, 0, W, W);
+      g.save(); g.translate(cx, cx); g.rotate(t * .15);
+      for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, L = R * (1.45 + .12 * Math.sin(t * 2 + i * 1.7)); g.strokeStyle = `rgba(255,196,90,${.55 + .2 * Math.sin(t + i)})`; g.lineWidth = W / (i % 2 ? 120 : 70); g.beginPath(); g.moveTo(Math.cos(a) * R * 1.1, Math.sin(a) * R * 1.1); g.lineTo(Math.cos(a) * L, Math.sin(a) * L); g.stroke(); }
+      g.restore();
+      const body = g.createRadialGradient(cx - R * .3, cx - R * .3, R * .1, cx, cx, R);
+      body.addColorStop(0, "#fff3c8"); body.addColorStop(.35, "#ffc24a"); body.addColorStop(.8, "#ff8a24"); body.addColorStop(1, bad ? "#7a2a2a" : "#b44d0c");
+      g.fillStyle = body; g.beginPath(); g.arc(cx, cx, R, 0, 6.283); g.fill();
+      g.globalAlpha = .18; for (let k = 0; k < 9; k++) { const a = k * 2.4 + t * .2, rr = R * (.25 + (k % 3) * .2); g.fillStyle = k % 2 ? "#fff6dc" : "#7a3008"; g.beginPath(); g.arc(cx + Math.cos(a) * rr, cx + Math.sin(a) * rr, R * .12, 0, 6.283); g.fill(); } g.globalAlpha = 1;
+    }
+    if (speed) raf = requestAnimationFrame(frame);
+  };
+  frame();
+}
+function render() {
+  try { localStorage.setItem("prom-proto", JSON.stringify(S)); } catch (e) {}
+  const [w, h] = S.size.split("×").map(Number), win = $("#win");
+  win.className = `win ${S.theme === "high contrast" ? "hc" : ""} ${S.side === "compact" ? "compact" : ""} ${S.motion === "reduced" ? "reduced" : ""}`;
+  win.style.width = w + "px"; win.style.height = h + "px";
+  const own = owner(S.screen);
+  const nav = NAV.map((n) => { if (n === "-") return '<div class="dv"></div>'; const [lab, i, go, subs] = n, on = lab === own; return `<div class="ni ${on && !subs.length ? "on" : ""} ${on && subs.length ? "grp" : ""}" data-go="${go}" title="${lab}">${ic(i)}<span class="nl">${lab}</span>${subs.length ? `<span class="chev">${on ? "▾" : "▸"}</span>` : ""}</div>${on && subs.length ? `<div class="sub">${subs.map(([s, g]) => `<span class="${g === S.screen ? "on" : ""}" ${g ? `data-go="${g}"` : ""}>${s}</span>`).join("")}</div>` : ""}`; }).join("");
+  const title = SCREENS.find((x) => x[0] === S.screen)[1];
+  const banner = S.state === "error" ? `<div class="banner err"><div class="ico err">${ic("alert")}</div><div><b>Ollama is not running</b> · Prometheus couldn't reach http://localhost:11434. Engineering tools still work offline.</div><div class="a"><span class="btn sm2">Providers</span><span class="btn sm2">Retry</span></div></div>` : S.state === "offline" ? `<div class="banner off"><div class="ico">${ic("alert")}</div><div><b>Offline</b> · cloud providers are unavailable; the local model, the engineering lab and memory keep working.</div></div>` : "";
+  win.innerHTML = `<div class="tb"><svg width="16" height="16" viewBox="0 0 40 40"><circle cx="20" cy="20" r="8" fill="#F4B52C"/><g stroke="#F4B52C" stroke-width="3"><path d="M20 3v6M20 31v6M3 20h6M31 20h6"/></g></svg>Prometheus<span class="sp"></span><span class="wc"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><span class="wc"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span class="wc"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></span></div>
+  <div class="app"><aside class="side"><div class="brand"><canvas id="mini" width="72" height="72" style="width:36px;height:36px;flex:none"></canvas><div><b>PROMETHEUS</b><small>Engineering workstation</small></div></div><nav class="nav">${nav}</nav>
+  <div class="foot"><svg class="hz" viewBox="0 0 220 90" preserveAspectRatio="xMidYMax slice"><defs><radialGradient id="fh" cx=".5" cy="2.1" r="1.6"><stop offset=".74" stop-color="#0a090b"/><stop offset=".76" stop-color="#ffb347"/><stop offset=".82" stop-color="#ff8a24" stop-opacity=".2"/><stop offset="1" stop-color="#ff8a24" stop-opacity="0"/></radialGradient></defs><rect width="220" height="90" fill="#0b0a0c"/><rect width="220" height="90" fill="url(#fh)"/></svg><div><b style="font-size:13px">${S.state === "error" ? "Model offline" : "Online"}<span class="dot" style="${S.state === "error" ? "background:var(--err)" : ""}"></span></b><div class="sm" style="color:#d9cdb5">ollama · llama3.2</div></div></div></aside>
+  <section class="main"><div class="top"><div class="crumb">${ic("home")}${own !== title ? own + " / " : ""}<b>${title}</b></div><div class="search">${ic("search")}Search everything…<span class="kbd">Ctrl K</span></div><span class="model">ollama · llama3.2 ▾</span><span class="ib" title="Talk">${ic("mic")}</span><span class="ib" title="Activity">${ic("bell")}${A() ? "<i>1</i>" : ""}</span></div>
+  <div class="content ${S.state === "loading" ? "loading" : ""}">${banner}${SCR[S.screen]()}</div>
+  <div class="status"><b>${A() ? "● Working" : S.state === "error" ? "● Model offline" : "● Idle"}</b><span>Prometheus 2.7 prototype</span><span>${S.screen === "lab" ? "truss_stiffness · model v1 · numerically verified" : "Ctrl+K search · Esc stop"}</span><span class="r">SI units</span></div></section></div>`;
+  win.querySelectorAll("[data-go]").forEach((el) => el.addEventListener("click", () => { S.screen = el.dataset.go; sync(); }));
+  requestAnimationFrame(() => win.querySelectorAll(".meter i").forEach((i) => (i.style.width = i.dataset.w + "%")));
+  const tr = win.querySelector("#truss"); if (tr) tr.innerHTML = truss(tr.clientWidth, tr.clientHeight);
+  fit(); sun();
+}
+function fit() { const [w, h] = S.size.split("×").map(Number), st = $(".stage"), cs = getComputedStyle(st), avail = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), k = Math.min(1, avail / w); $("#win").style.transform = `scale(${k})`; $("#holder").style.width = w * k + "px"; $("#holder").style.height = h * k + "px"; }
+function sync() {
+  const mk = (id, key, list) => { const el = $(id); el.innerHTML = "<b>" + el.firstElementChild.textContent + "</b>" + list.map((v) => { const [val, lab] = Array.isArray(v) ? v : [v, v]; return `<button aria-pressed="${S[key] === val}" data-k="${key}" data-v="${val}">${lab}</button>`; }).join(""); };
+  mk("#c-screen", "screen", SCREENS); mk("#c-state", "state", OPTS.state); mk("#c-size", "size", OPTS.size); mk("#c-theme", "theme", OPTS.theme); mk("#c-side", "side", OPTS.side); mk("#c-motion", "motion", OPTS.motion);
+  document.querySelectorAll(".ctl button").forEach((b) => b.addEventListener("click", () => { S[b.dataset.k] = b.dataset.v; sync(); }));
+  render();
+}
+const hs = location.hash.slice(1); if (SCREENS.some((s) => s[0] === hs)) S.screen = hs;
+const q = new URLSearchParams(location.search); for (const k of Object.keys(S)) if (q.get(k)) S[k] = q.get(k);
+if (matchMedia("(prefers-reduced-motion: reduce)").matches && !q.get("motion")) S.motion = "reduced";
+const ro = new ResizeObserver(fit); ro.observe(document.body);
+sync();
+}
 </script>
-</body>
-</html>
