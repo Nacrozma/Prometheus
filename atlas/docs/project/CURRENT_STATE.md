@@ -34,4 +34,4 @@ folders not linked to projects; installer unsigned; paid providers never run liv
 See `KNOWN_ISSUES.md`.
 
 ## Next
-After 1.0: deferred items in `docs/ATLAS_1_0_IMPLEMENTATION_PLAN.md` (OCR and semantic search, research reports, Forge folders linked to projects, parallel specialists), the Ubuntu CI hang, and a person's check of 1.0 on a real Windows PC (install, voice, tray).
+After 1.0: deferred items in `docs/ATLAS_1_0_IMPLEMENTATION_PLAN.md` (OCR and semantic search, research reports, Forge folders linked to projects, parallel specialists), the Ubuntu CI hang. A real-PC check of 1.0 was done by the owner on 2026-12-02 (reported working very well).

@@ -76,7 +76,7 @@ All on `windows-latest`, against the published installer, in the [publishing run
 * **Checksum:** computed in the release job from the final installer; afterwards the published installer and MSI were
   downloaded and both matched `SHA256SUMS.txt` (they were hashed, not run).
 
-Not done: an install by a person on a physical Windows PC; MSI install (built, not install-tested).
+Physical PC: the owner reported (2026-12-02) that 1.0 was checked on a real Windows PC and works very well (owner report, no measurements recorded). Not done: MSI install (built, not install-tested).
 
 Earlier gate attempts: the first dry run failed in the pre-release tests (the Forge debugger test, intermittent; it
 passed on the next two runs and now prints diagnostics); the second built and checked 1.0.0, then the gate script
@@ -92,6 +92,7 @@ Anthropic, OpenAI, OpenRouter, Mistral, Cerebras, OpenAI-compatible endpoints an
 called live (no keys). Ollama was not run.
 
 ## 16. Outstanding hardware-dependent checks
+Update 2026-12-02: the owner reported (2026-12-02) that 1.0 was checked on a real Windows PC and works very well (owner report, no measurements recorded). Still unmeasured:
 Voice on a real microphone and speakers for 1.0 (code unchanged from 0.7.0); tray, global shortcut and system
 notifications by a person on a real desktop; voice latency measurement.
 
