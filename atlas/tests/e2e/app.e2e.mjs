@@ -155,13 +155,22 @@ test("the introduction plays once on first launch, with the dedication exactly a
   assert.ok(s.first_launch.completed_at, "completion recorded by the core");
   // Reloading the window (as on the next launch) does not play the introduction again; the short
   // everyday start-up (Settings → Desktop, on by default) plays instead, without words, and ends by itself.
+  // It never plays with reduced motion or in a hidden window, so check what this machine reports
+  // (a Windows Server runner can report reduced motion: its animations are off by default).
+  const env = await driver.executeScript(
+    "return { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, visible: document.visibilityState === 'visible' }",
+  );
+  console.log(`# start-up environment: prefers-reduced-motion=${env.reduced} visible=${env.visible}`);
   await driver.navigate().refresh();
-  await find(By.css("[data-first-launch='everyday']"), 30000);
-  assert.equal(await gone("[data-first-launch='first']"), true, "the introduction does not repeat");
-  assert.equal(await gone("[data-first-launch] [data-dedication]"), true, "the everyday start-up has no words");
-  await driver.wait(introGone, 8000, "the everyday start-up ends by itself");
+  if (!env.reduced && env.visible) {
+    await find(By.css("[data-first-launch='everyday']"), 30000);
+    assert.equal(await gone("[data-first-launch] [data-dedication]"), true, "the everyday start-up has no words");
+    await driver.wait(introGone, 8000, "the everyday start-up ends by itself");
+  }
   await waitText("Hello. I'm Atlas.", 30000);
-  assert.ok(await introGone(), "nothing plays again");
+  assert.equal(await gone("[data-first-launch='first']"), true, "the introduction does not repeat");
+  await driver.sleep(env.reduced || !env.visible ? 3500 : 500);
+  assert.ok(await introGone(), env.reduced || !env.visible ? "no start-up animation with reduced motion or a hidden window" : "nothing plays again");
 });
 
 test("first-run onboarding completes and personalises Atlas", async () => {
