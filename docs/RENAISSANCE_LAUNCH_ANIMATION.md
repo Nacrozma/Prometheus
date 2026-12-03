@@ -7,7 +7,13 @@ Code:
 * `app/services/launch_sequence.py`: timeline, versions, skip, fades and start-up checks. It is pure Python,
   unit-tested in `tests/test_renaissance.py`.
 * `app/ui/launch.py`: the QPainter scene and the overlay.
-* `app/ui/sun.py` `paint_solar`: the sun shared with Home, so the landing is seamless.
+* `app/ui/launch_sun.py`: the newborn sun, a faithful port of the mockup's `drawSun`. Parts:
+  * glow, corona flames, streamers and prominences;
+  * the photosphere: granulation, sunspots, filament, highlight and limb darkening;
+  * the rim, plus a shock arc and flare while the sun is newborn.
+  It uses the mockup's own seeded layout.
+* `app/ui/sun.py` `paint_solar`: the Home sun. The launch sun changes into it during the flight, so the landing is
+  seamless.
 
 Real-window screenshots `docs/screenshots/renaissance/00a`–`00g` come from `tools/renaissance_screens.py`.
 
@@ -56,8 +62,13 @@ The model line never says "reachable", because nothing was asked.
 
 **Performance** (measured in this repository's Linux container under Xvfb, software rendering, real window
 1360×860):
-* cinematic: median frame 17.7 ms, 95th percentile 31 ms;
-* everyday: median 24 ms, 95th percentile 35 ms.
-* The ember wordmark is prepared when the sequence starts, which removed a 120 ms first-use stall.
+* cinematic: median frame 17.1 ms, 95th percentile 31.8 ms;
+* everyday: median 24.0 ms, 95th percentile 41.2 ms.
+* The sun costs about 11 ms of each frame on its own.
+* Two measures keep it fast:
+  * its wide glow is a cached image;
+  * its faint streamers are stroked without antialiasing.
+* The ember wordmark and the sun's granulation texture are prepared when the sequence starts, so the first frame
+  that needs them does not stall.
 * While the scene covers the window, the window underneath is not repainted.
 * Not yet measured on a real Windows PC.

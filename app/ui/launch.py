@@ -36,7 +36,9 @@ from ..services.launch_sequence import (
 )
 from . import theme as T
 from .sun import paint_solar
+from .launch_sun import granulation, paint_launch_sun
 
+SUN_LIVE_FOR = 1.6  # seconds after ignition that the newborn sun stays energetic (as in the mockup: until 7.6 s)
 FADE_MS = 450  # used only when the sequence is cut short before its own fade
 DESIGN_W, DESIGN_H = 1320.0, 829.0  # the layout the proportions were designed at (the default window)
 Target = Optional[Tuple[float, float, float]]  # Home sun centre x, y and photosphere radius, in overlay pixels
@@ -288,12 +290,11 @@ class GenesisPainter:
         if k <= 0:
             grow = eo(seg(t, 6.0, 7.6))
             r = lerp(16 * s, rf, grow) * (1 + 0.05 * math.sin(seg(t, 6.6, 8.0) * math.pi))
-            energy = 1 - seg(t, 7.0, 8.4)  # the newborn sun is wilder before it settles
             rings = [(rf * (1.75 + i * 0.62), -0.2 + i * 0.07, eo(seg(t, 7.0 + i * 0.25, 7.9 + i * 0.25))) for i in range(3)]
             for rx, rot, q in rings:  # the far side of each orbit passes behind the sun
                 if q > 0:
                     self._orbit(p, cx, cy, rx, rot, q, vis, s, front=False)
-            self._big_sun(p, cx, cy, r, anim, energy)
+            self._big_sun(p, tl, cx, cy, r, t, anim, live=t < IGNITION + SUN_LIVE_FOR)
             for rx, rot, q in rings:
                 if q > 0:
                     self._orbit(p, cx, cy, rx, rot, q, vis, s, front=True)
@@ -305,53 +306,17 @@ class GenesisPainter:
             # in flight the launch corona hands over to the Home sun's own look, so the landing is seamless
             p.save()
             p.setOpacity(a * (1 - eio(k)))
-            self._big_sun(p, x, y, r, anim, 0.0)
+            self._big_sun(p, tl, x, y, r, t, anim, live=False)
             p.setOpacity(a * eio(k))
             paint_solar(p, QPointF(x, y), r, "IDLE", anim)
             p.restore()
 
-    def _big_sun(self, p: QPainter, x: float, y: float, r: float, t: float, energy: float) -> None:
-        """The newborn sun at full size: a deep corona, soft turning streamers, the photosphere, a living surface."""
-        _glow(p, x, y, r * (2.6 + 0.4 * energy + 0.25 * energy * math.sin(t * 5)),
-              ((0.0, _rgba(255, 214, 150, 0.5 + 0.2 * energy)), (0.38, _rgba(255, 150, 50, 0.26 + 0.2 * energy)), (0.7, _rgba(255, 110, 30, 0.08)), (1.0, QColor(255, 100, 20, 0))))
-        p.save()
-        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-        p.translate(x, y)
-        p.setPen(Qt.PenStyle.NoPen)
-        grad = QRadialGradient(QPointF(0, 0), r * 2.3)
-        grad.setColorAt(0.4, _rgba(255, 190, 90, 0.34 + 0.2 * energy))
-        grad.setColorAt(1.0, QColor(255, 140, 40, 0))
-        p.setBrush(grad)
-        for i in range(18):
-            ang = i * 20 + t * 2.5 * (1 if i % 2 else -0.6)
-            length = r * (1.45 + 0.35 * math.sin(t * 0.9 + i * 2.3) + 0.5 * energy)
-            half = r * (0.16 + 0.05 * math.sin(t * 1.3 + i))
-            p.save()
-            p.rotate(ang)
-            path = QPainterPath()
-            path.moveTo(r * 0.8, -half)
-            path.cubicTo(r * 1.1, -half * 0.6, length * 0.8, -half * 0.15, length, 0)
-            path.cubicTo(length * 0.8, half * 0.15, r * 1.1, half * 0.6, r * 0.8, half)
-            path.closeSubpath()
-            p.drawPath(path)
-            p.restore()
-        p.restore()
-        paint_solar(p, QPointF(x, y), r, "WORKING" if energy > 0.3 else "IDLE", t, rays=False, cells=False)
-        p.save()
-        p.setClipPath(_circle(x, y, r))
-        for i in range(9):  # slow, soft convection cells: brighter plumes and darker lanes
-            ang = t * (0.05 + 0.02 * i) + i * 2.3
-            rr = r * (0.18 + 0.08 * (i % 5))
-            px, py = x + math.cos(ang) * rr, y + math.sin(ang) * rr * 0.85
-            col = _rgba(255, 240, 190, 0.16) if i % 3 else _rgba(120, 40, 0, 0.14)
-            _glow(p, px, py, r * (0.22 + 0.06 * (i % 3)), ((0.0, col), (1.0, QColor(col.red(), col.green(), col.blue(), 0))))
-        _glow(p, x, y, r, ((0.0, QColor(0, 0, 0, 0)), (0.72, QColor(0, 0, 0, 0)), (1.0, _rgba(110, 30, 0, 0.45))))  # limb darkening
-        p.restore()
-        p.save()
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(_rgba(255, 226, 160, 0.55), max(1.0, r * 0.025)))
-        p.drawEllipse(QPointF(x, y), r, r)
-        p.restore()
+    def _big_sun(self, p: QPainter, tl: GenesisTimeline, x: float, y: float, r: float, ct: float, anim: float, live: bool) -> None:
+        """The newborn sun, as in the approved mockup (`launch_sun.paint_launch_sun`)."""
+        calm = tl.mode == REDUCED
+        # the newborn flickers faster while it is energetic, without jumping when it settles
+        T = anim + 0.9 * min(max(ct - IGNITION, 0.0), SUN_LIVE_FOR)
+        paint_launch_sun(p, x, y, r, T, live=live and not calm, calm=calm, max_r=r * 3)
 
     def _orbit(self, p: QPainter, cx: float, cy: float, rx: float, rot: float, q: float, vis: float, s: float, front: bool) -> None:
         """An orbit drawn in from the bottom, sweeping q of a turn. Canvas-style angles (clockwise on screen,
@@ -548,6 +513,7 @@ class LaunchOverlay(QWidget):
         try:
             self.painter._sample_wordmark(self.width(), s)
             self.painter._glow_image(self.width(), s)
+            granulation()  # the sun's surface texture
         except Exception:  # only a warm-up: the frame computes them itself if this fails
             pass
         self.show()
