@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 — 2026-12-03
+
+Neural Genesis: a new introduction and a 2.7 s everyday start-up. Release notes: `docs/releases/ATLAS_1.1.0.md`.
+
+### Added
+- Neural Genesis introduction (synapses → neural core → ATLAS → dedication → welcome), canvas-rendered, with a
+  reduced-motion still version; the dedication and welcome never overlap.
+- Everyday start-up (2.7 s, no words) and Settings → Desktop → Start-up animation (`desktop.startup_animation`,
+  default on; never with reduced motion or a hidden start).
+
+### Fixed
+- Linux: stopping a Forge command used `kill -KILL -<pgid>`, which procps-ng 4.0.4 can turn into `kill(-1)`; it now
+  uses `killpg` on the command's own group (regression test added). Cause of the Ubuntu CI failures since November.
+- The navigation rail fits the default window without scrolling.
+
+### Removed
+- The 0.3.0 globe introduction and its star canvas (`Starfield.tsx`).
+
 ## 1.0.0 — 2026-12-01
 
 Projects become persistent workspaces that Atlas resumes from, ORBIT works inside projects, approval cards say

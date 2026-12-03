@@ -1,4 +1,19 @@
-# What's new, in pictures (0.3.0 → 1.0.0)
+# What's new, in pictures (0.3.0 → 1.1.0)
+
+
+## 1.1.0 — Neural Genesis
+
+Frames of the real component (`src/features/first-launch/FirstLaunch.tsx`) captured in headless Chromium at
+1320×829. Details: `ATLAS_FIRST_LAUNCH_EXPERIENCE.md`.
+
+| | |
+|---|---|
+| ![Synapses](screenshots/neural-genesis/a-synapses.jpg) | ![Core online](screenshots/neural-genesis/b-online.jpg) |
+| Synapses race to the edges | The core comes online and ATLAS decodes |
+| ![Dedication](screenshots/neural-genesis/c-dedication.jpg) | ![Welcome](screenshots/neural-genesis/d-welcome.jpg) |
+| "Created with love." | The welcome, after the dedication has gone |
+| ![Everyday start-up](screenshots/neural-genesis/e-everyday.jpg) | ![Reduced motion](screenshots/neural-genesis/f-reduced.jpg) |
+| Everyday start-up at 1.15 s (no words) | Reduced motion: a still frame |
 
 ## 1.0.0 — project workspaces
 
