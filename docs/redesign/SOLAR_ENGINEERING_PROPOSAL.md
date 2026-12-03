@@ -322,3 +322,39 @@ Owner request: more complex, futuristic, sci-fi and spectacular.
   * Measured costs: a backdrop blur behind the panels over the moving canvas, and a blended full-screen grain, dominated the frame time.
   * The blur was removed, the grain is a static, unblended layer, the static space background is cached, wind strokes are batched, and the scene's pixel ratio is capped at 1.5.
   * The implementation will need the same budget checks on a real Windows PC.
+
+## 9. Start-up sequence concepts (2026-12-03, awaiting the owner's choice)
+
+The owner asked for a much bigger "birth of a sun" start-up. The interactive mockup is
+`prototypes/prometheus-boot.html`. It plays each concept in the real window size, with the title bar, the boot checks
+and the hand-off to Home. It has three versions: Cinematic, Everyday and Reduced motion. A "Model offline at start"
+switch shows the failure path.
+
+| Concept | Story | Cinematic | Everyday |
+|---|---|---|---|
+| **Stellar Genesis** (recommended) | A spark. A spiral nebula collapses into a protostar with polar jets. It ignites with a flash and a coloured shockwave. The sun is born and its orbits draw in. PROMETHEUS forms from embers. | 13.4 s | 2.6 s |
+| **The Stolen Fire** | An ember falls behind a mountain ridge into a forge of rings inscribed ΠΡΟΜΗΘΕΥΣ · ΠΥΡ · ΤΕΧΝΗ. Three hammer strikes. The sun rises with god rays. The letters cool from white-hot to gold. | 13.6 s | 2.6 s |
+| **Dyson Ignition** | A blueprint. A lattice builds node by node around the core while the pre-ignition checks run. A countdown, then ignition through the lattice. | 13.6 s | 2.4 s |
+
+![Genesis ignition](prototypes/shots/boot/boot-genesis-ignition.jpg)
+![Fire sunrise](prototypes/shots/boot/boot-fire-sunrise.jpg)
+![Dyson ignition](prototypes/shots/boot/boot-dyson-ignition.jpg)
+
+More stills are in `prototypes/shots/boot/`.
+
+**Rules for every concept:**
+* **When it plays:**
+  * Cinematic plays on the first launch, once after an update, and from Settings.
+  * Everyday plays on normal starts and can be switched off (the existing `launch_animation` setting).
+  * Reduced motion shows a still frame, then a fade.
+* **It never delays start-up:**
+  * The window loads underneath.
+  * Skip (click or Esc) jumps to the hand-off.
+  * The sun lands exactly where the Home hero sun sits.
+* **The boot lines are the real start-up checks:** state folder, memory, engineering lab, safety gate and model reachability. A failure is shown as such and Home opens in its error state.
+* **"Created with love." appears only in the cinematic version.**
+* **Implementation:**
+  * extend the existing `gui_birth.py` GLSL shader and `app/ui/launch.py` overlay, with the QPainter fallback;
+  * 60 fps at 1600×1000, measured on a real Windows PC;
+  * optional sound, off by default.
+* **Measured in the mockup:** 16.7 ms median frame (60 fps) at 1320×860 in this container's software renderer.

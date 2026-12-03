@@ -1,0 +1,276 @@
+<title>ATLAS Boot Concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sora:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#03050f;--panel:#0b1437;--edge:rgba(33,212,253,.16);--ink:#e8eefc;--ink2:#a0aec0;--ink3:#69779b;--acc:#0075FF;--acc2:#21D4FD;--ind:#7F8CFF;--ok:#01B574;--warn:#F6AD55;color-scheme:dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#03050f}}
+:root[data-theme="dark"]{--bg:#03050f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 Inter,system-ui,sans-serif}
+.wrap{max-width:1380px;margin:0 auto;padding:22px 16px 60px}
+h1{font:600 26px/1.2 Sora,Inter;margin:0 0 4px;letter-spacing:-.01em}h1 b{background:linear-gradient(90deg,#0075FF,#21D4FD);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--ink2);margin:0 0 18px;max-width:900px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button,.btn{font:500 13px Inter;color:var(--ink2);background:none;border:0;border-radius:7px;padding:7px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:linear-gradient(135deg,#0075FF,#21D4FD);color:#fff;font-weight:600}
+.btn{border:1px solid var(--edge);background:var(--panel);color:var(--ink)}.btn:hover{border-color:var(--acc2)}
+.lbl{font:600 10.5px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);margin-right:4px}
+label.chk{display:inline-flex;gap:7px;align-items:center;color:var(--ink2);font-size:13px;cursor:pointer}
+.win{position:relative;width:100%;aspect-ratio:1320/860;border-radius:10px;overflow:hidden;border:1px solid #1b2550;box-shadow:0 30px 80px rgba(0,0,0,.6);background:#03050f;cursor:pointer}
+.win canvas{display:block;width:100%;height:100%}
+.tl{display:flex;gap:12px;align-items:center;margin-top:12px}.tl input{flex:1;accent-color:var(--acc2)}
+.mono{font-family:"JetBrains Mono",monospace}
+.tm{font:500 12px "JetBrains Mono";color:var(--acc2);min-width:118px;text-align:right}.ph{font:500 12px "JetBrains Mono";color:var(--ink2);min-width:200px}
+.marks{position:relative;height:16px}.marks span{position:absolute;top:0;font:500 9.5px "JetBrains Mono";color:var(--ink3);border-left:1px solid #26305a;padding-left:4px;white-space:nowrap}
+h2{font:600 18px Sora,Inter;margin:38px 0 12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:linear-gradient(160deg,rgba(11,20,55,.95),rgba(6,11,38,.95));border:1px solid var(--edge);border-radius:16px;padding:18px 18px 14px;cursor:pointer}
+.card[aria-current=true]{border-color:var(--acc2);box-shadow:0 0 0 1px var(--acc2) inset}
+.card h3{margin:0 0 2px;font:600 16px Sora,Inter}.card .tag{font:500 11px "JetBrains Mono";color:var(--acc2);letter-spacing:.08em}
+.card p{color:var(--ink2);margin:8px 0}.card ol{margin:6px 0 8px;padding-left:18px;color:var(--ink2)}.card li{margin:2px 0}.card li b{color:var(--ink);font-weight:500}
+.rec{display:inline-block;font:600 10px Inter;letter-spacing:.12em;background:rgba(33,212,253,.12);color:var(--acc2);border:1px solid rgba(33,212,253,.4);border-radius:20px;padding:2px 8px;margin-left:8px;vertical-align:2px}
+.meta{font-size:12.5px;color:var(--ink3);border-top:1px solid var(--edge);padding-top:8px;margin-top:8px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.box{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:16px 18px}.box h3{margin:0 0 8px;font:600 14px Sora,Inter;color:var(--acc2)}
+.box ul{margin:0;padding-left:18px;color:var(--ink2)}.box li{margin:4px 0}.box li b{color:var(--ink);font-weight:500}
+@media (max-width:700px){.ph{display:none}.tm{min-width:0}}
+</style>
+<div class="wrap">
+<h1><b>ATLAS</b> · start-up sequence concepts</h1>
+<p class="sub">Three directions for ATLAS's introduction, each playable in the real window size with the native title bar. The cinematic version replaces today's first-launch introduction and keeps its two lines exactly as written, with the same reading time. The everyday version is new: a short, skippable start on normal launches. Click the window, or press Esc, Space or Enter, to skip.</p>
+<div class="bar">
+  <span><span class="lbl">Concept</span><span class="seg" id="c-concept"></span></span>
+  <span><span class="lbl">Version</span><span class="seg" id="c-mode"></span></span>
+  <label class="chk"><input type="checkbox" id="c-off"> No network at start</label>
+</div>
+<div class="win" id="win" role="img" aria-label="Animated mockup of the ATLAS start-up sequence"><canvas id="cv"></canvas></div>
+<div class="tl"><button class="btn" id="b-play">Pause</button><button class="btn" id="b-replay">Replay</button><button class="btn" id="b-skip">Skip ▸</button><input type="range" id="scrub" min="0" max="10" step="0.01" value="0" aria-label="Timeline"><span class="ph" id="phase"></span><span class="tm" id="time"></span></div>
+<div class="marks" id="marks"></div>
+<h2>The three concepts</h2>
+<div class="cards" id="cards"></div>
+<h2>How it behaves in the app</h2>
+<div class="cols">
+<div class="box"><h3>When it plays</h3><ul>
+<li><b>Cinematic, about 16 s:</b> on the first launch (replacing today's 13.6 s introduction, <span class="mono">features/first-launch</span>), once after a major update, and from Settings → Replay introduction. "Created with love." keeps 4.3 s and the welcome line 3.8 s of reading time.</li>
+<li><b>Everyday, about 2.6 s (new):</b> on normal launches, switchable in Settings → Desktop. Same story compressed, no words except the name.</li>
+<li><b>Not</b> when restoring from the tray or opening from the global shortcut.</li>
+<li><b>Reduced motion:</b> the settled scene with no movement, the words with their full reading time, then a fade (the rule ATLAS already follows).</li>
+</ul></div>
+<div class="box"><h3>It never delays you</h3><ul>
+<li><b>The window and data load underneath;</b> the sequence is an overlay.</li>
+<li><b>Skip at any moment:</b> click, Esc, Space or Enter go to the hand-off in 0.3 s. Skipping the first-launch introduction counts as seen, as today.</li>
+<li><b>The hand-off is continuous:</b> the neural core lands exactly where the Home hero core sits.</li>
+</ul></div>
+<div class="box"><h3>Real state, not theatre</h3><ul>
+<li><b>The check lines come from the start-up self-check:</b> database schema and integrity, projects, tasks, voice engines, providers. Values here are sample data.</li>
+<li><b>Nothing is called to decorate the intro.</b> "Key stored" means a key is in the vault, not that Anthropic was contacted. A local Ollama check is a local request only.</li>
+<li><b>Failures are shown.</b> Tick "No network at start": the network line turns amber, ATLAS switches to offline mode, and Home opens with its offline banner.</li>
+</ul></div>
+<div class="box"><h3>Building it</h3><ul>
+<li><b>WebGL in the existing React overlay</b> (FirstLaunch.tsx and Starfield.tsx), with a canvas 2D fallback on the same timeline. The phase model in <span class="mono">sequence.ts</span> stays pure and unit-tested.</li>
+<li><b>No shared code with Prometheus:</b> separate design tokens, assets and renderer.</li>
+<li><b>Budget:</b> 60 fps at 1600×1000 on integrated graphics, measured on a real Windows PC; resources freed afterwards.</li>
+<li><b>Sound (optional, off by default)</b> through ATLAS's ORBIT sound settings.</li>
+</ul></div>
+</div>
+</div>
+<script>
+(() => {
+const W = 1320, H = 860, TB = 31, CX = W / 2, CY = TB + (H - TB) * .42;
+const HOME = { x: .289 * W, y: .236 * H, r: .0495 * W };
+const DEDICATION = "Created with love.", WELCOME = "Welcome. I'm Atlas. It's good to finally meet you.";
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), seg = (t, a, b) => cl((t - a) / (b - a)), lerp = (a, b, x) => a + (b - a) * x;
+const eio = (x) => x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2, eo = (x) => 1 - (1 - x) ** 3;
+const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+const CY_ = "33,212,253", BL = "0,117,255", IN = "127,140,255";
+const IMG = { home: new Image(), off: new Image() }; IMG.home.src = "shots/atlas-home.jpg"; IMG.off.src = "shots/atlas-home-offline.jpg";
+const STARS = (() => { const r = rnd(3); return [...Array(380)].map(() => [r() * W, TB + r() * (H - TB), .3 + r() * .7, r() * 6.28]); })();
+function stars(g, t, a) { if (a <= 0) return; for (const [x, y, z, p] of STARS) { g.fillStyle = `rgba(200,225,255,${a * (.2 + .6 * z * (.6 + .4 * Math.sin(t * 1.5 + p)))})`; g.fillRect(x, y, z * 1.4, z * 1.4); } }
+function bg(g) { g.fillStyle = "#03050f"; g.fillRect(0, 0, W, H); const n = g.createRadialGradient(CX, CY, 0, CX, CY, W * .6); n.addColorStop(0, "rgba(0,60,160,.18)"); n.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = n; g.fillRect(0, 0, W, H); }
+// ---------- the neural core (fibonacci sphere, as in the app) ----------
+const FIB = (() => { const N = 150, p = []; for (let i = 0; i < N; i++) { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996; p.push([Math.cos(th) * r, y, Math.sin(th) * r]); } return p; })();
+const PAIRS = []; for (let i = 0; i < FIB.length; i++) for (let j = i + 1; j < FIB.length; j++) if (Math.hypot(FIB[i][0] - FIB[j][0], FIB[i][1] - FIB[j][1], FIB[i][2] - FIB[j][2]) < .4) PAIRS.push([i, j]);
+const rot = ([x, y, z], a, tilt = .35) => { const x2 = x * Math.cos(a) - z * Math.sin(a), z2 = x * Math.sin(a) + z * Math.cos(a); return [x2, y * Math.cos(tilt) - z2 * Math.sin(tilt), y * Math.sin(tilt) + z2 * Math.cos(tilt)]; };
+function coreScreen(x, y, R, a) { return FIB.map((p) => { const [X, Y, Z] = rot(p, a); return [x + X * R, y + Y * R, Z]; }); }
+function drawCore(g, P, x, y, R, al, linkA = 1, ringA = 1, ringScale = 1, t = 0) {
+  if (al <= 0) return; g.save(); const gl = g.createRadialGradient(x, y, 0, x, y, R * 1.6); gl.addColorStop(0, `rgba(${CY_},${.3 * al})`); gl.addColorStop(.55, `rgba(${BL},${.12 * al})`); gl.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gl; g.fillRect(x - R * 1.6, y - R * 1.6, R * 3.2, R * 3.2);
+  if (linkA > 0) { g.lineWidth = Math.max(.6, R / 110); for (const [i, j] of PAIRS) { const A = P[i], B = P[j]; g.strokeStyle = `rgba(${CY_},${(.18 + (A[2] + 1) * .14) * linkA * al})`; g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke(); } }
+  for (const [px, py, pz] of P) { g.fillStyle = `rgba(${pz > 0 ? "255,255,255" : CY_},${(.35 + (pz + 1) * .3) * al})`; g.beginPath(); g.arc(px, py, Math.max(.8, R / 70 * (1.2 + pz * .6)), 0, 6.283); g.fill(); }
+  if (ringA > 0) { g.strokeStyle = `rgba(${CY_},${.4 * ringA * al})`; g.lineWidth = Math.max(1, R / 90); for (let k = 0; k < 2; k++) { g.beginPath(); g.ellipse(x, y, R * (1.2 + k * .14) * ringScale, R * (.32 + k * .06) * ringScale, t * .3 * (k ? -1 : 1) + k, 0, 6.283); g.stroke(); } }
+  g.restore(); }
+function shock(g, t, t0, x = CX, y = CY) { const s = seg(t, t0, t0 + 1.3); if (s <= 0 || s >= 1) return; g.save(); g.globalCompositeOperation = "lighter"; for (const [d, col] of [[3, IN], [0, "235,248,255"], [-3, CY_]]) { g.strokeStyle = `rgba(${col},${(1 - s) * .55})`; g.lineWidth = 1 + 6 * (1 - s) ** 2; g.beginPath(); g.arc(x, y, Math.max(1, eo(s) * W * .7 + d), 0, 6.283); g.stroke(); } g.restore(); }
+function hexRipple(g, t, t0, dur) { const s = seg(t, t0, t0 + dur); if (s <= 0 || s >= 1) return; const Rw = eo(s) * W * .8, hs = 22, dx = hs * 1.732, dy = hs * 1.5; g.save(); g.lineWidth = 1;
+  for (let row = 0, y = TB; y < H + hs; row++, y += dy) for (let x = (row % 2) * dx / 2; x < W + dx; x += dx) { const d = Math.hypot(x - CX, y - CY), b = 1 - Math.abs(d - Rw) / 70; if (b <= 0) continue; g.strokeStyle = `rgba(${CY_},${b * .35 * (1 - s)})`; g.beginPath(); for (let k = 0; k < 6; k++) { const a = k * 1.047 + .5236; g[k ? "lineTo" : "moveTo"](x + Math.cos(a) * hs * .92, y + Math.sin(a) * hs * .92); } g.closePath(); g.stroke(); } g.restore(); }
+// emblem + wordmark
+function emblem(g, x, y, s, p, a) { if (a <= 0 || p <= 0) return; const pts = [[20, 3], [36, 35], [20, 27], [4, 35], [20, 3]].map(([u, v]) => [x + (u - 20) * s, y + (v - 20) * s]); let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  g.save(); const gr = g.createLinearGradient(x - 16 * s, y + 16 * s, x + 16 * s, y - 16 * s); gr.addColorStop(0, `rgba(${BL},${a})`); gr.addColorStop(1, `rgba(${CY_},${a})`); g.strokeStyle = gr; g.lineWidth = 3 * s * .5 + 1.5; g.lineJoin = "round"; g.shadowColor = `rgba(${CY_},${.7 * a})`; g.shadowBlur = 14; g.setLineDash([L * p, L]); g.beginPath(); pts.forEach(([u, v], i) => g[i ? "lineTo" : "moveTo"](u, v)); g.stroke(); g.restore(); }
+const GL = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&@<>/";
+function decode(g, t, t0, y, a, x0 = W / 2) { if (a <= 0 || t < t0) return; g.save(); g.font = '700 56px Sora'; g.textBaseline = "middle"; const L = "ATLAS".split(""), ls = 22, ws = L.map((c) => g.measureText(c).width), tot = ws.reduce((s, v) => s + v, 0) + ls * (L.length - 1) + 64; let x = x0 - tot / 2;
+  emblem(g, x + 20, y - 2, 1.15, seg(t, t0, t0 + .7), a); x += 64;
+  L.forEach((c, i) => { const lock = t0 + .3 + i * .12, on = t > t0 + i * .05; if (!on) { x += ws[i] + ls; return; } const locked = t >= lock, ch = locked ? c : GL[Math.floor(t * 28 + i * 7) % GL.length];
+    g.fillStyle = locked ? `rgba(255,255,255,${a})` : `rgba(${CY_},${.8 * a})`; g.shadowColor = `rgba(${CY_},${(locked ? .45 : .9) * a})`; g.shadowBlur = locked ? 18 : 10; g.textAlign = "center"; g.fillText(ch, x + ws[i] / 2, y); x += ws[i] + ls; }); g.restore();
+  g.save(); g.font = '400 15px Inter'; g.textAlign = "center"; g.fillStyle = `rgba(160,174,192,${seg(t, t0 + 1.0, t0 + 1.5) * a})`; g.fillText("Your intelligent co-pilot", x0, y + 46); g.restore(); }
+function words(g, E, y, vis) { if (!E.first) return; const tw = E.reduced ? E.rt + 6.6 : E.ct; g.save(); g.textAlign = "center";
+  const d = seg(tw, 7.0, 7.6) * (1 - seg(tw, 10.9, 11.3)), w = seg(tw, 11.4, 12.0) * (1 - seg(tw, 14.7, 15.1)); g.font = '300 26px Inter'; g.fillStyle = `rgba(232,238,252,${d * vis})`; g.fillText(DEDICATION, W / 2, y); g.font = '400 22px Inter'; g.fillStyle = `rgba(232,238,252,${w * vis})`; g.fillText(WELCOME, W / 2, y); g.restore(); }
+function reveal(g, a) { if (a <= 0) return; const im = P.offline ? IMG.off : IMG.home; if (!im.complete || !im.naturalWidth) return; const z = 1.035 - .035 * eo(a); g.save(); g.globalAlpha = a; g.translate(HOME.x, HOME.y); g.scale(z, z); g.translate(-HOME.x, -HOME.y); g.drawImage(im, 0, 0, W, H); g.restore(); }
+function flyCore(g, t, E, from, k) { const x = lerp(from[0], HOME.x, eio(k)), y = lerp(from[1], HOME.y, eio(k)), R = lerp(from[2], HOME.r, eio(k)), a = 1 - E.homeA ** 2.2; if (a > 0) drawCore(g, coreScreen(x, y, R, t * .4), x, y, R, a, 1, 1, 1, t); }
+
+// ---------- concept 1: Neural Genesis ----------
+const TREE = (() => { const r = rnd(7), segs = []; let budget = 0; const grow = (x, y, ang, d0, depth) => { if (depth > 17 || budget <= 0) return; budget--; const len = 22 + r() * 24, a2 = ang + (r() - .5) * .6, x2 = x + Math.cos(a2) * len, y2 = y + Math.sin(a2) * len * .8; if (x2 < -30 || x2 > W + 30 || y2 < TB - 30 || y2 > H + 30) return;
+  segs.push([x, y, x2, y2, d0, d0 + len, depth]); grow(x2, y2, a2, d0 + len, depth + 1); if (r() < .34 - depth * .016) grow(x2, y2, a2 + (r() < .5 ? -1 : 1) * (.45 + r() * .5), d0 + len, depth + 1); };
+  for (let i = 0; i < 14; i++) { budget = 190; grow(CX, CY, i / 14 * 6.283 + r() * .15, 0, 0); } return segs; })();
+const TIPS = (() => { const s = [...TREE].sort((a, b) => b[5] - a[5]), step = s.length / 150; return FIB.map((_, i) => { const q = s[Math.floor(i * step)]; return [q[2], q[3]]; }); })();
+const DMAX = Math.max(...TREE.map((s) => s[5]));
+const neural = {
+  name: "Neural Genesis", tag: "A MIND WAKING UP", rec: true, total: 16.4, trans: 15.1, end: 16.4, still: 7.6,
+  phases: [["First pulse", 0], ["Synapses grow", .9], ["Convergence", 3.4], ["Core online", 5.2], ["Identity", 5.8], ["Created with love.", 7.0], ["Welcome", 11.3], ["Hand-off to Home", 15.1]],
+  short: [[.15, .7, .25], [1.4, 3.1, .6], [3.6, 5.7, .75], [5.9, 6.9, .45], [15.1, 16.4, .65]],
+  pitch: "One neuron fires in the dark. Synapses branch out across the whole window like lightning, with signals racing along them; then every branch tip is pulled back into the centre and becomes a point of the neural core. The core spins up, its rings snap on, a hex wave runs out, and ATLAS decodes into place.",
+  beats: ["<b>First pulse</b>: a single point beats twice", "<b>Growth</b>: about 2,500 synapse segments branch to the window edges; wavefronts race outward", "<b>Convergence</b>: 150 branch tips fly into the fibonacci sphere; links form", "<b>Online</b>: rings snap on, shockwave, hex ripple across the window", "<b>Identity</b>: the emblem draws itself; ATLAS decodes letter by letter", "<b>Words</b> (first launch): the dedication and Atlas's first words", "<b>Hand-off</b>: the core lands in the Home hero"],
+  meta: "Grows straight out of ATLAS's own visual language (the neural core in Home, ORBIT and the sidebar).",
+  draw(g, t, E) { const vis = 1 - seg(t, this.trans, this.trans + .45); bg(g); stars(g, t, .6 * seg(t, 0, 1) * (1 - E.homeA));
+    // first pulse
+    if (t < 3.6) { const hb = Math.exp(-((((t % .7) - .1) / .06) ** 2)) * (t < 1.5 ? 1 : .4), gl = g.createRadialGradient(CX, CY, 0, CX, CY, 60 + 60 * hb); gl.addColorStop(0, `rgba(235,248,255,${.9})`); gl.addColorStop(.15, `rgba(${CY_},${.5 + .4 * hb})`); gl.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gl; g.fillRect(CX - 130, CY - 130, 260, 260); }
+    // synapses
+    const D = DMAX * eo(seg(t, .9, 3.2)), fade = 1 - seg(t, 3.4, 4.3);
+    if (t > .9 && fade > 0) { g.save(); g.globalCompositeOperation = "lighter"; for (let b = 0; b < 4; b++) { g.strokeStyle = `rgba(${b < 2 ? CY_ : BL},${(.55 - b * .11) * fade})`; g.lineWidth = 1.6 - b * .3; g.beginPath(); for (const s of TREE) { if (Math.min(3, s[6] >> 2) !== b || s[4] > D) continue; const p = Math.min(1, (D - s[4]) / (s[5] - s[4])); g.moveTo(s[0], s[1]); g.lineTo(lerp(s[0], s[2], p), lerp(s[1], s[3], p)); } g.stroke(); }
+      for (const tw of [1.25, 2.1]) { const Dw = (t - tw) * 560; if (Dw < 0 || Dw > DMAX) continue; g.strokeStyle = `rgba(235,250,255,${.75 * fade})`; g.lineWidth = 1.6; g.beginPath(); for (const s of TREE) { if (s[4] > Dw || s[5] < Dw - 30 || s[4] > D) continue; const L = s[5] - s[4], p0 = cl((Dw - 30 - s[4]) / L), p1 = cl((Dw - s[4]) / L); g.moveTo(lerp(s[0], s[2], p0), lerp(s[1], s[3], p0)); g.lineTo(lerp(s[0], s[2], p1), lerp(s[1], s[3], p1)); } g.stroke(); }
+      g.fillStyle = `rgba(200,240,255,${.8 * fade})`; for (const s of TREE) if (s[5] < D && s[5] > D - 60) g.fillRect(s[2] - 1.2, s[3] - 1.2, 2.4, 2.4); g.restore(); }
+    // convergence into the core
+    const k = seg(t, this.trans, this.end);
+    if (t > 3.0 && k <= 0) { const R = 112, a = t * .4, S = coreScreen(CX, CY, R, a), P = S.map((s, i) => { const kk = eio(seg(t, 3.4 + (i % 25) * .02, 4.9 + (i % 25) * .02)); return [lerp(TIPS[i][0], s[0], kk), lerp(TIPS[i][1], s[1], kk), s[2]]; });
+      const ring = seg(t, 5.2, 5.5); drawCore(g, P, CX, CY, R, seg(t, 3.0, 3.4), seg(t, 4.6, 5.3), ring, 1 + .5 * (1 - eo(ring)), t); }
+    if (k > 0) { reveal(g, E.homeA); flyCore(g, t, E, [CX, CY, 112], k); }
+    shock(g, t, 5.25); hexRipple(g, t, 5.25, 1.6);
+    decode(g, t, 5.8, CY + 112 + 92, vis); words(g, E, CY + 112 + 190, vis);
+    if (E.reduced) reveal(g, E.homeA);
+  } };
+
+// ---------- concept 2: Holding the Sky ----------
+const CONSTS = (() => { const r = rnd(13), out = []; for (let c = 0; c < 7; c++) { const cx = 120 + r() * (W - 240), cy = TB + 60 + r() * (H - 200), pts = []; for (let i = 0; i < 5; i++) pts.push([cx + (r() - .5) * 220, cy + (r() - .5) * 150]); out.push(pts); } return out; })();
+const SHELL = (() => { const r = rnd(19); return [...Array(260)].map(() => { const u = r() * 2 - 1, th = r() * 6.283, s = Math.sqrt(1 - u * u); return { p: [Math.cos(th) * s, u, Math.sin(th) * s], from: STARS[Math.floor(r() * STARS.length)], d: r() * .6 }; }); })();
+const E23 = 23.44 * Math.PI / 180;
+const RINGS = [{ n: "equator", f: (u) => [Math.cos(u), 0, Math.sin(u)], ticks: true }, { n: "meridian", f: (u) => [Math.cos(u), Math.sin(u), 0] }, { n: "colure", f: (u) => [0, Math.sin(u), Math.cos(u)] },
+  { n: "ecliptic", f: (u) => { const x = Math.cos(u), z = Math.sin(u); return [x, -z * Math.sin(E23), z * Math.cos(E23)]; }, ticks: true, warm: true }, { n: "tropic N", f: (u) => [Math.cos(u) * Math.cos(E23), Math.sin(E23), Math.sin(u) * Math.cos(E23)] }, { n: "tropic S", f: (u) => [Math.cos(u) * Math.cos(E23), -Math.sin(E23), Math.sin(u) * Math.cos(E23)] }];
+function proj3(v, x, y, R, yaw, pitch = .42, D = 7) { const [X, Y, Z] = rot(v, yaw, pitch), f = D / (D + Z); return [x + X * R * f, y + Y * R * f, Z]; }
+const sky = {
+  name: "Holding the Sky", tag: "THE MYTH: ATLAS HOLDS THE HEAVENS", total: 16.4, trans: 15.1, end: 16.4, still: 6.9,
+  phases: [["Constellations", 0], ["The armillary assembles", 1.4], ["Inner globe", 3.6], ["The sky is gathered", 4.2], ["Identity", 5.8], ["Created with love.", 7.0], ["Welcome", 11.3], ["Hand-off to Home", 15.1]],
+  short: [[1.5, 3.9, .8], [4.4, 5.8, .6], [5.9, 6.9, .5], [15.1, 16.4, .65]],
+  pitch: "Atlas is the titan who holds up the heavens. Constellations draw themselves across the sky, then the rings of an armillary sphere fly in and lock one by one: equator, meridians, the ecliptic and the tropics. The stars of the sky are gathered onto the sphere, which settles on a ring of light, held.",
+  beats: ["<b>Constellations</b> draw in across the window", "<b>Six rings</b> fly in from far away and lock with a flash: equator, two meridians, ecliptic (23.44°), both tropics", "<b>An inner wireframe globe</b> appears at the centre", "<b>The sky is gathered</b>: 260 stars leave the background and settle on the celestial sphere", "<b>Held</b>: the sphere rests on a ring of light; ATLAS rises into place", "<b>Words</b> and <b>hand-off</b>"],
+  meta: "The most elegant and calm; reads as precise and trustworthy. The rings echo ATLAS's orbit rings.",
+  draw(g, t, E) { const vis = 1 - seg(t, this.trans, this.trans + .45); bg(g); stars(g, t, (.8 - .55 * seg(t, 4.2, 5.4)) * seg(t, 0, .8) * (1 - E.homeA));
+    const ca = (1 - seg(t, 3.0, 4.0)) * vis; if (ca > 0) { g.save(); g.lineWidth = 1; CONSTS.forEach((pts, c) => { const p = seg(t, .3 + c * .15, 1.3 + c * .15) * (pts.length - 1); g.strokeStyle = `rgba(${IN},${.45 * ca})`; g.beginPath(); for (let i = 0; i < pts.length - 1 && i < p; i++) { const q = Math.min(1, p - i); g.moveTo(...pts[i]); g.lineTo(lerp(pts[i][0], pts[i + 1][0], q), lerp(pts[i][1], pts[i + 1][1], q)); } g.stroke(); g.fillStyle = `rgba(220,235,255,${.9 * ca})`; pts.forEach(([x, y], i) => { if (i <= p) { g.beginPath(); g.arc(x, y, 1.8, 0, 6.283); g.fill(); } }); }); g.restore(); }
+    const k = seg(t, this.trans, this.end), R = 150, yaw = t * .22, x0 = lerp(CX, HOME.x, eio(k)), y0 = lerp(CY, HOME.y, eio(k)), Rk = lerp(R, HOME.r * 1.05, eio(k));
+    if (k > 0) reveal(g, E.homeA);
+    const sa = k > 0 ? 1 - E.homeA ** 2.2 : 1;
+    if (sa > 0) { g.save(); g.globalAlpha = sa;
+      // pedestal of light
+      const pa = seg(t, 5.2, 6.0) * (1 - k); if (pa > 0) { const py = y0 + Rk * 1.28, pg = g.createRadialGradient(x0, py, 0, x0, py, Rk * 1.5); pg.addColorStop(0, `rgba(${CY_},${.35 * pa})`); pg.addColorStop(1, "rgba(0,0,0,0)"); g.save(); g.translate(x0, py); g.scale(1, .18); g.translate(-x0, -py); g.fillStyle = pg; g.fillRect(x0 - Rk * 1.5, py - Rk * 1.5, Rk * 3, Rk * 3); g.restore(); g.strokeStyle = `rgba(${CY_},${.6 * pa})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x0, py, Rk * 1.05, Rk * .17, 0, 0, 6.283); g.stroke(); }
+      // inner globe
+      const ga = seg(t, 3.6, 4.3); if (ga > 0) { g.lineWidth = 1; for (let la = -60; la <= 60; la += 30) { const rr = Math.cos(la * Math.PI / 180) * .42, yy = Math.sin(la * Math.PI / 180) * .42; g.strokeStyle = `rgba(${CY_},${.35 * ga})`; g.beginPath(); for (let i = 0; i <= 48; i++) { const u = i / 48 * 6.283 * ga, p = proj3([Math.cos(u) * rr, yy, Math.sin(u) * rr], x0, y0, Rk, yaw); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke(); }
+        for (let m = 0; m < 6; m++) { g.beginPath(); for (let i = 0; i <= 40; i++) { const u = -Math.PI / 2 + i / 40 * Math.PI, ph = m / 6 * Math.PI, p = proj3([Math.cos(u) * Math.cos(ph) * .42, Math.sin(u) * .42, Math.cos(u) * Math.sin(ph) * .42], x0, y0, Rk, yaw); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke(); }
+        const cg = g.createRadialGradient(x0, y0, 0, x0, y0, Rk * .5); cg.addColorStop(0, `rgba(${CY_},${.35 * ga})`); cg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = cg; g.fillRect(x0 - Rk * .5, y0 - Rk * .5, Rk, Rk); }
+      // rings fly in and lock
+      RINGS.forEach((ring, i) => { const L = 1.8 + i * .4, a = seg(t, L - .9, L - .6); if (a <= 0) return; const ap = eo(seg(t, L - .9, L)), sc = 1 + 2.6 * (1 - ap), spin = (1 - ap) * 2.4 * (i % 2 ? 1 : -1), lockF = Math.exp(-Math.max(0, t - L) * 6) * (t >= L ? 1 : 0);
+        const pts = []; for (let q = 0; q <= 120; q++) { const v = ring.f(q / 120 * 6.283 + spin); pts.push(proj3([v[0] * sc, v[1] * sc, v[2] * sc], x0, y0, Rk, yaw + spin * .3)); }
+        for (const front of [false, true]) { g.strokeStyle = lockF > .05 ? `rgba(235,250,255,${(.5 + .5 * lockF) * a})` : `rgba(${ring.warm ? IN : CY_},${(front ? .75 : .3) * a})`; g.lineWidth = front ? 1.6 : 1; g.beginPath(); let on = false; for (const p of pts) { if ((p[2] > 0) === front) { on = false; continue; } on ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); on = true; } g.stroke(); }
+        if (ring.ticks && ap > .95) { g.strokeStyle = `rgba(${CY_},${.6 * a})`; g.lineWidth = 1; for (let q = 0; q < 36; q++) { const v = ring.f(q / 36 * 6.283), A1 = proj3(v, x0, y0, Rk, yaw), B1 = proj3(v.map((c) => c * (q % 3 ? 1.04 : 1.08)), x0, y0, Rk, yaw); if (A1[2] > 0) continue; g.beginPath(); g.moveTo(A1[0], A1[1]); g.lineTo(B1[0], B1[1]); g.stroke(); } }
+        if (lockF > .05) { const fp = pts[30], fg = g.createRadialGradient(fp[0], fp[1], 0, fp[0], fp[1], 40); fg.addColorStop(0, `rgba(235,250,255,${lockF})`); fg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = fg; g.fillRect(fp[0] - 40, fp[1] - 40, 80, 80); } });
+      // the sky is gathered
+      if (t > 4.2) { for (const s of SHELL) { const kk = eio(seg(t, 4.2 + s.d, 5.2 + s.d)), p = proj3(s.p, x0, y0, Rk, yaw), x = lerp(s.from[0], p[0], kk), y = lerp(s.from[1], p[1], kk); g.fillStyle = `rgba(${p[2] > 0 ? "130,160,220" : "235,248,255"},${(p[2] > 0 ? .4 : .95) * seg(t, 4.2, 4.5)})`; g.fillRect(x - 1, y - 1, p[2] > 0 ? 1.6 : 2.2, p[2] > 0 ? 1.6 : 2.2); } }
+      g.restore(); }
+    // identity: ATLAS rises
+    const wy = CY + R + 92, wa = seg(t, 5.8, 6.5) * vis; if (wa > 0) { g.save(); g.font = '700 56px Sora'; g.letterSpacing = lerp(48, 22, eo(seg(t, 5.8, 6.8))) + "px"; g.textAlign = "center"; g.textBaseline = "middle"; g.shadowColor = `rgba(${CY_},${.45 * wa})`; g.shadowBlur = 18; g.fillStyle = `rgba(255,255,255,${wa})`; g.fillText("ATLAS", W / 2, wy + 20 * (1 - eo(seg(t, 5.8, 6.6)))); g.restore();
+      g.save(); g.font = '400 15px Inter'; g.textAlign = "center"; g.fillStyle = `rgba(160,174,192,${seg(t, 6.4, 6.9) * vis})`; g.fillText("Your intelligent co-pilot", W / 2, wy + 46); g.restore(); }
+    words(g, E, CY + R + 190, vis);
+    if (E.reduced) reveal(g, E.homeA);
+  } };
+
+// ---------- concept 3: Command Uplink ----------
+const RECTS = [["NAVIGATION", 0, 31, 247, 828], ["WELCOME", 275, 100, 586, 206], ["ACTIVE PROJECTS", 881, 100, 197, 95], ["OPEN TASKS", 1094, 100, 198, 95], ["APPROVALS", 881, 211, 197, 95], ["BUDGET TODAY", 1094, 211, 198, 95], ["PROJECTS", 275, 327, 586, 287], ["USAGE THIS WEEK", 881, 327, 411, 287], ["TODAY", 275, 634, 327, 225], ["RECENT ACTIVITY", 621, 634, 412, 225], ["ACTIONS", 1053, 634, 239, 225]];
+function services() { return [["DATABASE", "SCHEMA 11 · OK", "ok", -2.55], ["ANTHROPIC", P.offline ? "OFFLINE MODE" : "KEY STORED", P.offline ? "warn" : "ok", -1.3], ["OPENROUTER", "NOT SET", "off", -.35], ["OLLAMA · LOCAL", "NOT RUNNING", "warn", .75], ["VOICE · LOCAL", "READY", "ok", 2.2]]; }
+const uplink = {
+  name: "Command Uplink", tag: "MISSION CONTROL COMES ONLINE", total: 16.4, trans: 15.1, end: 16.4, still: 7.6, ownChecks: true,
+  phases: [["System start", 0], ["The globe forms", 1.0], ["Uplinks", 2.6], ["Panels unfold", 4.4], ["Identity", 5.9], ["Created with love.", 7.0], ["Welcome", 11.3], ["Hand-off to Home", 15.1]],
+  short: [[.3, 1.2, .35], [2.6, 4.4, .7], [4.5, 6.2, .6], [6.1, 7.0, .35], [15.1, 16.4, .65]],
+  pitch: "A command centre powering up. A scan line reveals a hex grid, the start-up self-check types out, and a wireframe globe forms. Uplink arcs fire to each service ATLAS depends on and report their real state. Then holographic panels unfold from the centre into the exact positions of the Home cards, so the hand-off is seamless.",
+  beats: ["<b>System start</b>: scan line, hex grid, corner brackets; the self-check types out", "<b>Globe</b>: latitude and longitude lines draw in around a glowing core", "<b>Uplinks</b>: arcs to Database, Anthropic, OpenRouter, Ollama and Voice; each lands with its real status (not set, not running and offline shown as such)", "<b>Panels</b> unfold into the Home layout, labelled with the real card names", "<b>Identity</b>: ATLAS decodes; the words; the globe lands in the hero"],
+  meta: "The most informative and 'command centre'. Doubles as a visible health check of the setup.",
+  draw(g, t, E) { const vis = 1 - seg(t, this.trans, this.trans + .45); bg(g);
+    const sy = TB + (H - TB) * eo(seg(t, 0, .9)), ha = .07 * (1 - E.homeA); g.save(); g.beginPath(); g.rect(0, TB, W, sy - TB); g.clip(); const hs = 24, dx = hs * 1.732, dy = hs * 1.5; g.strokeStyle = `rgba(${CY_},${ha})`; g.lineWidth = 1; g.beginPath();
+    for (let row = 0, y = TB; y < H + hs; row++, y += dy) for (let x = (row % 2) * dx / 2; x < W + dx; x += dx) for (let q = 0; q < 6; q++) { const a = q * 1.047 + .5236; g[q ? "lineTo" : "moveTo"](x + Math.cos(a) * hs * .9, y + Math.sin(a) * hs * .9); } g.stroke(); g.restore();
+    if (t < 1.0) { g.fillStyle = `rgba(${CY_},.8)`; g.fillRect(0, sy - 1, W, 2); const sg = g.createLinearGradient(0, sy - 60, 0, sy); sg.addColorStop(0, "rgba(33,212,253,0)"); sg.addColorStop(1, "rgba(33,212,253,.12)"); g.fillStyle = sg; g.fillRect(0, sy - 60, W, 60); }
+    const ba = seg(t, .2, .7) * vis * (1 - E.homeA); if (ba > 0) { g.strokeStyle = `rgba(${CY_},${.7 * ba})`; g.lineWidth = 2; for (const [x, y, sx, sy2] of [[18, TB + 18, 1, 1], [W - 18, TB + 18, -1, 1], [18, H - 18, 1, -1], [W - 18, H - 18, -1, -1]]) { g.beginPath(); g.moveTo(x, y + sy2 * 34); g.lineTo(x, y); g.lineTo(x + sx * 34, y); g.stroke(); } }
+    // globe
+    const k = seg(t, this.trans, this.end), R = 120, dim = 1 - .55 * seg(t, 4.4, 5.2), gx = lerp(CX, HOME.x, eio(k)), gy = lerp(CY, HOME.y, eio(k)), gR = lerp(R, HOME.r, eio(k));
+    if (k > 0) reveal(g, E.homeA);
+    const ga = (k > 0 ? 1 - E.homeA ** 2.2 : 1) * (k > 0 ? 1 : dim);
+    if (ga > 0 && t > 1.0) { g.save(); g.globalAlpha = ga; const cg = g.createRadialGradient(gx, gy, 0, gx, gy, gR * 1.3); cg.addColorStop(0, `rgba(${CY_},.35)`); cg.addColorStop(.6, `rgba(${BL},.12)`); cg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = cg; g.fillRect(gx - gR * 1.3, gy - gR * 1.3, gR * 2.6, gR * 2.6);
+      g.lineWidth = 1; for (let i = 0; i < 7; i++) { const la = (-60 + i * 20) * Math.PI / 180, p = seg(t, 1.0 + i * .08, 1.6 + i * .08); if (p <= 0) continue; for (const front of [false, true]) { g.strokeStyle = `rgba(${CY_},${front ? .6 : .2})`; g.beginPath(); let on = false; for (let q = 0; q <= 60; q++) { const u = q / 60 * 6.283 * p, v = proj3([Math.cos(u) * Math.cos(la), Math.sin(la), Math.sin(u) * Math.cos(la)], gx, gy, gR, t * .3); if ((v[2] > 0) === front) { on = false; continue; } on ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1]); on = true; } g.stroke(); } }
+      const lp = seg(t, 1.6, 2.4); for (let m = 0; m < 12 * lp; m++) for (const front of [false, true]) { g.strokeStyle = `rgba(${CY_},${front ? .5 : .16})`; g.beginPath(); let on = false; for (let q = 0; q <= 40; q++) { const u = -Math.PI / 2 + q / 40 * Math.PI, ph = m / 12 * 6.283, v = proj3([Math.cos(u) * Math.cos(ph), Math.sin(u), Math.cos(u) * Math.sin(ph)], gx, gy, gR, t * .3); if ((v[2] > 0) === front) { on = false; continue; } on ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1]); on = true; } g.stroke(); }
+      g.restore(); }
+    // uplinks
+    const sa = vis * (1 - seg(t, 4.6, 5.4)); if (sa > 0 && t > 2.6) services().forEach(([name, st, kind, ang], i) => { const L = 2.6 + i * .32, nx = CX + Math.cos(ang) * 360, ny = CY + Math.sin(ang) * 205, sx = CX + Math.cos(ang) * R * .95, sy3 = CY + Math.sin(ang) * R * .7, mx = (sx + nx) / 2 + Math.cos(ang - 1.57) * 40, my = (sy3 + ny) / 2 - 70, p = eo(seg(t, L, L + .5));
+      const col = kind === "ok" ? CY_ : kind === "warn" ? "246,173,85" : "105,119,155", stopAt = kind === "warn" ? .72 : 1;
+      if (kind !== "off" && p > 0) { g.save(); g.strokeStyle = `rgba(${col},${.75 * sa})`; g.lineWidth = 1.6; if (kind === "warn") g.setLineDash([6, 5]); g.beginPath(); for (let q = 0; q <= 40 * Math.min(p, stopAt); q++) { const u = q / 40; const x = (1 - u) ** 2 * sx + 2 * (1 - u) * u * mx + u * u * nx, y = (1 - u) ** 2 * sy3 + 2 * (1 - u) * u * my + u * u * ny; q ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]);
+        const u = Math.min(p, stopAt), hx = (1 - u) ** 2 * sx + 2 * (1 - u) * u * mx + u * u * nx, hy = (1 - u) ** 2 * sy3 + 2 * (1 - u) * u * my + u * u * ny; if (p < stopAt) { const pg = g.createRadialGradient(hx, hy, 0, hx, hy, 12); pg.addColorStop(0, `rgba(235,250,255,${sa})`); pg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = pg; g.fillRect(hx - 12, hy - 12, 24, 24); } else if (kind === "warn") { g.strokeStyle = `rgba(246,173,85,${sa})`; g.lineWidth = 2; g.beginPath(); g.moveTo(hx - 5, hy - 5); g.lineTo(hx + 5, hy + 5); g.moveTo(hx + 5, hy - 5); g.lineTo(hx - 5, hy + 5); g.stroke(); } g.restore(); }
+      const land = kind === "off" ? seg(t, L, L + .3) : seg(t, L + .45, L + .6); if (land > 0) { const pulse = Math.exp(-Math.max(0, t - L - .5) * 4); g.save(); g.strokeStyle = `rgba(${col},${sa * land})`; g.lineWidth = 1.4; g.beginPath(); g.arc(nx, ny, 9, 0, 6.283); g.stroke(); if (kind === "ok") { g.beginPath(); g.arc(nx, ny, 9 + 14 * (1 - pulse), 0, 6.283); g.globalAlpha = pulse; g.stroke(); g.globalAlpha = 1; g.fillStyle = `rgba(${col},${sa})`; g.beginPath(); g.arc(nx, ny, 4, 0, 6.283); g.fill(); }
+        g.font = '600 11px "JetBrains Mono"'; g.letterSpacing = "2px"; g.textAlign = nx < CX ? "right" : "left"; const tx = nx + (nx < CX ? -18 : 18); g.fillStyle = `rgba(232,238,252,${sa * land})`; g.fillText(name, tx, ny - 2); g.font = '500 10px "JetBrains Mono"'; g.fillStyle = `rgba(${kind === "off" ? "160,174,192" : col},${sa * land})`; g.fillText(st, tx, ny + 13); g.restore(); } });
+    // self-check log
+    const la = vis * (1 - seg(t, 4.4, 5.0)) * (1 - E.homeA); if (la > 0) { g.save(); g.font = '600 11px "JetBrains Mono"'; g.letterSpacing = "3px"; g.fillStyle = `rgba(${CY_},${la})`; const hd = "ATLAS CO-PILOT · SELF-CHECK"; g.fillText(hd.slice(0, Math.ceil(hd.length * seg(t, .3, .9))), 40, TB + 60); g.letterSpacing = "0px";
+      const L = [["Database · schema 11 · integrity", "OK", 0], ["Projects · 3 active", "OK", 0], ["Tasks · 7 open · 1 late", "OK", 0], ["Voice · local engines", "READY", 0], P.offline ? ["Network · no connection", "OFFLINE MODE", 1] : ["Network", "ONLINE", 0]];
+      L.forEach(([a, b, bad], i) => { const ti = .8 + i * .3; if (t < ti) return; const y = TB + 88 + i * 20; g.font = '500 11px "JetBrains Mono"'; g.fillStyle = `rgba(160,174,192,${la})`; g.fillText(a, 40, y); g.textAlign = "right"; g.fillStyle = t > ti + .2 ? (bad ? `rgba(246,173,85,${la})` : `rgba(1,181,116,${la})`) : `rgba(160,174,192,${.6 * la})`; g.fillText(t > ti + .2 ? b : "…", 360, y); g.textAlign = "left"; }); g.restore(); }
+    // panels unfold into the Home layout
+    const ghost = seg(t, 5.6, 6.1) * (1 - seg(t, this.trans - .1, this.trans + .4)), pa = (1 - E.homeA) * (k > 0 ? 1 - seg(t, this.trans, this.trans + .7) * .6 : 1); if (t > 4.4 && pa > 0) RECTS.forEach(([lab, x, y, w, h], i) => { const p = eio(seg(t, 4.4 + i * .07, 5.0 + i * .07)); if (p <= 0) return; const rx = lerp(CX, x, p), ry = lerp(CY, y, p), rw = w * p, rh = h * p;
+      g.save(); g.globalAlpha = pa * (1 - .8 * ghost); g.fillStyle = "rgba(11,20,55,.5)"; g.fillRect(rx, ry, rw, rh); g.strokeStyle = `rgba(${CY_},${.7 - .3 * seg(t, 5.4, 6.2)})`; g.lineWidth = 1; g.strokeRect(rx + .5, ry + .5, rw - 1, rh - 1);
+      g.fillStyle = `rgba(${CY_},.9)`; for (const [cx2, cy2, sx, sy2] of [[rx, ry, 1, 1], [rx + rw, ry, -1, 1], [rx, ry + rh, 1, -1], [rx + rw, ry + rh, -1, -1]]) { g.fillRect(cx2 - (sx < 0 ? 10 : 0), cy2 - (sy2 < 0 ? 2 : 0), 10, 2); g.fillRect(cx2 - (sx < 0 ? 2 : 0), cy2 - (sy2 < 0 ? 10 : 0), 2, 10); }
+      if (p > .9) { g.font = '600 9.5px "JetBrains Mono"'; g.letterSpacing = "2px"; g.fillStyle = `rgba(${CY_},${seg(t, 5.0 + i * .07, 5.3 + i * .07)})`; g.fillText(lab, rx + 12, ry + 18); } g.restore(); });
+    decode(g, t, 6.0, CY + R + 92, vis); words(g, E, CY + R + 190, vis);
+    if (E.reduced) reveal(g, E.homeA);
+  } };
+const CON = { neural, sky, uplink };
+function bootLog(g, E, c) { if (c.ownChecks) return; const a = (1 - E.homeA) * (1 - seg(E.ct, c.trans, c.trans + .4)); if (a <= 0) return; const st = E.short ? [.15, .3, .2] : E.reduced ? [.2, .35, .2] : [1.2, .7, .4];
+  const L = [["Database · schema 11 · integrity", "OK", 0], ["Projects · 3 active · tasks 7", "OK", 0], ["Voice · local engines", "READY", 0], ["Providers · Anthropic key stored", "OK", 0], P.offline ? ["Network · no connection", "OFFLINE MODE", 1] : ["Network", "ONLINE", 0]];
+  g.save(); g.font = '500 11px "JetBrains Mono"'; L.forEach((ch, i) => { const ti = st[0] + i * st[1]; if (E.rt < ti) return; const done = E.rt > ti + st[2], y = H - 30 - (4 - i) * 18; g.fillStyle = `rgba(160,174,192,${.75 * a})`; g.fillText(ch[0], 24, y); g.fillStyle = done ? (ch[2] ? `rgba(246,173,85,${a})` : `rgba(1,181,116,${a})`) : `rgba(160,174,192,${.5 * a})`; g.fillText(done ? (ch[2] ? "! " : "✓ ") + ch[1] : "…", 310, y); }); g.restore(); }
+function titleBar(g, a) { if (a <= 0) return; g.save(); g.globalAlpha = a; g.fillStyle = "#1b1d24"; g.fillRect(0, 0, W, TB); g.strokeStyle = "#3b82f6"; g.lineWidth = 1.6; g.lineJoin = "round"; g.beginPath(); [[20, 6], [28, 23], [20, 19], [12, 23]].forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x, y)); g.closePath(); g.stroke();
+  g.fillStyle = "#e4e8f2"; g.font = '400 12.5px Inter'; g.fillText("ATLAS Co-Pilot", 36, TB / 2 + 4.5); g.strokeStyle = "#c9cfdb"; g.lineWidth = 1; const r = W - 23; g.beginPath(); g.moveTo(r - 6, TB / 2 - 6); g.lineTo(r + 6, TB / 2 + 6); g.moveTo(r + 6, TB / 2 - 6); g.lineTo(r - 6, TB / 2 + 6); g.stroke(); g.strokeRect(r - 52.5, TB / 2 - 5.5, 11, 11); g.beginPath(); g.moveTo(r - 98, TB / 2 + .5); g.lineTo(r - 88, TB / 2 + .5); g.stroke(); g.restore(); }
+// ---------- player ----------
+const cv = document.getElementById("cv"), g = cv.getContext("2d"), P = { concept: "neural", mode: "cine", offline: false, t: 0, playing: true };
+const MODES = [["cine", "Cinematic · first launch"], ["short", "Everyday · short"], ["reduced", "Reduced motion"]];
+const total = () => { const c = CON[P.concept]; return P.mode === "short" ? c.short.reduce((s, x) => s + x[2], 0) : P.mode === "reduced" ? 9.4 : c.total; };
+function conceptTime(t) { const c = CON[P.concept]; if (P.mode === "cine") return t; if (P.mode === "reduced") return c.still; let acc = 0; for (const [a, b, d] of c.short) { if (t <= acc + d) return a + (b - a) * ((t - acc) / d); acc += d; } return c.short[c.short.length - 1][1]; }
+const skipTo = () => { const c = CON[P.concept]; return P.mode === "cine" ? c.trans : P.mode === "short" ? total() - c.short[c.short.length - 1][2] : total() - 1; };
+const $ = (s) => document.querySelector(s);
+function draw() { const c = CON[P.concept], ct = conceptTime(P.t), E = { short: P.mode === "short", reduced: P.mode === "reduced", first: P.mode !== "short", rt: P.t, ct };
+  E.homeA = E.reduced ? seg(P.t, 8.5, 9.4) : seg(ct, c.trans + .5, c.end);
+  const k = cv.width / W; g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.shadowBlur = 0; g.textAlign = "left"; g.letterSpacing = "0px"; g.setLineDash([]);
+  c.draw(g, ct, E); bootLog(g, E, c); titleBar(g, 1 - E.homeA);
+  if (E.homeA < .05) { g.font = '400 11px Inter'; g.textAlign = "center"; g.fillStyle = "rgba(255,255,255,.3)"; g.fillText("Click or press Esc to skip", W / 2, H - 14); g.textAlign = "left"; }
+  const tw = E.reduced ? P.t + 6.6 : ct, ph = c.phases.reduce((acc, [n, s]) => ((E.reduced ? tw : ct) >= s ? n : acc), c.phases[0][0]);
+  $("#phase").textContent = E.reduced ? (tw < 7 ? "Still scene" : ph) : ph; $("#time").textContent = `${P.t.toFixed(1)} / ${total().toFixed(1)} s`; $("#scrub").max = total(); $("#scrub").value = P.t; }
+function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.width * d * H / W); draw(); }
+let last = performance.now();
+function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (P.playing) { P.t = Math.min(total(), P.t + dt); if (P.t >= total()) P.playing = false; $("#b-play").textContent = P.playing ? "Pause" : "Play"; } draw(); requestAnimationFrame(loop); }
+function ui() {
+  $("#c-concept").innerHTML = Object.entries(CON).map(([k, c]) => `<button aria-pressed="${P.concept === k}" data-c="${k}">${c.name}</button>`).join("");
+  $("#c-mode").innerHTML = MODES.map(([k, n]) => `<button aria-pressed="${P.mode === k}" data-m="${k}">${n}</button>`).join("");
+  $("#cards").innerHTML = Object.entries(CON).map(([k, c]) => `<div class="card" data-c="${k}" aria-current="${P.concept === k}"><div class="tag">${c.tag}</div><h3>${c.name}${c.rec ? '<span class="rec">RECOMMENDED</span>' : ""}</h3><p>${c.pitch}</p><ol>${c.beats.map((b) => `<li>${b}</li>`).join("")}</ol><div class="meta">${c.meta}<br>Cinematic ${c.total.toFixed(1)} s (including 8.1 s of reading time) · everyday ${c.short.reduce((s, x) => s + x[2], 0).toFixed(1)} s</div></div>`).join("");
+  $("#marks").innerHTML = P.mode === "cine" ? CON[P.concept].phases.map(([n, s]) => `<span style="left:${s / total() * 100}%" title="${n}">${s.toFixed(1)}</span>`).join("") : "";
+  document.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { P.concept = b.dataset.c; restart(); });
+  document.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { P.mode = b.dataset.m; restart(); });
+}
+function restart() { P.t = 0; P.playing = true; ui(); }
+const skip = () => { const s = skipTo(); if (P.t < s) { P.t = s; P.playing = true; } };
+$("#b-play").onclick = () => { if (P.t >= total()) P.t = 0; P.playing = !P.playing; };
+$("#b-replay").onclick = restart; $("#b-skip").onclick = skip; $("#win").onclick = skip;
+$("#scrub").oninput = (e) => { P.t = +e.target.value; P.playing = false; $("#b-play").textContent = "Play"; };
+$("#c-off").onchange = (e) => { P.offline = e.target.checked; restart(); };
+addEventListener("keydown", (e) => { if (["Escape", "Enter", " "].includes(e.key) && document.activeElement.tagName !== "INPUT") { e.preventDefault(); skip(); } });
+const q = new URLSearchParams(location.search); if (CON[q.get("concept")]) P.concept = q.get("concept"); if (q.get("mode")) P.mode = q.get("mode"); if (q.get("offline")) { P.offline = true; $("#c-off").checked = true; }
+if (matchMedia("(prefers-reduced-motion: reduce)").matches && !q.get("mode")) P.mode = "reduced";
+ui(); if (q.get("t")) { P.t = +q.get("t"); P.playing = false; }
+new ResizeObserver(size).observe(cv); size(); requestAnimationFrame(loop);
+})();
+</script>

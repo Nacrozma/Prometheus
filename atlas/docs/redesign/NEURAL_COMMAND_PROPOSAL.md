@@ -269,3 +269,43 @@ reduced motion. The prototype contains no app code; sample data follows the shap
 | ![home-light](prototypes/shots/atlas-home-light.jpg) | `home-light` |
 | ![companion-light](prototypes/shots/atlas-companion-light.jpg) | `companion-light` |
 | ![home-compact](prototypes/shots/atlas-home-compact.jpg) | `home-compact` |
+
+## 9. Start-up sequence concepts (2026-12-03, awaiting the owner's choice)
+
+The owner asked for a big, eye-catching start-up. The interactive mockup is `prototypes/atlas-boot.html`. It plays each
+concept in the real window with the title bar, the start-up checks and the hand-off to Home. It has three versions:
+Cinematic, Everyday and Reduced motion. A "No network at start" switch shows the offline path.
+
+The cinematic version replaces today's first-launch introduction (`features/first-launch`). It keeps
+"Created with love." and "Welcome. I'm Atlas. It's good to finally meet you." exactly as written, with the same reading
+time (4.3 s and 3.8 s).
+
+| Concept | Story | Cinematic | Everyday |
+|---|---|---|---|
+| **Neural Genesis** (recommended) | One neuron pulses. Synapses branch across the window with signals racing along them. Every branch tip is pulled into the neural core. Its rings snap on, a hex wave runs out, and ATLAS decodes letter by letter. | 16.4 s | 2.7 s |
+| **Holding the Sky** | Constellations draw in. The rings of an armillary sphere (equator, meridians, the ecliptic at 23.44°, both tropics) fly in and lock one by one. The stars are gathered onto the sphere, which rests on a ring of light. | 16.4 s | 2.6 s |
+| **Command Uplink** | A scan line, a hex grid and the self-check. A wireframe globe forms and uplink arcs report each service's real state (not set, not running and offline shown as such). Holographic panels unfold into the exact Home card positions. | 16.4 s | 2.7 s |
+
+![Neural Genesis synapses](prototypes/shots/boot/boot-neural-synapses.jpg)
+![Holding the Sky](prototypes/shots/boot/boot-sky-held.jpg)
+![Command Uplink, offline](prototypes/shots/boot/boot-uplink-offline.jpg)
+
+More stills are in `prototypes/shots/boot/`.
+
+**Rules for every concept:**
+* **When it plays:**
+  * Cinematic plays on the first launch, once after a major update, and from Settings.
+  * Everyday (new, about 2.6–2.7 s, no words except the name) plays on normal launches and can be switched off.
+  * It does not play when ATLAS is restored from the tray or opened with the shortcut.
+  * Reduced motion shows the settled scene, the words with their full reading time, then a fade.
+* **It never delays start-up:**
+  * Data loads underneath.
+  * Click, Esc, Space or Enter skips. Skipping the first-launch introduction still counts as seen.
+  * The core lands exactly on the Home hero core.
+* **The check lines come from the start-up self-check.** Nothing is called just to decorate the intro: "key stored" means a key is in the vault, not that a provider was contacted.
+* **Implementation:**
+  * WebGL in the existing React overlay with a canvas 2D fallback;
+  * `sequence.ts` stays the pure, tested phase model;
+  * no shared code or assets with Prometheus;
+  * 60 fps at 1600×1000, measured on a real Windows PC.
+* **Measured in the mockup:** 16.7 ms median frame at 1320×860 in this container's software renderer. Command Uplink has occasional 33 ms frames from its full-window hex grid, which the implementation should cache.

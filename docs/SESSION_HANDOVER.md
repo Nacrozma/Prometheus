@@ -137,3 +137,7 @@ in `prototypes/shots/`). Next: owner sign-off on v2, then implement per §5, one
 2026-12-03: owner called both v2 prototypes beautiful; Prometheus revised (living layered sun, futuristic ORBIT command
 space; proposal §8.1), then a 3D ORBIT pass at the owner's request for more spectacle (§8.2, incl. frame-time
 measurements), artifact version 4. ATLAS v2 unchanged.
+Start-up sequence concepts for both apps (owner request "huge, extravagant"): `docs/redesign/prototypes/prometheus-boot.html`
+(Stellar Genesis / Stolen Fire / Dyson Ignition) and `atlas/docs/redesign/prototypes/atlas-boot.html` (Neural Genesis /
+Holding the Sky / Command Uplink), each with cinematic, everyday and reduced versions; §9 of each proposal. Next: owner
+picks one concept per app; implement only after the UI redesign sign-off.

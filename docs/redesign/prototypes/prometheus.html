@@ -420,7 +420,6 @@ function drawSun(g, cx, cy, R, t, st, holder, dt, maxR) {
   }
   g.restore();
 }
-// ---------- ORBIT scene: deep space, perspective grid, plan phases on tilted orbits, radar sweep, HUD rings ----------
 // ---------- 3D helpers: a perspective camera in sun-radius units, a geodesic lattice, dipole field lines ----------
 const n3 = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 const cam = (cx, cy, s, yaw, pitch, D) => { const cY = Math.cos(yaw), sY = Math.sin(yaw), cP = Math.cos(pitch), sP = Math.sin(pitch);
