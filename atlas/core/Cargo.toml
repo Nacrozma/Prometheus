@@ -44,3 +44,7 @@ tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "test-util"] }
 wiremock = "0.6.5"
 atlas-core = { path = ".", features = ["test-support"] }
+
+# killpg for stopping a Forge command's process group (see forge/runner.rs: never shell out to `kill`).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

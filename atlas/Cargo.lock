@@ -267,6 +267,7 @@ dependencies = [
  "hmac",
  "jsonschema",
  "keyring",
+ "libc",
  "lopdf",
  "quick-xml",
  "regex",

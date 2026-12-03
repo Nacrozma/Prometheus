@@ -265,10 +265,22 @@ pub fn parse_tests(output: &str) -> Option<TestSummary> {
     None
 }
 
+/// Stop the child and everything it started: the child leads its own process group, so signal the group.
+///
+/// Signals directly with killpg. It must never shell out to `kill`: procps-ng 4.0.4 (Ubuntu 24.04) misreads
+/// `kill -KILL -<pgid>`, keeping only the first digit, so a group id starting with 1 became `kill(-1)`, which
+/// kills every process the user owns (it took down the whole desktop session, and the CI runner).
 #[cfg(unix)]
 fn kill_tree(pid: u32) {
-    // The child leads its own process group; signal the whole group.
-    let _ = std::process::Command::new("kill").args(["-KILL", &format!("-{pid}")]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    // Never group 0 (our own) or 1 (init's); a child's pid is neither.
+    let Ok(pgid) = libc::pid_t::try_from(pid) else { return };
+    if pgid <= 1 {
+        return;
+    }
+    // SAFETY: killpg only sends a signal; pgid is the process group the child was started in (process_group(0)).
+    unsafe {
+        libc::killpg(pgid, libc::SIGKILL);
+    }
 }
 
 #[cfg(windows)]
@@ -431,5 +443,46 @@ mod tests {
         assert_eq!(r.status, "timed_out");
         assert!(r.duration_ms < 5000);
         assert!(run(RunSpec { argv: &v(&["definitely-not-a-program-xyz"]), cwd: dir.path(), timeout: Duration::from_secs(1), max_output: 10, extra_env: &[] }, &c).await.is_err());
+    }
+
+    /// Stopping a command kills its whole process group and nothing else. Regression: the old `kill -KILL -<pgid>`
+    /// call was misread by procps-ng 4.0.4 as `kill(-1)` and killed every process of the user, this test included.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn stopping_a_command_kills_its_group_and_nothing_else() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut bystander = std::process::Command::new("sleep").arg("30").spawn().unwrap();
+        let pidfile = dir.path().join("grandchild.pid");
+        let script = format!("sleep 30 & echo $! > {}; wait", pidfile.display());
+        let argv = v(&["sh", "-c", &script]);
+
+        // Timed out.
+        let c = CancellationToken::new();
+        let r = run(RunSpec { argv: &argv, cwd: dir.path(), timeout: Duration::from_millis(400), max_output: 1000, extra_env: &[] }, &c).await.unwrap();
+        assert_eq!(r.status, "timed_out");
+        let grandchild: u32 = std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap();
+        // Cancelled.
+        std::fs::remove_file(&pidfile).unwrap();
+        let c = CancellationToken::new();
+        let c2 = c.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(400)).await;
+            c2.cancel();
+        });
+        let r = run(RunSpec { argv: &argv, cwd: dir.path(), timeout: Duration::from_secs(20), max_output: 1000, extra_env: &[] }, &c).await.unwrap();
+        assert_eq!(r.status, "cancelled");
+        let grandchild2: u32 = std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap();
+
+        // The commands' own children are gone (or only waiting to be reaped)...
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        for gc in [grandchild, grandchild2] {
+            let state = std::fs::read_to_string(format!("/proc/{gc}/stat")).ok();
+            let alive = state.as_deref().and_then(|s| s.rsplit(')').next()).map(|s| !s.trim_start().starts_with('Z')).unwrap_or(false);
+            assert!(!alive || !cfg!(target_os = "linux"), "the command's child {gc} survived");
+        }
+        // ...and a process outside the group is untouched.
+        assert!(bystander.try_wait().unwrap().is_none(), "a process outside the command's group was killed");
+        bystander.kill().unwrap();
+        let _ = bystander.wait();
     }
 }
