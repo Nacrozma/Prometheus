@@ -135,4 +135,5 @@ Owner approved the direction with decisions and refinements (recorded in §7 of 
 prototypes: `atlas/docs/redesign/prototypes/atlas.html`, `docs/redesign/prototypes/prometheus.html` (+ JPEG galleries
 in `prototypes/shots/`). Next: owner sign-off on v2, then implement per §5, one commit per screen or component group.
 2026-12-03: owner called both v2 prototypes beautiful; Prometheus revised (living layered sun, futuristic ORBIT command
-space; proposal §8.1), artifact version 3. ATLAS v2 unchanged.
+space; proposal §8.1), then a 3D ORBIT pass at the owner's request for more spectacle (§8.2, incl. frame-time
+measurements), artifact version 4. ATLAS v2 unchanged.

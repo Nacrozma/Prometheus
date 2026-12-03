@@ -235,6 +235,8 @@ reduced motion. The prototype contains no app code; sample data follows the shap
 | ![orbit-active](prototypes/shots/prometheus-orbit-active.jpg) | `orbit-active` (an approval is waiting; BUILD running) |
 | ![orbit-error](prototypes/shots/prometheus-orbit-error.jpg) | `orbit-error` (model offline) |
 | ![orbit-1024x700](prototypes/shots/prometheus-orbit-1024x700.jpg) | `orbit-1024x700` |
+| ![orbit-spectacular](prototypes/shots/prometheus-orbit-spectacular.jpg) | `orbit-spectacular` (Spectacular motion) |
+| ![orbit-1600x1000](prototypes/shots/prometheus-orbit-1600x1000.jpg) | `orbit-1600x1000` (Spectacular) |
 | ![lab](prototypes/shots/prometheus-lab.jpg) | `lab` |
 | ![sim](prototypes/shots/prometheus-sim.jpg) | `sim` |
 | ![exp](prototypes/shots/prometheus-exp.jpg) | `exp` |
@@ -288,3 +290,35 @@ Owner feedback on v2: the sun should feel more complex and alive, and ORBIT more
   * curved data links from the Build node to Live activity and from the core to Approvals. Packets travel along these links only while work actually runs.
 
   On narrow windows the stage track keeps only the current stage's label. ORBIT is still the one screen where Spectacular motion applies.
+
+### 8.2 Revision 2026-12-03 (second pass): a 3D ORBIT
+
+Owner request: more complex, futuristic, sci-fi and spectacular.
+
+* **ORBIT is now a 3D scene with a slowly drifting perspective camera.** Around the sun:
+  * a rotating geodesic containment lattice swept by a scanning beam;
+  * flowing magnetic field lines;
+  * a 3D solar wind;
+  * the plan phases as shaded planets lit from the sun. Each phase's **moons are its plan steps, lit when done**, so the scene shows real progress (Understand 2/2, Build 1/2, Verify 0/1, Release 0/1).
+* **The current phase has a targeting reticle and a callout** stating its real status (for example "drag.py · waiting for your approval").
+* **Also added:**
+  * sonar rings across the floor, the sun's reflection on the floor, a galaxy band;
+  * a third HUD ring around the core;
+  * true scene readouts: camera azimuth and elevation, and time since the screen opened.
+* **Opening ORBIT plays a start-up sequence:** the grid draws in, the orbits expand, the lattice builds, a shockwave passes, and the core state types out.
+* **Panels:**
+  * light traces run along their edges, and each has a corner bracket;
+  * status lights follow real state: amber and blinking only while an approval waits;
+  * Live activity now shows the last five test runs.
+* **Spectacular only:** polar jets, an anamorphic lens streak with flare ghosts, colour fringing and film grain. The camera keeps orbiting.
+* **Home sun:** gains magnetic loops and a thin orbit.
+* **Sun everywhere:**
+  * it breathes;
+  * it has a hot core and a dark filament;
+  * plasma bursts (coronal mass ejections) appear only while the active state is shown.
+* **Honesty fixes to the sample data:** plan telemetry now says 3 of 6 steps done, matching the plan panel. In the active state the mission is described as waiting for approval rather than running, and only the approval link carries moving packets.
+* **Reduced motion:** a single still frame, no start-up sequence. High contrast drops nebulae, lens effects and grain.
+* **Performance** (headless Chromium in this container, software rendering, no GPU; a real GPU will be faster). Balanced ORBIT at 1320×860 holds a 16.7 ms median frame (60 fps). Spectacular at 1600×1000 has a 33 ms median frame.
+  * Measured costs: a backdrop blur behind the panels over the moving canvas, and a blended full-screen grain, dominated the frame time.
+  * The blur was removed, the grain is a static, unblended layer, the static space background is cached, wind strokes are batched, and the scene's pixel ratio is capped at 1.5.
+  * The implementation will need the same budget checks on a real Windows PC.
