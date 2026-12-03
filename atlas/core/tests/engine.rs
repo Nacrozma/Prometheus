@@ -450,7 +450,11 @@ async fn send_in(h: &Harness, conv: &str, text: &str, approve: Option<bool>) -> 
         atlas.send_message(TurnParams { conversation_id: conv, text, ..Default::default() }, Box::new(move |e| e2.lock().unwrap().push(e))).await
     });
     if let Some(ok) = approve {
-        for _ in 0..200 {
+        // Wait for the approval request as long as the turn is running (bounded). It used to give up after 4 s,
+        // but the steps before it can run real commands (a Python test run), which take longer than that on a
+        // cold Windows runner; the request then expired unanswered (ATLAS 1.1.0 release run 47165472845).
+        let deadline = std::time::Instant::now() + Duration::from_secs(50);
+        while !handle.is_finished() && std::time::Instant::now() < deadline {
             if let Some(a) = h.atlas.pending_approvals().unwrap().first() {
                 h.atlas.decide_approval(&a.id, ok).unwrap();
                 break;
