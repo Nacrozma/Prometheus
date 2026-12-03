@@ -170,8 +170,13 @@ note on the Windows workflow trigger corrected); `5df6fad` killpg fix.
 * e2e: the Windows job did not see the everyday start-up after a reload; most likely the Windows Server runner
   reports reduced motion (then it correctly does not play). Not confirmed (artifact download host is blocked here);
   `e54b40d` logs `# start-up environment: prefers-reduced-motion=… visible=…` and asserts the rule that applies.
-* **Next action:** check atlas.yml runs for `5df6fad`/`e54b40d` (Ubuntu build should now finish `cargo test`; read the
-  e2e log line above on Windows). Then wait for the owner's sun review. Only after both: version bumps (Prometheus
+* **CI after the fixes:** atlas.yml run 47158358989 (`e54b40d`) all five jobs green. Ubuntu `cargo test --workspace`
+  passed in 3 min 52 s (2 min 47 s on `5df6fad`), the first time since November; the Ubuntu runner reports
+  `prefers-reduced-motion=false visible=true` and the everyday start-up played and ended. The Windows e2e passed with the
+  new rule (whether it saw reduced motion is in that job's log line). Ubuntu e2e attempt 1 failed once in the specialists
+  test ("Planner finished its part." not shown within 10 s after the mission completed) and passed on re-run: **intermittent,
+  not fixed**; it passed in every other recent run.
+* **Next action:** wait for the owner's sun review. Only after both: version bumps (Prometheus
   `app/__init__.py`, `prometheus-desktop.yml` APP_VERSION + release-notes link/title, `packaging/prometheus.iss`
   comment; ATLAS `package.json`, `src-tauri/tauri.conf.json`, workspace `Cargo.toml`), release notes
   (`docs/RELEASE_NOTES_2.7.0.md`, `atlas/docs/releases/ATLAS_1.1.0.md`), `atlas-release` publish:false then true.
