@@ -232,6 +232,9 @@ reduced motion. The prototype contains no app code; sample data follows the shap
 | ![home](prototypes/shots/prometheus-home.jpg) | `home` |
 | ![chat](prototypes/shots/prometheus-chat.jpg) | `chat` |
 | ![orbit](prototypes/shots/prometheus-orbit.jpg) | `orbit` |
+| ![orbit-active](prototypes/shots/prometheus-orbit-active.jpg) | `orbit-active` (an approval is waiting; BUILD running) |
+| ![orbit-error](prototypes/shots/prometheus-orbit-error.jpg) | `orbit-error` (model offline) |
+| ![orbit-1024x700](prototypes/shots/prometheus-orbit-1024x700.jpg) | `orbit-1024x700` |
 | ![lab](prototypes/shots/prometheus-lab.jpg) | `lab` |
 | ![sim](prototypes/shots/prometheus-sim.jpg) | `sim` |
 | ![exp](prototypes/shots/prometheus-exp.jpg) | `exp` |
@@ -261,3 +264,27 @@ reduced motion. The prototype contains no app code; sample data follows the shap
 | ![home-highcontrast](prototypes/shots/prometheus-home-highcontrast.jpg) | `home-highcontrast` |
 | ![lab-highcontrast](prototypes/shots/prometheus-lab-highcontrast.jpg) | `lab-highcontrast` |
 | ![home-compact](prototypes/shots/prometheus-home-compact.jpg) | `home-compact` |
+
+### 8.1 Revision 2026-12-03: a living sun and a futuristic ORBIT
+
+Owner feedback on v2: the sun should feel more complex and alive, and ORBIT more futuristic.
+
+* **Sun** (Home hero, ORBIT core, Companion header, sidebar). Layered and animated:
+  * three corona flame layers built from noise;
+  * curved streamers;
+  * prominence arches;
+  * a granulated surface that drifts as the sun rotates, with limb darkening;
+  * sunspots with umbra, penumbra and faculae, crossing the disc;
+  * a chromosphere rim;
+  * particles streaming outward.
+
+  The sun runs faster, brighter and with small flares only while real work runs (active state). It dims to red when the model is offline. It draws one still frame under reduced motion. In the app this guides the existing GLSL shader in `gui_orb.py`; it is not a second renderer.
+* **ORBIT** is now a solar command space:
+  * deep space with parallax stars and a perspective grid floor up to a lit horizon;
+  * the project plan's real phases (Understand, Build, Verify, Release) on tilted orbits around the sun, with done, current and open styles;
+  * a radar sweep and rotating HUD rings around the core;
+  * chamfered holographic panels (plan, approvals, live activity, next steps) with scanlines and a materialise entrance;
+  * the stage track and plan telemetry;
+  * curved data links from the Build node to Live activity and from the core to Approvals. Packets travel along these links only while work actually runs.
+
+  On narrow windows the stage track keeps only the current stage's label. ORBIT is still the one screen where Spectacular motion applies.

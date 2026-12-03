@@ -119,7 +119,26 @@ pre{font:12px/1.55 "JetBrains Mono",monospace;background:#0c0b0e;border:1px soli
 .tabs span{padding:7px 14px;font-size:12.5px;color:var(--ink3);border-radius:8px 8px 0 0;display:flex;gap:8px;align-items:center}
 .tabs span.on{color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-bottom-color:var(--panel);margin-bottom:-1px}
 .tabs span.on::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--gold)}
-.loading .card>*{visibility:hidden}
+.orbstage{container:orb/inline-size;position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--warm);height:640px;background:#040305}
+.orbstage canvas#orbitScene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;z-index:2;display:flex;gap:8px;align-items:center}
+.hud.tl{left:16px;top:14px}.hud.tc{right:18px;top:20px;font-size:10.5px;letter-spacing:.14em;color:var(--ink3);white-space:nowrap}
+.hud.tc em{font-style:normal}@container orb (max-width:900px){.hud.tc .st:not(.c) em{display:none}.hud.tc .sep{width:12px}}.hud.tc .st.d{color:var(--champ)}.hud.tc .st.c{color:var(--gold);text-shadow:0 0 10px rgba(244,181,44,.6)}.hud.tc .sep{width:22px;height:1px;background:var(--warm)}
+.hud.tm{right:18px;top:40px;font-size:10.5px;letter-spacing:.14em;color:var(--champ);white-space:nowrap}
+.hud.bl{left:16px;bottom:14px}.hud.br{right:16px;bottom:14px}
+.holo{position:absolute;z-index:2;width:min(25%,290px);min-width:210px;padding:11px 14px 12px;background:linear-gradient(160deg,rgba(40,26,8,.78),rgba(10,8,7,.7));border:1px solid rgba(244,181,44,.5);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);backdrop-filter:blur(5px);animation:mat .7s cubic-bezier(.2,.8,.2,1) both}
+.holo::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,210,140,.035) 0 1px,transparent 1px 3px);animation:scan 6s linear infinite}
+.holo::before{content:"";position:absolute;left:0;top:0;width:20px;height:20px;background:linear-gradient(135deg,#F4B52C 0 2px,transparent 2px) ;opacity:.9}
+#pAppr{animation-delay:.12s}#pAct{animation-delay:.24s}#pNext{animation-delay:.36s}
+@keyframes mat{from{opacity:0;transform:translateY(6px) scale(.97);filter:brightness(2.2)}to{opacity:1;transform:none;filter:none}}
+@keyframes scan{to{background-position:0 60px}}
+.hh{display:flex;gap:8px;align-items:baseline;margin-bottom:8px;border-bottom:1px solid rgba(244,181,44,.22);padding-bottom:6px}
+.hh .mono{font-size:9.5px;color:var(--amber);letter-spacing:.14em}.hh b{font:700 11.5px Inter;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+.hr{display:grid;grid-template-columns:78px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;padding:3px 0}.hr .mono.ok{color:var(--ok)}
+.hb{height:4px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}.hb i{display:block;height:100%;background:linear-gradient(90deg,#FFC24A,#FF8A24)}
+.hl{font-size:12px;padding:3px 0;color:var(--ink2)}.hl.mono{font-size:11px}
+.hc .holo{background:#000;border-color:#FFD25A;backdrop-filter:none}.hc .holo::after{display:none}
+.loading .card>*,.loading .holo>*{visibility:hidden}
 .loading .card::after{content:"";position:absolute;inset:16px 18px;border-radius:8px;background:linear-gradient(100deg,transparent 30%,rgba(255,220,160,.07) 50%,transparent 70%),repeating-linear-gradient(180deg,rgba(255,220,160,.05) 0 13px,transparent 13px 24px);background-size:300% 100%,100% 100%;animation:sh 1.5s linear infinite}
 @keyframes sh{to{background-position:-150% 0,0 0}}
 .enter>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
@@ -220,7 +239,7 @@ const SCR = {
 home() {
   const hero = `<div class="card warm" style="grid-column:1/-1;padding:0;overflow:hidden;min-height:250px">
     <svg viewBox="0 0 1000 260" preserveAspectRatio="xMidYMax slice" style="position:absolute;inset:0;width:100%;height:100%"><defs><radialGradient id="pl" cx=".5" cy="1.9" r="1.35"><stop offset=".72" stop-color="#0b0a0c"/><stop offset=".745" stop-color="#3b2208"/><stop offset=".76" stop-color="#ffb347" stop-opacity=".9"/><stop offset=".8" stop-color="#ff8a24" stop-opacity=".25"/><stop offset="1" stop-color="#ff8a24" stop-opacity="0"/></radialGradient><radialGradient id="flare" cx=".66" cy=".5" r=".3"><stop offset="0" stop-color="#fff1c4" stop-opacity=".9"/><stop offset=".25" stop-color="#ffb347" stop-opacity=".35"/><stop offset="1" stop-color="#ff8a24" stop-opacity="0"/></radialGradient></defs><rect width="1000" height="260" fill="#0a090b"/>${[...Array(70)].map((_, i) => { let s = (i * 7919) % 997; return `<circle cx="${(s * 13) % 1000}" cy="${(s * 7) % 170}" r="${(s % 3) * .4 + .3}" fill="#fff" opacity="${(s % 5) / 8 + .1}"/>`; }).join("")}<rect width="1000" height="260" fill="url(#pl)"/><ellipse cx="660" cy="214" rx="300" ry="60" fill="url(#flare)"/></svg>
-    <div style="position:relative;display:flex;gap:22px;align-items:center;padding:24px 28px"><canvas id="sun" width="300" height="300" style="width:150px;height:150px;flex:none"></canvas><div style="flex:1"><div style="font:600 34px/1.1 Inter;letter-spacing:-.01em">Good afternoon.</div><div class="mut" style="font-size:17px;margin:6px 0 16px">What shall we engineer today?</div>
+    <div style="position:relative;display:flex;gap:22px;align-items:center;padding:24px 28px"><canvas id="sun" width="400" height="400" style="width:180px;height:180px;flex:none;margin:-14px 0"></canvas><div style="flex:1"><div style="font:600 34px/1.1 Inter;letter-spacing:-.01em">Good afternoon.</div><div class="mut" style="font-size:17px;margin:6px 0 16px">What shall we engineer today?</div>
     <div style="display:flex;align-items:center;gap:10px;max-width:640px;padding:6px 6px 6px 14px;border-radius:12px;background:rgba(10,9,11,.75);border:1px solid var(--warm)"><span class="mut" style="flex:1;font-size:14px">Ask Prometheus anything…</span><span class="btn p sm2">${ic("send")}Ask</span></div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${["Plan", "Calculate", "Review a project", "Remember"].map((x) => `<span class="btn o sm2">${x}</span>`).join("")}</div></div>
     <div class="hide-m" style="align-self:flex-start"><span class="chip ${A() ? "gold" : S.state === "error" ? "err" : "ok"}">● ${A() ? "Working: truss model" : S.state === "error" ? "Ollama not running" : "Idle"}</span></div></div></div>`;
@@ -260,7 +279,20 @@ chat() {
   return `<div class="g enter c3" style="grid-template-columns:250px minmax(0,1fr);align-items:start">${card(`${ic("chat")}<h3>Conversations</h3>`, E() ? `<p class="sm">No conversations yet.</p>` : ["Delta-v for a 311 s stage", "rocket-sim: add drag", "Fatigue of the bracket", "Plan the next step"].map((t, i) => `<div style="padding:9px 10px;border-radius:9px;${i === 0 ? "background:var(--raised);box-shadow:inset 3px 0 0 var(--gold)" : ""}"><b style="font-size:13px;font-weight:${i ? 500 : 600}">${t}</b></div>`).join(""))}
   ${card(`<canvas id="sun2" width="64" height="64" style="width:28px;height:28px"></canvas><h3 style="color:var(--ink);letter-spacing:0;text-transform:none;font-size:15px">Delta-v for a 311 s stage</h3><span class="r chip ${A() ? "gold" : "ok"}">${A() ? "Thinking" : "Ready"} · ollama · llama3.2</span>`, E() ? empty("chat", "Ask Prometheus anything", "Plan, calculate, review a project or remember something. Tools ask before they change anything.", "") : `<div style="display:flex;flex-direction:column;gap:12px"><div style="align-self:flex-end;max-width:70%;padding:11px 15px;border-radius:14px 14px 4px 14px;background:rgba(244,181,44,.14);border:1px solid var(--warm)">What delta-v does a stage with Isp 311 s and a mass ratio of 4 give?</div><div class="mono sm">▸ engineering.calculate · rocket_equation · 3 ms <span class="chip ok">done</span></div><div style="max-width:86%;padding:13px 15px;border-radius:14px 14px 14px 4px;background:var(--raised);border:1px solid var(--edge)" class="${A() ? "" : ""}">Using the rocket equation, Δv = Isp · g₀ · ln(m₀/m_f) = 311 × 9.807 × ln 4 ≈ <b class="mono">4.23 km/s</b> (ideal, no gravity or drag losses).${A() ? `<span style="color:var(--gold)"> ▍</span>` : ""}</div></div><div style="display:flex;align-items:center;gap:10px;margin-top:14px;padding:7px 7px 7px 14px;border-radius:12px;background:var(--raised);border:1px solid var(--warm)"><span class="mut" style="flex:1">${S.state === "offline" ? "Offline: the local model still answers" : "Ask Prometheus anything…"}</span><span class="ib" style="width:32px;height:32px">${ic("mic")}</span><span class="btn p sm2">${A() ? "Stop" : "Send"}</span></div>`, `style="min-height:520px"`)}</div>`;
 },
-orbit() { return `<div class="g enter">${card(`${ic("orbit")}<h3>ORBIT</h3><span class="r">rocket-sim · Design</span>`, `<div style="height:440px;border-radius:12px;overflow:hidden;position:relative;background:radial-gradient(420px 300px at 50% 50%,rgba(255,138,36,.18),transparent 70%),#070608"><canvas id="sun" width="520" height="520" style="position:absolute;left:50%;top:50%;width:260px;height:260px;transform:translate(-50%,-50%)"></canvas>${[["Plan", "4 phases · 9 steps", "5%", "8%"], ["Approvals", "1 change waiting", "70%", "8%"], ["Activity", "Builder · tests 9/10", "5%", "68%"], ["Structure", "drag → trajectory → tests", "70%", "68%"]].map(([t, s, x, y]) => `<div class="card warm" style="position:absolute;left:${x};top:${y};width:25%;padding:11px 13px"><b style="font-size:13px">${t}</b><div class="sm">${s}</div></div>`).join("")}</div><p class="sm" style="margin-top:8px">ORBIT keeps its solar universe; spectacular motion belongs here.</p>`)}</div>`; },
+orbit() {
+  const live = A(), holo = (id, t, code, body, pos) => `<div class="holo" id="${id}" style="${pos}"><div class="hh"><span class="mono">${code}</span><b>${t}</b></div>${body}</div>`;
+  const ph = (n, d, s, c) => `<div class="hr"><span class="mono">${n}</span><span class="hb"><i style="width:${d}%"></i></span><span class="mono ${c}">${s}</span></div>`;
+  return `<div class="orbstage enter" id="orbStage"><canvas id="orbitScene"></canvas>
+  <div class="hud tl"><span class="seg"><span class="on">Command</span><span>Design</span><span>Operations</span><span>Intelligence</span></span></div>
+  <div class="hud tc mono">${[["OVERVIEW", "d"], ["PLAN", "d"], ["BUILD", "c"], ["REVIEW", ""], ["COMPLETE", ""]].map(([x, c]) => `<span class="st ${c}">${c === "d" ? "✓ " : c === "c" ? "● " : "○ "}<em>${x}</em></span>`).join('<span class="sep"></span>')}</div>
+  <div class="hud tm mono">ROCKET-SIM · PLAN v2 · 6 STEPS · 2 DONE · ${live ? '<span style="color:var(--warn)">1 APPROVAL</span>' : "0 WAITING"}</div>
+  ${holo("pPlan", "Project plan", "PNL-01", ph("Understand", 100, "2/2", "ok") + ph("Build", 50, "1/2", "") + ph("Verify", 0, "0/1", "") + ph("Release", 0, "0/1", ""), "left:16px;top:58px")}
+  ${holo("pAppr", "Approvals", "PNL-02", live ? `<div class="sm" style="color:var(--ink)"><b>forge.edit_file</b> · drag.py</div><div class="sm">+1 −1 lines · reversible from the change log</div><div style="display:flex;gap:6px;margin-top:8px"><span class="btn sm2">Decline</span><span class="btn p sm2">Approve</span></div>` : `<div class="sm">Nothing is waiting for you.</div>`, "right:16px;top:64px")}
+  ${holo("pAct", "Live activity", "PNL-03", `<div class="hl mono">14:02 truss model re-run ✓</div><div class="hl mono">13:58 tests 9/10 passed</div><div class="hl mono">${live ? '<span style="color:var(--gold)">● builder editing drag.py</span>' : "13:40 plan v2 approved"}</div>`, "left:16px;bottom:64px")}
+  ${holo("pNext", "Next steps", "PNL-04", `<div class="hl">${live ? "Review the change to drag.py" : "Approve the drag model change"}</div><div class="hl">Re-run test_drag_transonic</div><div class="hl sm">Open question: transonic Cd source?</div>`, "right:16px;bottom:64px")}
+  <div class="hud bl"><span class="btn p sm2">${ic("mic")}Talk</span><span class="field" style="height:28px;width:230px;white-space:nowrap;overflow:hidden">Message Prometheus…</span></div>
+  <div class="hud br"><span class="btn o sm2">Visual settings</span><span class="btn o sm2">Immersive</span></div></div>`;
+},
 forge() { return `<div class="g enter c3" style="grid-template-columns:220px minmax(0,1fr) 300px;align-items:start">${card(`${ic("forge")}<h3>rocket-sim</h3>`, `<div class="seg" style="margin-bottom:10px"><span>Architect</span><span class="on">Builder</span></div>` + ["src/", "  trajectory.py", "  drag.py ●", "tests/", "  test_drag.py"].map((f) => `<div class="mono sm" style="white-space:pre;padding:3px;${f.includes("●") ? "color:var(--gold)" : ""}">${f}</div>`).join(""))}${card(`${ic("file")}<h3>drag.py</h3><span class="r chip warn">awaiting approval</span>`, `<pre>  12  def drag_coefficient(mach):\n<span style="color:#ff9b9b">- 13      return 0.45</span>\n<span style="color:#9bf5b9">+ 13      return 0.45 if mach &lt; 0.8 else 0.6</span></pre><div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end"><span class="btn sm2">Decline</span><span class="btn p sm2">Approve change</span></div>`)}${card(`${ic("play")}<h3>Tests</h3>`, `<pre>$ python -m pytest -q\n.......F..  1 failed, 9 passed</pre>`)}</div>`; },
 ws() { return `<div class="g enter c3" style="grid-template-columns:280px minmax(0,1fr);align-items:start">${card(`${ic("ws")}<h3>Workspace</h3>`, ["~/Prometheus/workspace", "  notes/", "  rocket-sim/", "  reports/EXP-0014.pdf", "  bracket.step"].map((f) => `<div class="mono sm" style="white-space:pre;padding:3px">${f}</div>`).join(""))}${card(`${ic("file")}<h3>EXP-0014.pdf</h3>`, `<div style="height:300px;border-radius:10px;border:1px solid var(--edge);background:#f3efe6;color:#222;padding:20px;font-size:12px"><b style="font-size:16px">2-D truss · indeterminate</b><p style="margin-top:8px">Experiment EXP-0014 · validation status: numerically verified</p><p style="margin-top:8px">Max |stress| 17.82 MPa (A–D) · max displacement 0.274 mm (D)</p></div>`)}</div>`; },
 memory() { return `<div class="g enter c3" style="grid-template-columns:minmax(0,1fr) 320px;align-items:start">${card(`${ic("mem")}<h3>Memory</h3><span class="r">8 items · 1 to review</span>`, E() ? empty("mem", "Nothing remembered yet", "Prometheus proposes memories and you approve each one.", "") : [["rocket-sim uses SI units", "confirmed", "ok"], ["Prefers derivations shown step by step", "confirmed", "ok"], ["Arm servos are MG996R", "needs review", "warn"]].map(([t, s, c]) => li("mem", "", t, "", `<span class="chip ${c}">${s}</span>`)).join(""))}${card(`${ic("mem")}<h3>Map</h3>`, `<svg viewBox="0 0 280 200" width="100%" height="200">${[[60, 60], [200, 50], [140, 120], [60, 160], [220, 160]].map(([x, y], i, a) => (i ? `<line x1="${a[2][0]}" y1="${a[2][1]}" x2="${x}" y2="${y}" stroke="var(--warm)"/>` : "")).join("")}${[[60, 60], [200, 50], [140, 120], [60, 160], [220, 160]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i === 2 ? 11 : 7}" fill="${i === 4 ? "var(--amber)" : "var(--gold)"}" opacity=".9"/>`).join("")}</svg>`)}</div>`; },
@@ -272,29 +304,164 @@ shield() { return `<div class="g enter">${card(`${ic("shield")}<h3>Oversight tim
 settings() { const r = (k, v, s) => `<div class="row"><div class="f">${k}${s ? `<div class="sm">${s}</div>` : ""}</div>${v}</div>`; return `<div class="g enter c3" style="grid-template-columns:220px minmax(0,1fr);align-items:start">${card("", ["Providers", "Routing", "Memory", "Voice", "Appearance", "Data"].map((x) => `<div class="row" style="${x === "Appearance" ? "color:var(--gold)" : ""}"><div class="f">${x}</div></div>`).join(""))}${card(`${ic("set")}<h3>Appearance</h3>`, r("Theme", `<span class="seg"><span class="${S.theme === "graphite" ? "on" : ""}">Graphite</span><span class="${S.theme !== "graphite" ? "on" : ""}">High contrast</span></span>`, "A light theme can be added later: every colour is a token") + r("Sidebar", `<span class="seg"><span class="${S.side === "labelled" ? "on" : ""}">Labelled</span><span class="${S.side === "compact" ? "on" : ""}">Compact</span></span>`, "Remembered") + r("Animation", `<span class="seg"><span class="${S.motion === "spectacular" ? "" : "on"}">Balanced</span><span class="${S.motion === "spectacular" ? "on" : ""}">Spectacular</span></span>`) + r("Reduced motion", `<span class="sw ${S.motion === "reduced" ? "" : "off"}"></span>`, "Follows Windows by default") + r("Fonts", `<span class="mono sm">Inter · JetBrains Mono (bundled, OFL)</span>`))}</div>`; },
 };
 let raf = 0;
+// ---------- the living sun (canvas): corona flames, rotating granulated surface, drifting sunspots,
+// prominence loops, streamers and particles. Faster and brighter only while real work runs; dimmed when the model is offline.
+const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+const R0 = rnd(11);
+const PH = [0, 1, 2].map(() => [0, 1, 2, 3].map(() => R0() * 6.283)), STRM = [...Array(16)].map(() => R0() * 6.283);
+const PROM = [...Array(5)].map((_, i) => ({ a: i * 1.3 + R0() * .6, s: .16 + R0() * .16, h: .2 + R0() * .3, p: R0() * 6.283 }));
+const SPOTS = [...Array(4)].map(() => ({ lat: (R0() - .5) * .9, l: R0() * 6.283, s: .05 + R0() * .06 }));
+let GRAN = null;
+function granTex() {
+  if (GRAN) return GRAN;
+  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), r = rnd(7);
+  g.fillStyle = "#b9500c"; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1500; i++) {
+    const x = r() * 256, y = r() * 256, s = 2.5 + r() * 5.5, hot = r();
+    for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) {
+      const X = x + dx, Y = y + dy; if (X < -8 || X > 264 || Y < -8 || Y > 264) continue;
+      const gr = g.createRadialGradient(X, Y, 0, X, Y, s);
+      gr.addColorStop(0, `rgba(255,${200 + hot * 50 | 0},${110 + hot * 80 | 0},${.5 + hot * .45})`); gr.addColorStop(.65, "rgba(255,140,40,.18)"); gr.addColorStop(1, "rgba(110,28,0,.4)");
+      g.fillStyle = gr; g.beginPath(); g.arc(X, Y, s, 0, 6.283); g.fill();
+    }
+  }
+  return (GRAN = c);
+}
+const sunState = () => ({ live: A(), bad: S.state === "error", calm: S.motion === "reduced", spect: S.motion === "spectacular" });
+function drawSun(g, cx, cy, R, t, st, holder, dt, maxR) {
+  const k = st.bad ? .45 : 1, T = t * (st.live ? 1.9 : st.spect ? 1.3 : 1), M = maxR || R * 3;
+  let gr = g.createRadialGradient(cx, cy, R * .9, cx, cy, M);
+  gr.addColorStop(0, st.bad ? "rgba(220,90,90,.32)" : `rgba(255,150,50,${.42 + (st.live ? .1 * Math.sin(T * 3) : 0)})`); gr.addColorStop(.4, st.bad ? "rgba(150,40,40,.08)" : "rgba(255,110,30,.10)"); gr.addColorStop(1, "rgba(255,90,20,0)");
+  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, M, 0, 6.283); g.fill();
+  g.save(); g.globalCompositeOperation = "lighter";
+  for (let L = 0; L < 3; L++) {
+    const amp = [.38, .24, .13][L], base = [1.05, 1.03, 1.015][L], al = [.09, .16, .3][L] * k;
+    g.beginPath();
+    for (let i = 0; i <= 140; i++) {
+      const a = (i / 140) * 6.2832; let n = 0;
+      for (let h = 0; h < 4; h++) n += Math.sin(a * (3 + h * 4 + L) + PH[L][h] + T * (.35 + h * .22) * (h % 2 ? -1 : 1)) / (h + 1.3);
+      const r = R * (base + amp * (.5 + .4 * n) * (.65 + .35 * Math.sin(a * 2 + T * .2)));
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    gr = g.createRadialGradient(cx, cy, R * .95, cx, cy, R * (base + amp * 1.1));
+    gr.addColorStop(0, `rgba(255,205,100,${al * 2})`); gr.addColorStop(.5, `rgba(255,120,30,${al})`); gr.addColorStop(1, "rgba(255,60,10,0)");
+    g.fillStyle = gr; g.fill();
+  }
+  for (let i = 0; i < STRM.length; i++) {
+    const a = STRM[i] + T * .015 * (i % 2 ? 1 : -1), len = R * (1.55 + .55 * Math.sin(T * .45 + i * 1.3)), bend = R * .25 * Math.sin(T * .3 + i);
+    const x0 = cx + Math.cos(a) * R, y0 = cy + Math.sin(a) * R, x1 = cx + Math.cos(a) * len, y1 = cy + Math.sin(a) * len;
+    gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, `rgba(255,190,90,${.2 * k})`); gr.addColorStop(1, "rgba(255,120,40,0)");
+    g.strokeStyle = gr; g.lineWidth = Math.max(.6, R * .028); g.beginPath(); g.moveTo(x0, y0);
+    g.quadraticCurveTo((x0 + x1) / 2 - Math.sin(a) * bend, (y0 + y1) / 2 + Math.cos(a) * bend, x1, y1); g.stroke();
+  }
+  for (const p of PROM) {
+    const a1 = p.a + T * .012, a2 = a1 + p.s, am = (a1 + a2) / 2, hh = R * p.h * (.55 + .45 * Math.sin(T * .6 + p.p));
+    const P1 = [cx + Math.cos(a1) * R * .97, cy + Math.sin(a1) * R * .97], P2 = [cx + Math.cos(a2) * R * .97, cy + Math.sin(a2) * R * .97];
+    const C1 = [cx + Math.cos(am - p.s * .3) * (R + hh * 1.35), cy + Math.sin(am - p.s * .3) * (R + hh * 1.35)], C2 = [cx + Math.cos(am + p.s * .3) * (R + hh * 1.35), cy + Math.sin(am + p.s * .3) * (R + hh * 1.35)];
+    g.fillStyle = `rgba(255,120,50,${.12 * k})`; g.beginPath(); g.moveTo(...P1); g.bezierCurveTo(...C1, ...C2, ...P2); g.closePath(); g.fill();
+    for (const [w, a] of [[.09, .1], [.045, .26], [.016, .75]]) { g.strokeStyle = `rgba(255,${110 + a * 80 | 0},60,${a * k})`; g.lineWidth = Math.max(.5, R * w); g.beginPath(); g.moveTo(...P1); g.bezierCurveTo(...C1, ...C2, ...P2); g.stroke(); }
+  }
+  g.restore();
+  gr = g.createRadialGradient(cx - R * .22, cy - R * .25, R * .05, cx, cy, R);
+  if (st.bad) { gr.addColorStop(0, "#f3d2c4"); gr.addColorStop(.5, "#c46a4a"); gr.addColorStop(1, "#5a2018"); }
+  else { gr.addColorStop(0, "#fff6d6"); gr.addColorStop(.25, "#ffd27a"); gr.addColorStop(.55, "#ffa235"); gr.addColorStop(.82, "#f06a12"); gr.addColorStop(1, "#9a3306"); }
+  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.fill();
+  if (R > 14) {
+    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.clip();
+    const pat = g.createPattern(granTex(), "repeat"), sc = R / 150;
+    pat.setTransform(new DOMMatrix().translate(cx - R + (T * R * .06), cy - R).scale(sc));
+    g.globalAlpha = .42 * k; g.globalCompositeOperation = "overlay"; g.fillStyle = pat; g.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+    pat.setTransform(new DOMMatrix().translate(cx - R - (T * R * .035), cy - R + 37).scale(sc * 1.35).rotate(30));
+    g.globalAlpha = (.18 + .14 * Math.sin(T * .9)) * k; g.globalCompositeOperation = "soft-light"; g.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+    for (const s of SPOTS) {
+      const lon = s.l + T * .07, c = Math.cos(lon); if (c < .08) continue;
+      const x = cx + R * .93 * Math.cos(s.lat) * Math.sin(lon), y = cy + R * .93 * Math.sin(s.lat);
+      g.fillStyle = "rgba(255,235,190,.16)"; g.beginPath(); g.ellipse(x + R * s.s * 1.2 * c, y - R * s.s * .6, R * s.s * 1.6 * c, R * s.s * 1.1, 0, 0, 6.283); g.fill();
+      g.fillStyle = "rgba(120,38,6,.55)"; g.beginPath(); g.ellipse(x, y, R * s.s * c, R * s.s, 0, 0, 6.283); g.fill();
+      g.fillStyle = "rgba(45,12,2,.85)"; g.beginPath(); g.ellipse(x, y, R * s.s * .5 * c, R * s.s * .5, 0, 0, 6.283); g.fill();
+    }
+    gr = g.createRadialGradient(cx, cy, R * .55, cx, cy, R); gr.addColorStop(0, "rgba(120,30,0,0)"); gr.addColorStop(1, "rgba(110,25,0,.55)");
+    g.fillStyle = gr; g.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+    g.restore();
+  }
+  g.save(); g.globalCompositeOperation = "lighter";
+  g.strokeStyle = `rgba(255,120,70,${.55 * k})`; g.lineWidth = Math.max(.8, R * .03); g.beginPath(); g.arc(cx, cy, R * 1.01, 0, 6.283); g.stroke();
+  if (st.live && !st.calm) { const ph = (T * .5) % 1, fa = 1.1 + Math.floor(T * .5) * 2.4; g.fillStyle = `rgba(255,250,220,${(1 - ph) * .8})`; g.beginPath(); g.arc(cx + Math.cos(fa) * R * .98, cy + Math.sin(fa) * R * .98, R * .07 * (1 + ph), 0, 6.283); g.fill(); g.strokeStyle = `rgba(255,200,120,${(1 - ph) * .5})`; g.lineWidth = Math.max(.5, R * .015); g.beginPath(); g.arc(cx + Math.cos(fa) * R, cy + Math.sin(fa) * R, R * .5 * ph, 0, 6.283); g.stroke(); }
+  if (R > 14) {
+    const P = holder._p || (holder._p = []), rate = st.calm ? 0 : st.live ? 26 : st.spect ? 14 : 7;
+    holder._acc = (holder._acc || 0) + rate * dt;
+    while (holder._acc > 1) { holder._acc--; const a = R0() * 6.283; P.push({ a, r: R * 1.02, v: R * (.18 + R0() * .35), w: (R0() - .5) * .6, life: 0, max: 1.6 + R0() * 2.4 }); }
+    if (st.calm && !P.length) for (let i = 0; i < 24; i++) P.push({ a: R0() * 6.283, r: R * (1.05 + R0() * .9), v: 0, w: 0, life: .5, max: 2 });
+    for (let i = P.length - 1; i >= 0; i--) {
+      const p = P[i]; p.life += dt; p.r += p.v * dt; p.a += p.w * dt * .3; if (p.life > p.max) { P.splice(i, 1); continue; }
+      const f = 1 - p.life / p.max, x = cx + Math.cos(p.a) * p.r, y = cy + Math.sin(p.a) * p.r;
+      g.fillStyle = `rgba(255,${180 + f * 60 | 0},${90 + f * 80 | 0},${f * .75 * k})`; g.beginPath(); g.arc(x, y, Math.max(.6, R * .018 * (.5 + f)), 0, 6.283); g.fill();
+    }
+  }
+  g.restore();
+}
+// ---------- ORBIT scene: deep space, perspective grid, plan phases on tilted orbits, radar sweep, HUD rings ----------
+const STARS = (() => { const r = rnd(29); return [...Array(220)].map(() => ({ x: r(), y: r() * .7, z: .3 + r() * .7, tw: r() * 6.283 })); })();
+function drawOrbit(c, t, st, dt) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (!w || !h) return;
+  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const T = st.calm ? 3 : t, hc = S.theme === "high contrast";
+  g.fillStyle = "#040305"; g.fillRect(0, 0, w, h);
+  if (!hc) { let n = g.createRadialGradient(w * .5, h * .42, 0, w * .5, h * .42, w * .55); n.addColorStop(0, "rgba(255,120,40,.13)"); n.addColorStop(1, "rgba(255,120,40,0)"); g.fillStyle = n; g.fillRect(0, 0, w, h);
+    n = g.createRadialGradient(w * .86, h * .16, 0, w * .86, h * .16, w * .3); n.addColorStop(0, "rgba(140,70,170,.08)"); n.addColorStop(1, "rgba(140,70,170,0)"); g.fillStyle = n; g.fillRect(0, 0, w, h); }
+  for (const s of STARS) { const x = ((s.x + T * .003 * s.z) % 1) * w, y = s.y * h, a = .25 + .55 * s.z * (.6 + .4 * Math.sin(T * 1.5 + s.tw)); g.fillStyle = `rgba(255,${235 + s.z * 20 | 0},220,${a})`; g.fillRect(x, y, s.z * 1.6, s.z * 1.6); }
+  const hy = h * .64, vx = w / 2;
+  g.save(); g.beginPath(); g.rect(0, hy, w, h - hy); g.clip();
+  let fl = g.createLinearGradient(0, hy, 0, h); fl.addColorStop(0, "rgba(255,140,40,.10)"); fl.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = fl; g.fillRect(0, hy, w, h - hy);
+  for (let i = -18; i <= 18; i++) { const gx = g.createLinearGradient(0, hy, 0, h); gx.addColorStop(0, "rgba(244,181,44,0)"); gx.addColorStop(1, `rgba(244,181,44,${.32 - Math.abs(i) * .012})`); g.strokeStyle = gx; g.lineWidth = 1; g.beginPath(); g.moveTo(vx + i * 10, hy); g.lineTo(vx + i * w * .09, h + 20); g.stroke(); }
+  for (let k = 0; k < 16; k++) { const z = (k + (T * .35) % 1) / 16, y = hy + (h - hy) * z * z; g.strokeStyle = `rgba(244,181,44,${.05 + z * .28})`; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.restore();
+  const hl = g.createLinearGradient(0, 0, w, 0); hl.addColorStop(0, "rgba(255,160,60,0)"); hl.addColorStop(.5, "rgba(255,170,70,.55)"); hl.addColorStop(1, "rgba(255,160,60,0)"); g.strokeStyle = hl; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, hy); g.lineTo(w, hy); g.stroke();
+  const cx = w / 2, cy = h * .43, R = Math.min(w, h) * .085;
+  const ORB = [["UNDERSTAND", "done", 2.3, .30, -.14, .09, 1.9], ["BUILD", st.live ? "live" : "current", 3.3, .3, .08, .06, 3.75], ["VERIFY", "open", 4.3, .29, -.05, .043, 5.3], ["RELEASE", "open", 5.3, .27, .03, .032, 0.35]];
+  const pt = (o, a) => { const [, , rx, ry, tilt] = o, x = Math.cos(a) * rx * R, y = Math.sin(a) * rx * R * ry; return [cx + x * Math.cos(tilt) - y * Math.sin(tilt), cy + x * Math.sin(tilt) + y * Math.cos(tilt), Math.sin(a)]; };
+  const ring = (o, front) => { g.beginPath(); for (let i = 0; i <= 90; i++) { const a = front ? i / 90 * Math.PI : Math.PI + i / 90 * Math.PI, [x, y] = pt(o, a); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); };
+  const nodes = ORB.map((o) => { const a = o[6] + T * o[5], [x, y, z] = pt(o, a); return { o, x, y, z }; });
+  g.lineWidth = 1;
+  for (const o of ORB) { g.strokeStyle = `rgba(244,181,44,${o[1] === "open" ? .12 : .22})`; g.setLineDash(o[1] === "open" ? [3, 5] : []); ring(o, false); }
+  g.setLineDash([]);
+  const drawNode = (n) => { const s = n.o[1], sc = .75 + (n.z + 1) * .2, r = R * .16 * sc, pulse = (Math.sin(T * 4) + 1) / 2;
+    if (s === "live") { g.strokeStyle = `rgba(255,200,110,${.6 * (1 - pulse)})`; g.lineWidth = 1.5; g.beginPath(); g.arc(n.x, n.y, r * (1.5 + pulse * 1.6), 0, 6.283); g.stroke(); }
+    const gl = g.createRadialGradient(n.x, n.y, 0, n.x, n.y, r * 3); gl.addColorStop(0, s === "open" ? "rgba(247,217,139,.25)" : "rgba(255,190,80,.55)"); gl.addColorStop(1, "rgba(255,150,40,0)"); g.fillStyle = gl; g.beginPath(); g.arc(n.x, n.y, r * 3, 0, 6.283); g.fill();
+    g.fillStyle = s === "open" ? "#1a1408" : s === "done" ? "#F4B52C" : "#FFD27A"; g.strokeStyle = "#F7D98B"; g.lineWidth = 1.4; g.beginPath(); g.arc(n.x, n.y, r, 0, 6.283); g.fill(); g.stroke();
+    g.font = `600 ${Math.max(9, R * .13)}px "JetBrains Mono", monospace`; g.textAlign = "center"; g.fillStyle = s === "open" ? "rgba(247,217,139,.6)" : "#F7D98B";
+    g.fillText(`${n.o[0]}${s === "done" ? " ✓" : s === "live" ? " · RUNNING" : ""}`, n.x, n.y - r - 9); };
+  nodes.filter((n) => n.z < 0).forEach(drawNode);
+  if (!hc) { g.save(); g.translate(cx, cy); g.rotate(T * .5); const cg = g.createConicGradient(0, 0, 0); cg.addColorStop(0, "rgba(255,190,90,.22)"); cg.addColorStop(.12, "rgba(255,190,90,0)"); cg.addColorStop(1, "rgba(255,190,90,0)"); g.fillStyle = cg; g.beginPath(); g.arc(0, 0, R * 1.85, 0, 6.283); g.arc(0, 0, R * 1.35, 0, 6.283, true); g.fill(); g.restore(); }
+  g.save(); g.translate(cx, cy); g.strokeStyle = "rgba(247,217,139,.38)"; g.lineWidth = 1.2;
+  g.rotate(T * .12); for (let i = 0; i < 24; i++) { g.beginPath(); g.arc(0, 0, R * 1.6, i * .2618, i * .2618 + .16); g.stroke(); }
+  g.rotate(-T * .3); for (let i = 0; i < 72; i++) { const a = i * .0873, l = i % 6 ? .04 : .1; g.beginPath(); g.moveTo(Math.cos(a) * R * 1.95, Math.sin(a) * R * 1.95); g.lineTo(Math.cos(a) * R * (1.95 + l), Math.sin(a) * R * (1.95 + l)); g.stroke(); }
+  g.restore();
+  drawSun(g, cx, cy, R, t, st, c, dt, R * 2.6);
+  for (const o of ORB) { g.strokeStyle = `rgba(244,181,44,${o[1] === "open" ? .2 : .45})`; g.lineWidth = o[1] === "live" ? 1.6 : 1; g.setLineDash(o[1] === "open" ? [3, 5] : []); ring(o, true); }
+  g.setLineDash([]);
+  nodes.filter((n) => n.z >= 0).forEach(drawNode);
+  const anchor = (id, side) => { const el = document.getElementById(id); if (!el) return null; return [side === "r" ? el.offsetLeft : el.offsetLeft + el.offsetWidth, el.offsetTop + el.offsetHeight / 2]; };
+  const build = nodes[1], links = [[[build.x, build.y], anchor("pAct", "l"), st.live], [[cx, cy], anchor("pAppr", "r"), st.live], [[nodes[0].x, nodes[0].y], anchor("pPlan", "l"), false]];
+  for (const [a, b, flow] of links) { if (!b) continue;
+    const mx = (a[0] + b[0]) / 2, my = Math.min(a[1], b[1]) - 30, lg = g.createLinearGradient(a[0], a[1], b[0], b[1]); lg.addColorStop(0, `rgba(255,190,90,${flow ? .55 : .2})`); lg.addColorStop(1, `rgba(255,190,90,${flow ? .25 : .08})`);
+    g.strokeStyle = lg; g.lineWidth = flow ? 1.4 : 1; g.setLineDash(flow ? [] : [2, 6]); g.beginPath(); g.moveTo(...a); g.quadraticCurveTo(mx, my, ...b); g.stroke(); g.setLineDash([]);
+    if (flow && !st.calm) for (let q = 0; q < 3; q++) { const u = (T * .45 + q / 3) % 1, x = (1 - u) ** 2 * a[0] + 2 * (1 - u) * u * mx + u * u * b[0], y = (1 - u) ** 2 * a[1] + 2 * (1 - u) * u * my + u * u * b[1]; g.fillStyle = "rgba(255,230,170,.95)"; g.beginPath(); g.arc(x, y, 2.4, 0, 6.283); g.fill(); g.fillStyle = "rgba(255,180,80,.25)"; g.beginPath(); g.arc(x, y, 7, 0, 6.283); g.fill(); } }
+  g.font = `500 ${Math.max(10, R * .14)}px "JetBrains Mono", monospace`; g.textAlign = "center"; g.fillStyle = st.bad ? "#F87171" : "#F7D98B";
+  g.fillText(st.bad ? "SOLAR CORE · MODEL OFFLINE" : st.live ? "SOLAR CORE · WORKING · BUILD" : "SOLAR CORE · IDLE", cx, cy + R * 2.35);
+}
 function sun() {
   cancelAnimationFrame(raf);
-  const cvs = [...document.querySelectorAll("#sun, #sun2, #mini")]; if (!cvs.length) return;
-  const live = A(), bad = S.state === "error";
-  const speed = S.motion === "reduced" ? 0 : live ? 1.8 : S.motion === "spectacular" ? 1.2 : .6;
-  const t0 = performance.now();
-  const frame = () => {
-    const t = (performance.now() - t0) / 1000 * speed;
-    for (const c of cvs) {
-      const g = c.getContext("2d"), W = c.width, R = W * .26, cx = W / 2;
-      g.clearRect(0, 0, W, W);
-      const halo = g.createRadialGradient(cx, cx, R * .8, cx, cx, W / 2);
-      halo.addColorStop(0, bad ? "rgba(248,113,113,.45)" : `rgba(255,170,60,${.45 + (live ? Math.sin(t * 3) * .1 : 0)})`); halo.addColorStop(1, "rgba(255,120,30,0)");
-      g.fillStyle = halo; g.fillRect(0, 0, W, W);
-      g.save(); g.translate(cx, cx); g.rotate(t * .15);
-      for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, L = R * (1.45 + .12 * Math.sin(t * 2 + i * 1.7)); g.strokeStyle = `rgba(255,196,90,${.55 + .2 * Math.sin(t + i)})`; g.lineWidth = W / (i % 2 ? 120 : 70); g.beginPath(); g.moveTo(Math.cos(a) * R * 1.1, Math.sin(a) * R * 1.1); g.lineTo(Math.cos(a) * L, Math.sin(a) * L); g.stroke(); }
-      g.restore();
-      const body = g.createRadialGradient(cx - R * .3, cx - R * .3, R * .1, cx, cx, R);
-      body.addColorStop(0, "#fff3c8"); body.addColorStop(.35, "#ffc24a"); body.addColorStop(.8, "#ff8a24"); body.addColorStop(1, bad ? "#7a2a2a" : "#b44d0c");
-      g.fillStyle = body; g.beginPath(); g.arc(cx, cx, R, 0, 6.283); g.fill();
-      g.globalAlpha = .18; for (let k = 0; k < 9; k++) { const a = k * 2.4 + t * .2, rr = R * (.25 + (k % 3) * .2); g.fillStyle = k % 2 ? "#fff6dc" : "#7a3008"; g.beginPath(); g.arc(cx + Math.cos(a) * rr, cx + Math.sin(a) * rr, R * .12, 0, 6.283); g.fill(); } g.globalAlpha = 1;
-    }
-    if (speed) raf = requestAnimationFrame(frame);
+  const cvs = [...document.querySelectorAll("#sun, #sun2, #mini")], scene = document.getElementById("orbitScene");
+  if (!cvs.length && !scene) return;
+  const st = sunState(), t0 = performance.now(); let last = t0;
+  const frame = (now) => {
+    now = now || performance.now(); const t = (now - t0) / 1000 + 4, dt = Math.min(.05, (now - last) / 1000); last = now;
+    for (const c of cvs) { const g = c.getContext("2d"), W = c.width; g.clearRect(0, 0, W, W); drawSun(g, W / 2, W / 2, W * (c.id === "sun" ? .25 : .2), t, st, c, dt, W / 2); }
+    if (scene) drawOrbit(scene, t, st, dt);
+    if (!st.calm) raf = requestAnimationFrame(frame);
   };
   frame();
 }
@@ -315,6 +482,7 @@ function render() {
   <div class="status"><b>${A() ? "● Working" : S.state === "error" ? "● Model offline" : "● Idle"}</b><span>Prometheus 2.7 prototype</span><span>${S.screen === "lab" ? "truss_stiffness · model v1 · numerically verified" : "Ctrl+K search · Esc stop"}</span><span class="r">SI units</span></div></section></div>`;
   win.querySelectorAll("[data-go]").forEach((el) => el.addEventListener("click", () => { S.screen = el.dataset.go; sync(); }));
   requestAnimationFrame(() => win.querySelectorAll(".meter i").forEach((i) => (i.style.width = i.dataset.w + "%")));
+  const os = win.querySelector("#orbStage"); if (os) os.style.height = Math.max(500, win.querySelector(".content").clientHeight - 40 - (win.querySelector(".banner")?.offsetHeight || 0)) + "px";
   const tr = win.querySelector("#truss"); if (tr) tr.innerHTML = truss(tr.clientWidth, tr.clientHeight);
   fit(); sun();
 }

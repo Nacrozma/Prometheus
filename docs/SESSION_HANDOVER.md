@@ -134,3 +134,5 @@ then follow §5 of each proposal. Also done today: ATLAS rail fits the default w
 Owner approved the direction with decisions and refinements (recorded in §7 of each proposal). v2 interactive
 prototypes: `atlas/docs/redesign/prototypes/atlas.html`, `docs/redesign/prototypes/prometheus.html` (+ JPEG galleries
 in `prototypes/shots/`). Next: owner sign-off on v2, then implement per §5, one commit per screen or component group.
+2026-12-03: owner called both v2 prototypes beautiful; Prometheus revised (living layered sun, futuristic ORBIT command
+space; proposal §8.1), artifact version 3. ATLAS v2 unchanged.
