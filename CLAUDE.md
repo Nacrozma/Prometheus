@@ -874,8 +874,10 @@ Keep release notes accurate.
 > release notes honest about what was and was not verified.
 
 > Repository note: the established development branch is `claude/prometheus-ai-evaluation-pxqzfr`. Do not push
-> directly to `main`. Pushes that touch `app/`, `packaging/`, `prometheus.py`, `gui_*.py` or `tests/` start the
-> Windows build-and-install workflow; check its result.
+> directly to `main`. The Windows build-and-install workflow (`prometheus-desktop.yml`) does **not** run on branch
+> pushes (verified 2026-12-03): it runs on `prometheus-desktop-v*` tags or by manual dispatch
+> (`gh api -X POST repos/nacrozma/prometheus/actions/workflows/prometheus-desktop.yml/dispatches -f ref=<branch>`,
+> `publish` off). Dispatch it after changes to `app/`, `packaging/`, `prometheus.py`, `gui_*.py` or `tests/` and check its result.
 
 ---
 
