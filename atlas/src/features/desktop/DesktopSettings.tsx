@@ -105,6 +105,12 @@ export function DesktopSettingsSection({ s, save }: { s: Settings; save: (n: Set
       </Panel>
 
       <Panel className="px-5">
+        <Row title="Start-up animation" desc="A short version of the introduction (under 3 seconds) when Atlas opens. Click or press Esc to skip it. It never plays with reduced motion or when Atlas starts hidden in the tray. The full introduction can be replayed from About.">
+          <Switch checked={d.startup_animation} label="Start-up animation" onChange={(startup_animation) => void set({ startup_animation })} />
+        </Row>
+      </Panel>
+
+      <Panel className="px-5">
         <Row title="System notifications" desc="Atlas always keeps its own list (the bell). Turn this on to also get notifications from your operating system. Off until you turn it on.">
           <Switch checked={n.system} label="System notifications" onChange={(system) => void setN({ system })} />
         </Row>

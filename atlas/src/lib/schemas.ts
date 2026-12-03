@@ -90,6 +90,7 @@ export const SettingsSchema = z.object({
     shortcut_enabled: z.boolean(),
     shortcut: z.string(),
     shortcut_starts_listening: z.boolean(),
+    startup_animation: z.boolean().default(true),
     notifications: z.object({
       system: z.boolean(),
       only_when_away: z.boolean(),

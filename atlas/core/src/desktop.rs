@@ -26,6 +26,10 @@ pub struct DesktopSettings {
     pub shortcut: String,
     /// After the shortcut brings Atlas forward, start listening (needs voice set up).
     pub shortcut_starts_listening: bool,
+    /// Play the short Neural Genesis start-up animation (about 2.7 s, skippable) when Atlas opens.
+    /// The full introduction plays on the first launch either way; settings files written before
+    /// this option existed read as on.
+    pub startup_animation: bool,
     pub notifications: NotificationSettings,
 }
 
@@ -37,6 +41,7 @@ impl Default for DesktopSettings {
             shortcut_enabled: false,
             shortcut: DEFAULT_SHORTCUT.into(),
             shortcut_starts_listening: false,
+            startup_animation: true,
             notifications: NotificationSettings::default(),
         }
     }
@@ -463,6 +468,15 @@ mod tests {
         assert!(DesktopSettings::default().validate().is_ok());
         let d = DesktopSettings::default();
         assert!(d.tray && !d.close_to_tray && !d.shortcut_enabled && !d.notifications.system, "nothing intrusive is on by default");
+    }
+
+    #[test]
+    fn startup_animation_defaults_on_including_for_older_settings_files() {
+        assert!(DesktopSettings::default().startup_animation);
+        let old: DesktopSettings = serde_json::from_str(r#"{"tray":true,"close_to_tray":true}"#).unwrap();
+        assert!(old.startup_animation && old.close_to_tray);
+        let off: DesktopSettings = serde_json::from_str(r#"{"startup_animation":false}"#).unwrap();
+        assert!(!off.startup_animation);
     }
 
     /// Regression: `raise` used to take the database lock again (through `focus::is_active`) while
