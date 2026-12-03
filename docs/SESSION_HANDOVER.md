@@ -78,10 +78,8 @@ full-screen HUD). Built in both, from real data only:
 * ATLAS 0.6.0 was never published (release run 9: Forge test 10 s timeout on Windows → raised to 60 s; run 10: the
   casing collision). Its content ships in 0.7.0; the changelog says so.
 
-* Open: the ATLAS push workflow's **Ubuntu `cargo test --workspace` step hangs until the 1-hour job limit** (runs 84
-  and 85, before and after these changes). Locally every ATLAS test binary passes in under a minute on Linux, and
-  Windows/macOS CI pass, so it is specific to the GitHub Ubuntu runner (suspect: a test reaching the OS credential
-  store / Secret Service). Next: read the job log's last `Running` line once a run finishes, then fix.
+* ~~Open: Ubuntu `cargo test --workspace` killed~~ **Root cause found and fixed 2026-12-03 (`5df6fad`)**: see the
+  start-up sequences section below. It was never a hang or a resource limit.
 
 ## Released 2026-11-19 (owner-approved)
 * Prometheus 2.1.0 (run 15) and 2.2.0 (run 16, `8cec89e`): 2.2.0 adds Settings → Voice → Set up voice input.
@@ -141,3 +139,40 @@ Start-up sequence concepts for both apps (owner request "huge, extravagant"): `d
 (Stellar Genesis / Stolen Fire / Dyson Ignition) and `atlas/docs/redesign/prototypes/atlas-boot.html` (Neural Genesis /
 Holding the Sky / Command Uplink), each with cinematic, everyday and reduced versions; §9 of each proposal. Next: owner
 picks one concept per app; implement only after the UI redesign sign-off.
+
+## Start-up sequences (2026-12-03) — owner chose Stellar Genesis (Prometheus) and Neural Genesis (ATLAS)
+Commits on `claude/prometheus-ai-evaluation-pxqzfr`, all pushed: `f8a362a` Stellar Genesis; `fe4e32d` launch sun
+matching the mockup (`app/ui/launch_sun.py`); `5037fb8` ATLAS Settings → Desktop → Start-up animation; `38690b6` ATLAS
+Neural Genesis (`atlas/src/features/first-launch/{sequence,neuralGenesis}.ts`, `FirstLaunch.tsx`, `App.tsx`);
+`6ab3b23`/`e54b40d` e2e; `8c98991` docs + screenshots (`atlas/docs/ATLAS_FIRST_LAUNCH_EXPERIENCE.md`,
+`atlas/docs/screenshots/neural-genesis/`); `df1ff65` release gates (atlas-release upgrades from atlas-v1.0.0; CLAUDE.md
+note on the Windows workflow trigger corrected); `5df6fad` killpg fix.
+* **Mistake to know about:** `fe4e32d` (the "isolated" sun commit) also deleted `atlas/src/features/first-launch/Starfield.tsx`,
+  so ATLAS did not compile at `fe4e32d` and `5037fb8`; `38690b6` fixed it (the new introduction doesn't use Starfield).
+  History was not rewritten. The Prometheus code in `fe4e32d` is only the sun.
+* **Prometheus sun on Windows:** dispatched `prometheus-desktop.yml` for `fe4e32d` (run 47152048423, publish off):
+  tests-windows and build-and-verify passed (build, install, upgrade, uninstall). Unsigned installer artifact
+  `prometheus-desktop-windows-x64-unsigned` (expires 2026-12-17). **Waiting for the owner to review the sun on a real
+  Windows PC before 2.7.0.**
+* **Neural Genesis verified here:** `pnpm typecheck` clean, `pnpm lint` 0 errors (8 old warnings in Orbit.tsx),
+  vitest 22 files / 127 tests pass; Chromium harness: frames 16.7 ms median / 16.8 ms p95, the dedication and welcome
+  never both visible (0 of 40 samples during the hand-over), replay and everyday end by themselves, no console errors.
+  Not yet watched on the target Windows PC.
+* **Ubuntu CI kill, root cause:** `forge/runner.rs` `kill_tree` ran `kill -KILL -<pgid>`; procps-ng 4.0.4 (Ubuntu
+  24.04) keeps only the first digit, so a group id starting with 1 became `kill(-1, SIGKILL)` and killed the runner
+  agent ("lost communication"), ~48 min later the job was marked failed. Traced with strace inside a PID namespace
+  (`kill -KILL -77` → `kill(-7)`, `-13` → `kill(-1)`). It also restarted this container once. Fixed with `libc::killpg`;
+  regression test `stopping_a_command_kills_its_group_and_nothing_else` (fails on the old code with realistic pids).
+  Same bug would have killed a Linux user's session when a Forge command was cancelled or timed out.
+  **Run Rust tests inside `unshare --pid --fork --mount-proc` when testing process-killing code.**
+* Rust here: atlas-core 257 passed, 0 failed, 7 ignored by design (each binary in its own PID namespace). The
+  `src-tauri` crate's tests need GTK/WebKit dev packages (apt mirror was timing out; see below).
+* e2e: the Windows job did not see the everyday start-up after a reload; most likely the Windows Server runner
+  reports reduced motion (then it correctly does not play). Not confirmed (artifact download host is blocked here);
+  `e54b40d` logs `# start-up environment: prefers-reduced-motion=… visible=…` and asserts the rule that applies.
+* **Next action:** check atlas.yml runs for `5df6fad`/`e54b40d` (Ubuntu build should now finish `cargo test`; read the
+  e2e log line above on Windows). Then wait for the owner's sun review. Only after both: version bumps (Prometheus
+  `app/__init__.py`, `prometheus-desktop.yml` APP_VERSION + release-notes link/title, `packaging/prometheus.iss`
+  comment; ATLAS `package.json`, `src-tauri/tauri.conf.json`, workspace `Cargo.toml`), release notes
+  (`docs/RELEASE_NOTES_2.7.0.md`, `atlas/docs/releases/ATLAS_1.1.0.md`), `atlas-release` publish:false then true.
+

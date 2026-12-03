@@ -1,8 +1,16 @@
 # Current state
 
-**Updated:** 2026-12-01 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
+**Updated:** 2026-12-03 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
 there is no `main`) · **Latest published:** [atlas-v1.0.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.0.0)
 (2026-12-01, setup SHA-256 `4b4119e7e7e3480d3adcef071b4e96dc9c8b71daef3fb53fe368b81535ad44d3`). Previous: 0.7.0 (2026-11-21). 0.6.0 was never published.
+
+## Neural Genesis (2026-12-03, unreleased, 1.1.0 candidate)
+New introduction (16.4 s story: synapses → neural core → ATLAS → "Created with love." → welcome), a 2.7 s everyday
+start-up (Settings → Desktop → Start-up animation, default on; never with reduced motion or when started hidden) and a
+reduced-motion still version. Doc: `docs/ATLAS_FIRST_LAUNCH_EXPERIENCE.md`. Also fixed: Forge `kill_tree` used
+`kill -KILL -<pgid>`, which procps-ng 4.0.4 turns into `kill(-1)` for ids starting with 1. That was the cause of the Ubuntu CI
+job being killed since November, and a real risk on Linux desktops; it now uses `killpg`. Not released yet (release
+sequence agreed with the owner: Prometheus sun review first). Root handover: `../../docs/SESSION_HANDOVER.md`.
 
 ## ATLAS 1.0 (complete)
 

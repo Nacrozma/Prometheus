@@ -1,7 +1,12 @@
 # Prometheus: current state
 
-**Updated:** 2026-11-21 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.6.0
+**Updated:** 2026-12-03 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.6.0
 (published under the owner's standing release authorisation once every Windows check passes) · Atlas (`atlas/`) is a separate product with its own state file (ATLAS 1.0.0 published 2026-12-01; its state: `atlas/docs/project/CURRENT_STATE.md`).
+
+**2026-12-03 (unreleased, 2.7.0 candidate):** Stellar Genesis start-up sequence with the launch sun ported from the
+approved mockup (`app/ui/launch.py`, `app/ui/launch_sun.py`). Windows build/install/upgrade/uninstall passed for
+`fe4e32d` (run 47152048423); **waiting for the owner's review on a real Windows PC** before 2.7.0. See
+`SESSION_HANDOVER.md` → "Start-up sequences".
 
 Prometheus 2.0 "Renaissance" is implemented and tested on Linux, through three passes: the Renaissance
 (design system, shell, new capabilities), the experience-first redesign (a distinct environment per
