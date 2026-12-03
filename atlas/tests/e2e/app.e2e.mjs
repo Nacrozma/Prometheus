@@ -153,11 +153,15 @@ test("the introduction plays once on first launch, with the dedication exactly a
   await driver.wait(introGone, 15000, "introduction ended");
   const s = await invoke("settings_get");
   assert.ok(s.first_launch.completed_at, "completion recorded by the core");
-  // Reloading the window (as on the next launch) does not play it again.
+  // Reloading the window (as on the next launch) does not play the introduction again; the short
+  // everyday start-up (Settings → Desktop, on by default) plays instead, without words, and ends by itself.
   await driver.navigate().refresh();
+  await find(By.css("[data-first-launch='everyday']"), 30000);
+  assert.equal(await gone("[data-first-launch='first']"), true, "the introduction does not repeat");
+  assert.equal(await gone("[data-first-launch] [data-dedication]"), true, "the everyday start-up has no words");
+  await driver.wait(introGone, 8000, "the everyday start-up ends by itself");
   await waitText("Hello. I'm Atlas.", 30000);
-  await driver.sleep(1500);
-  assert.ok(await introGone(), "the introduction does not repeat");
+  assert.ok(await introGone(), "nothing plays again");
 });
 
 test("first-run onboarding completes and personalises Atlas", async () => {
@@ -440,6 +444,7 @@ test("voice: settings persist, offline speech still works but downloads are refu
   await driver.navigate().refresh();
   await find(By.css("nav"), 30000);
   await driver.wait(() => gone("[data-splash]"), 15000, "splash removed after the reload");
+  await driver.wait(introGone, 8000, "the everyday start-up ended");
   const s = await invoke("settings_get");
   assert.equal(s.voice.enabled, true);
   assert.equal(s.voice.speak_responses, true);
@@ -952,6 +957,13 @@ test("desktop presence: nothing is on by default, the shortcut is validated and 
   await (await find(By.css('[role=switch][aria-label="Global shortcut"]'))).click();
   await driver.wait(async () => (await invoke("desktop_status")).shortcut_registered === null, 5000);
   assert.equal((await invoke("desktop_status")).shortcut_error, null);
+
+  // Start-up animation: on by default, saved by the core when turned off and on again.
+  assert.equal((await invoke("settings_get")).desktop.startup_animation, true);
+  await (await find(By.css('[role=switch][aria-label="Start-up animation"]'))).click();
+  await driver.wait(async () => (await invoke("settings_get")).desktop.startup_animation === false, 5000, "start-up animation off");
+  await (await find(By.css('[role=switch][aria-label="Start-up animation"]'))).click();
+  await driver.wait(async () => (await invoke("settings_get")).desktop.startup_animation === true, 5000, "start-up animation back on");
 
   // Tray: follows the setting where the system has one; hiding to it is refused when it is off.
   const tray = await invoke("desktop_status");

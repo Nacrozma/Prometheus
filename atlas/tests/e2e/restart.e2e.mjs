@@ -60,6 +60,7 @@ test("after two hours closed: the interrupted run is listed, not resumed; the Fo
   // Atlas opens to its main view: the introduction played once, on the first launch.
   await find(By.css('nav[aria-label="Main"]'), 30000);
   assert.equal(await gone("[data-first-launch='first']"), true, "no first-launch introduction on a restart");
+  await driver.wait(() => gone("[data-first-launch]"), 8000, "the everyday start-up ended");
   assert.equal(fs.existsSync(path.join(DIR, "e2e-away-minutes")), false, "the stand-in is used once");
 
   // The run that was waiting for approval when Atlas closed is marked interrupted; its approval
