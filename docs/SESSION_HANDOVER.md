@@ -176,7 +176,19 @@ note on the Windows workflow trigger corrected); `5df6fad` killpg fix.
   new rule (whether it saw reduced motion is in that job's log line). Ubuntu e2e attempt 1 failed once in the specialists
   test ("Planner finished its part." not shown within 10 s after the mission completed) and passed on re-run: **intermittent,
   not fixed**; it passed in every other recent run.
-* **Next action:** wait for the owner's sun review. Only after both: version bumps (Prometheus
+* **Releases (owner: "Release them ALL", 2026-12-03):**
+  * **Prometheus 2.7.0 published** (run 47165206049, `06bc587`, SHA-256 `6879acea…df85bb`).
+  * **ATLAS 1.1.0 NOT published.** Version bump and notes in `e1f9b27`.
+    * Release run 47165472845 failed the pre-release checks: the Forge debugger test's auto-approver gave up after
+      4 s on a slow Windows runner. Fixed in `5dc5771`.
+    * Run 47166961219 passed the checks and the build, then failed the install gate "upgrade: no pre-upgrade
+      backup". 1.0.0 → 1.1.0 keeps schema 11, and Atlas only backs up before a migration (`storage/mod.rs`), so the
+      gate's unconditional backup check (`tests/release/install-gates.ps1` line 137) cannot pass for a same-schema
+      upgrade. Everything else in that gate passed: fresh install, uninstall, 1.0.0 installed and seeded, upgrade
+      self-check ok, known records present.
+    * Changing the gate needs the owner's decision (blocked as a release-gate change).
+* **Next action:** with the owner's approval, require the backup only when `schema_before < schema_after`, then
+  re-dispatch `atlas-release` (tag atlas-v1.1.0, previous atlas-v1.0.0, publish true). Only after both: version bumps (Prometheus
   `app/__init__.py`, `prometheus-desktop.yml` APP_VERSION + release-notes link/title, `packaging/prometheus.iss`
   comment; ATLAS `package.json`, `src-tauri/tauri.conf.json`, workspace `Cargo.toml`), release notes
   (`docs/RELEASE_NOTES_2.7.0.md`, `atlas/docs/releases/ATLAS_1.1.0.md`), `atlas-release` publish:false then true.
