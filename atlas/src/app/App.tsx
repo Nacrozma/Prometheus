@@ -5,8 +5,8 @@ import { Toaster } from "sonner";
 import { Emblem } from "@/components/Emblem";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Button } from "@/components/ui/primitives";
-import { FirstLaunch } from "@/features/first-launch/FirstLaunch";
-import { shouldPlayAtStartup } from "@/features/first-launch/sequence";
+import { FirstLaunch, type IntroMode } from "@/features/first-launch/FirstLaunch";
+import { shouldPlayAtStartup, shouldPlayEveryday } from "@/features/first-launch/sequence";
 import { Onboarding } from "@/features/onboarding/Onboarding";
 import { api, isTauri } from "@/lib/bridge";
 import { useAtlasQuery } from "@/lib/query";
@@ -65,8 +65,9 @@ export function App() {
   const [minDelayDone, setMinDelayDone] = useState(false);
   const [onboardingDone, setOnboardingDone] = useState<boolean | null>(null);
   const [splashGone, setSplashGone] = useState(false);
-  // The introduction: decided once from the stored state, so finishing it doesn't re-trigger it.
-  const [introAtStartup, setIntroAtStartup] = useState<boolean | null>(null);
+  // What plays at startup (the introduction, the everyday start-up or nothing): decided once from
+  // the stored state, so finishing it doesn't re-trigger it.
+  const [startup, setStartup] = useState<IntroMode | "none" | null>(null);
   const introReplay = useUi((s) => s.introReplay);
   const setIntroReplay = useUi((s) => s.setIntroReplay);
 
@@ -79,8 +80,19 @@ export function App() {
   useEffect(() => {
     applyAppearance(settings.data);
     if (settings.data && onboardingDone === null) setOnboardingDone(settings.data.onboarding_completed);
-    if (settings.data && introAtStartup === null) setIntroAtStartup(shouldPlayAtStartup(settings.data.first_launch.completed_at));
-  }, [settings.data, onboardingDone, introAtStartup]);
+    if (settings.data && startup === null) {
+      const s = settings.data;
+      const motion = s.appearance.motion;
+      const reducedMotion = motion === "reduced" || (motion !== "full" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
+      const everyday = shouldPlayEveryday({
+        completedAt: s.first_launch.completed_at,
+        enabled: s.desktop.startup_animation,
+        reducedMotion,
+        visible: document.visibilityState === "visible",
+      });
+      setStartup(shouldPlayAtStartup(s.first_launch.completed_at) ? "first" : everyday ? "everyday" : "none");
+    }
+  }, [settings.data, onboardingDone, startup]);
 
   useEffect(() => {
     const mq = window.matchMedia?.("(prefers-color-scheme: light)");
@@ -99,7 +111,8 @@ export function App() {
 
   if (!isTauri()) return <NotInDesktop />;
 
-  const intro = settings.data ? (introAtStartup ? "first" : introReplay ? "replay" : null) : null;
+  const atStartup = startup === "first" || startup === "everyday" ? startup : null;
+  const intro: IntroMode | null = settings.data ? (atStartup ?? (introReplay ? "replay" : null)) : null;
 
   return (
     <RadixTooltip.Provider>
@@ -126,7 +139,7 @@ export function App() {
         <FirstLaunch
           key={intro}
           mode={intro}
-          onDone={() => (intro === "first" ? setIntroAtStartup(false) : setIntroReplay(false))}
+          onDone={() => (intro === "replay" ? setIntroReplay(false) : setStartup("none"))}
         />
       )}
       {!splashGone && <Splash leaving={ready} />}

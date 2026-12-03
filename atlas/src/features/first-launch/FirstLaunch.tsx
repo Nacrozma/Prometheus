@@ -1,42 +1,68 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Emblem, useReducedMotion } from "@/components/Emblem";
+import { useReducedMotion } from "@/components/Emblem";
 import { audio } from "@/features/voice/audioEngine";
 import { VoiceRing } from "@/features/voice/VoiceRing";
 import { api } from "@/lib/bridge";
 import { useVoice } from "@/state/voice";
-import { DEDICATION, PHASES, scene, startTimes, WELCOME, type Phase } from "./sequence";
-import { Starfield } from "./Starfield";
+import { CORE_R, CORE_Y, layoutScale, NeuralGenesisRenderer } from "./neuralGenesis";
+import { DEDICATION, everydayConceptTime, fullConceptTime, phaseAt, scene, shownPhases, startTimes, STILL_MS, WELCOME, type Phase } from "./sequence";
 
-function globeSize(): number {
-  const short = Math.min(window.innerWidth, window.innerHeight);
-  return Math.round(Math.min(220, Math.max(96, short * 0.26)));
+/** first: the one-time introduction (recorded); replay: from Settings → About; everyday: the short start-up. */
+export type IntroMode = "first" | "replay" | "everyday";
+
+function viewScale(): number {
+  return layoutScale(window.innerWidth, window.innerHeight);
+}
+
+/** The canvas's 2D context, or null where canvas isn't available (tests, a broken GPU driver). */
+function context2d(cv: HTMLCanvasElement): CanvasRenderingContext2D | null {
+  try {
+    return cv.getContext("2d");
+  } catch {
+    return null;
+  }
 }
 
 /**
- * The one-time introduction: a deep-navy universe, stars, the Atlas globe, the creator's
- * dedication and Atlas's first words. It sits above the app, which stays inert underneath and is
- * ready the moment it ends. Skip (button or Esc) is always available. With reduced motion it is
- * a still scene where only the words change.
+ * Neural Genesis: Atlas's introduction and everyday start-up. One neuron fires, synapses race to the
+ * edges of the window, every tip is pulled back into the neural core, the core comes online and
+ * ATLAS decodes into place; then the creator's dedication and Atlas's first words. It sits above
+ * the app, which stays inert underneath and is ready the moment it ends. Skip (button or Esc) is
+ * always available. With reduced motion it is a still frame where only the words change.
  *
- * Atlas's voice ring surrounds the globe. It shows real audio only: when a voice is already set
- * up (a replay, usually), Atlas speaks its welcome and the ring moves with that sound; on a first
- * launch nothing is installed yet, so the ring rests in its idle glow and stays silent.
+ * Atlas's voice ring surrounds the core while the words show. It reflects real audio only: when a
+ * voice is already set up (a replay, usually), Atlas speaks its welcome and the ring moves with that
+ * sound; otherwise it rests in its idle glow.
  *
- * `mode="first"` records completion in the core when it ends or is skipped; closing the app
- * part-way leaves it unrecorded, so it plays again next time. `mode="replay"` records nothing.
+ * `mode="first"` records completion in the core when it ends or is skipped; closing the app part-way
+ * leaves it unrecorded, so it plays again next time. `replay` and `everyday` record nothing; everyday
+ * is the 2.7 s version without words (Settings → Desktop → Start-up animation).
  */
-export function FirstLaunch({ mode, onDone }: { mode: "first" | "replay"; onDone: () => void }) {
+export function FirstLaunch({ mode, onDone }: { mode: IntroMode; onDone: () => void }) {
   const reducedNow = useReducedMotion();
   // The timeline is fixed when the introduction starts.
   const [reduced] = useState(reducedNow);
-  const [phase, setPhase] = useState<Phase>("void");
-  const [globe, setGlobe] = useState(globeSize);
+  const playback = mode === "everyday" ? "everyday" : reduced ? "reduced" : "full";
+  const [phase, setPhase] = useState<Phase>(() => phaseAt(0, reduced, playback));
+  const times = startTimes(reduced, playback);
+  const [leaveMs, setLeaveMs] = useState(times.done - times.leaving);
+  const [scale, setScale] = useState(viewScale);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const finished = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Where the story is, for the canvas: the phase showing and when it began.
+  const clock = useRef({ phase, entered: performance.now(), start: performance.now(), skipped: false });
 
   const spoke = useRef(false);
   const speaking = useVoice((v) => v.playback === "speaking");
+  const words = mode !== "everyday";
+
+  const go = useCallback((p: Phase) => {
+    clock.current.phase = p;
+    clock.current.entered = performance.now();
+    setPhase(p);
+  }, []);
 
   const finish = useCallback(() => {
     if (finished.current) return;
@@ -49,10 +75,18 @@ export function FirstLaunch({ mode, onDone }: { mode: "first" | "replay"; onDone
   }, [mode, onDone]);
 
   useEffect(() => {
-    const t = startTimes(reduced);
-    timers.current = PHASES.slice(1).map((p) => setTimeout(() => setPhase(p), t[p]));
+    // The everyday start-up is decorative: with reduced motion it simply doesn't play.
+    if (mode === "everyday" && reduced) {
+      finish();
+      return;
+    }
+    const t = startTimes(reduced, playback);
+    const first = phaseAt(0, reduced, playback);
+    timers.current = shownPhases(t)
+      .filter((p) => t[p] > t[first])
+      .map((p) => setTimeout(() => go(p), t[p]));
     return () => timers.current.forEach(clearTimeout);
-  }, [reduced]);
+  }, [reduced, playback, mode, go, finish]);
 
   useEffect(() => {
     if (phase === "done") finish();
@@ -60,35 +94,38 @@ export function FirstLaunch({ mode, onDone }: { mode: "first" | "replay"; onDone
 
   // Atlas says its welcome aloud when a voice is ready; the ring then shows that real sound.
   useEffect(() => {
-    if (phase !== "welcome" || spoke.current) return;
+    if (!words || phase !== "welcome" || spoke.current) return;
     const v = useVoice.getState();
     if (!v.settings?.enabled || !v.status?.tts_ready) return;
     spoke.current = true;
     audio.context();
     v.speakText(WELCOME);
     // Let the sentence finish before the scene leaves (bounded, so it can never hang).
-    const t = startTimes(reduced);
+    const t = startTimes(reduced, playback);
     const hold = t.leaving - t.welcome;
     timers.current.forEach(clearTimeout);
     const started = performance.now();
     const wait = () => {
       const elapsed = performance.now() - started;
       if ((audio.state === "idle" && elapsed >= hold) || elapsed >= hold + 8000) {
-        setPhase("leaving");
-        timers.current = [setTimeout(() => setPhase("done"), t.done - t.leaving)];
+        go("leaving");
+        timers.current = [setTimeout(() => go("done"), t.done - t.leaving)];
       } else {
         timers.current = [setTimeout(wait, 150)];
       }
     };
     timers.current = [setTimeout(wait, 150)];
-  }, [phase, reduced]);
+  }, [phase, reduced, playback, words, go]);
 
   const skip = useCallback(() => {
     if (finished.current) return;
     timers.current.forEach(clearTimeout);
-    setPhase("leaving");
-    timers.current = [setTimeout(finish, reduced ? 0 : 450)];
-  }, [finish, reduced]);
+    const ms = reduced ? 0 : 450;
+    clock.current.skipped = true;
+    setLeaveMs(ms);
+    go("leaving");
+    timers.current = [setTimeout(finish, ms)];
+  }, [finish, reduced, go]);
 
   useEffect(() => {
     // Focus the scene (not the Skip button) so no focus ring appears; Tab reaches Skip, Esc skips.
@@ -99,24 +136,57 @@ export function FirstLaunch({ mode, onDone }: { mode: "first" | "replay"; onDone
         skip();
       }
     };
-    const onResize = () => setGlobe(globeSize());
     window.addEventListener("keydown", onKey);
-    window.addEventListener("resize", onResize);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", onResize);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [skip]);
 
+  // The picture. Concept time comes from the everyday mapping, or from the phase showing and the
+  // time spent in it, so a held or skipped phase keeps the canvas in step with the words.
+  useEffect(() => {
+    const cv = canvasRef.current;
+    const g = cv && context2d(cv);
+    if (!g) return;
+    const r = new NeuralGenesisRenderer(g);
+    let frame = 0;
+    const size = () => {
+      r.resize(window.innerWidth, window.innerHeight, Math.min(2, window.devicePixelRatio || 1));
+      setScale(viewScale());
+      if (reduced) r.draw(STILL_MS / 1000, 0.6);
+    };
+    size();
+    window.addEventListener("resize", size);
+    if (!reduced) {
+      const tick = () => {
+        const now = performance.now();
+        const c = clock.current;
+        const ms = mode === "everyday" && !c.skipped ? everydayConceptTime(now - c.start) : fullConceptTime(c.phase, now - c.entered);
+        r.draw(ms / 1000, (now - c.start) / 1000);
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", size);
+    };
+  }, [reduced, mode]);
+
   const s = scene(phase);
-  const fade = (ms: number): CSSProperties => (reduced ? { transition: "none" } : { transition: `opacity ${ms}ms cubic-bezier(0.65, 0, 0.35, 1), transform ${ms}ms cubic-bezier(0.2, 0.8, 0.2, 1)` });
-  // Words fade out, then leave the accessibility tree and the page text.
-  const line = (on: boolean, ms: number): CSSProperties => ({
-    opacity: on ? 1 : 0,
-    visibility: on ? "visible" : "hidden",
-    transform: on || reduced ? "none" : "translateY(6px)",
-    transition: reduced ? "none" : `opacity ${ms}ms ease, transform ${ms}ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear ${on ? 0 : ms}ms`,
-  });
+  // A line fades out quickly; the next waits for it, so the two never overlap on screen.
+  // Faded words leave the accessibility tree and the page text.
+  const line = (on: boolean, ms: number): CSSProperties => {
+    const dur = on ? ms : 500;
+    const delay = on ? 350 : 0;
+    return {
+      opacity: on ? 1 : 0,
+      visibility: on ? "visible" : "hidden",
+      transform: on || reduced ? "none" : "translateY(6px)",
+      transition: reduced
+        ? "none"
+        : `opacity ${dur}ms ease ${delay}ms, transform ${dur}ms cubic-bezier(0.2, 0.8, 0.2, 1) ${delay}ms, visibility 0s linear ${on ? 0 : dur}ms`,
+    };
+  };
+  const ringOn = s.dedication || s.welcome;
 
   return (
     <div
@@ -126,59 +196,65 @@ export function FirstLaunch({ mode, onDone }: { mode: "first" | "replay"; onDone
       ref={rootRef}
       tabIndex={-1}
       role="region"
-      aria-label="Introduction"
+      aria-label={words ? "Introduction" : "Atlas is starting"}
       className="fixed inset-0 z-[60] overflow-hidden select-none outline-none"
-      style={{ background: "#02050c", opacity: s.leaving ? 0 : 1, ...fade(800) }}
+      style={{
+        background: "#03050f",
+        opacity: s.leaving ? 0 : 1,
+        transition: reduced ? "none" : `opacity ${leaveMs}ms cubic-bezier(0.65, 0, 0.35, 1)`,
+      }}
     >
-      {/* The universe lights up behind the globe. */}
-      <div
-        aria-hidden
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(62vmax 46vmax at 50% 40%, rgb(28 143 184 / 0.24), transparent 64%), radial-gradient(90vmax 60vmax at 50% 118%, rgb(45 212 191 / 0.09), transparent 62%), linear-gradient(#02050c, #050c1a)",
-          opacity: s.lit ? 1 : 0.35,
-          ...fade(1800),
-        }}
-      />
-      <div aria-hidden className="absolute inset-0" style={{ opacity: s.stars ? 1 : 0, ...fade(1600) }}>
-        <Starfield reduced={reduced} className="h-full w-full" />
-      </div>
+      <canvas ref={canvasRef} aria-hidden data-neural-genesis className="absolute inset-0 h-full w-full" />
 
-      <div className="relative flex h-full flex-col items-center justify-center px-6">
-        <div className="relative grid place-items-center" style={{ width: globe, height: globe }}>
-          <div aria-hidden data-intro-ring={speaking ? "speaking" : "idle"} className="pointer-events-none absolute" style={{ opacity: s.lit ? 1 : 0, ...fade(1800) }}>
-            <VoiceRing phase={speaking ? "speaking" : "idle"} size={Math.round(globe * 2.15)} />
-          </div>
-          <div style={{ opacity: s.globe ? 1 : 0, transform: s.globe || reduced ? "none" : "scale(0.93)", ...fade(1700) }}>
-            <Emblem size={globe} animated={!reduced && s.globe} glow={s.lit} />
-          </div>
-        </div>
-        <div role="status" aria-live="polite" className="relative mt-[6vh] h-[6.5em] w-full max-w-3xl text-center">
-          <p
-            data-dedication
-            aria-hidden={!s.dedication}
-            className="absolute inset-x-0 top-0 font-display font-light"
-            style={{ ...line(s.dedication, 1400), fontSize: "clamp(1.6rem, 3.4vw, 2.75rem)", letterSpacing: "0.02em", color: "#eaf8ff", textShadow: "0 0 28px rgb(60 207 230 / 0.35)" }}
+      {words && (
+        <>
+          <div
+            aria-hidden
+            data-intro-ring={speaking ? "speaking" : "idle"}
+            className="pointer-events-none absolute"
+            style={{
+              left: "50%",
+              top: `${CORE_Y * 100}%`,
+              transform: "translate(-50%, -50%)",
+              opacity: ringOn ? 1 : 0,
+              transition: reduced ? "none" : "opacity 1400ms cubic-bezier(0.65, 0, 0.35, 1)",
+            }}
           >
-            {DEDICATION}
-          </p>
-          <p
-            data-welcome
-            aria-hidden={!s.welcome}
-            className="absolute inset-x-0 top-0 font-display"
-            style={{ ...line(s.welcome, 1100), fontSize: "clamp(1.05rem, 1.9vw, 1.45rem)", color: "rgb(214 236 250 / 0.9)" }}
+            <VoiceRing phase={speaking ? "speaking" : "idle"} size={Math.round(CORE_R * 2 * scale * 1.9)} />
+          </div>
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute inset-x-0 px-6 text-center"
+            style={{ top: `calc(${CORE_Y * 100}% + ${Math.round((CORE_R + 165) * scale)}px)` }}
           >
-            {WELCOME}
-          </p>
-        </div>
-      </div>
+            <div className="relative mx-auto h-[6.5em] w-full max-w-3xl">
+              <p
+                data-dedication
+                aria-hidden={!s.dedication}
+                className="absolute inset-x-0 top-0 font-display font-light"
+                style={{ ...line(s.dedication, 1400), fontSize: "clamp(1.5rem, 3vw, 2.5rem)", letterSpacing: "0.02em", color: "#eaf8ff", textShadow: "0 0 28px rgb(33 212 253 / 0.35)" }}
+              >
+                {DEDICATION}
+              </p>
+              <p
+                data-welcome
+                aria-hidden={!s.welcome}
+                className="absolute inset-x-0 top-0 font-display"
+                style={{ ...line(s.welcome, 1100), fontSize: "clamp(1.05rem, 1.9vw, 1.45rem)", color: "rgb(214 236 250 / 0.9)" }}
+              >
+                {WELCOME}
+              </p>
+            </div>
+          </div>
+        </>
+      )}
 
       <button
         type="button"
         onClick={skip}
-        aria-label="Skip the introduction"
-        className="absolute bottom-6 right-6 rounded-md px-3 py-1.5 text-xs uppercase tracking-[0.2em] text-[rgb(214_236_250/0.55)] outline-none transition-colors hover:text-[rgb(234_248_255/0.95)] focus-visible:ring-2 focus-visible:ring-[rgb(60_207_230/0.7)]"
+        aria-label={words ? "Skip the introduction" : "Skip the start-up animation"}
+        className="absolute bottom-6 right-6 rounded-md px-3 py-1.5 text-xs uppercase tracking-[0.2em] text-[rgb(214_236_250/0.55)] outline-none transition-colors hover:text-[rgb(234_248_255/0.95)] focus-visible:ring-2 focus-visible:ring-[rgb(33_212_253/0.7)]"
       >
         Skip
       </button>

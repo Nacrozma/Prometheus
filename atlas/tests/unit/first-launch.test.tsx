@@ -1,7 +1,22 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FirstLaunch } from "@/features/first-launch/FirstLaunch";
-import { DEDICATION, PHASES, WELCOME, phaseAt, scene, shouldPlayAtStartup, startTimes, totalMs } from "@/features/first-launch/sequence";
+import {
+  DEDICATION,
+  EVERYDAY_TOTAL_MS,
+  PHASES,
+  WELCOME,
+  conceptStart,
+  everydayConceptTime,
+  fullConceptTime,
+  phaseAt,
+  scene,
+  shouldPlayAtStartup,
+  shouldPlayEveryday,
+  shownPhases,
+  startTimes,
+  totalMs,
+} from "@/features/first-launch/sequence";
 
 const complete = vi.fn().mockResolvedValue({});
 vi.mock("@/lib/bridge", () => ({ api: { completeFirstLaunch: () => complete() } }));
@@ -23,7 +38,51 @@ describe("introduction timeline", () => {
       expect(phaseAt(totalMs(reduced), reduced)).toBe("done");
     }
     expect(totalMs(true)).toBeLessThan(totalMs(false));
-    expect(totalMs(false)).toBeLessThanOrEqual(15000);
+    expect(totalMs(false)).toBeLessThanOrEqual(16500);
+    // The words' reading times are the same in both versions.
+    for (const reduced of [false, true]) {
+      const t = startTimes(reduced);
+      expect(t.welcome - t.dedication).toBe(4300);
+      expect(t.leaving - t.welcome).toBe(3800);
+    }
+  });
+
+  it("keeps the picture in step with a held or cut-short phase", () => {
+    expect(fullConceptTime("pulse", 0)).toBe(0);
+    expect(fullConceptTime("synapses", 1000)).toBe(conceptStart("synapses") + 1000);
+    // Held (Atlas still speaking): the picture waits at the next phase's start.
+    expect(fullConceptTime("welcome", 60_000)).toBe(conceptStart("leaving"));
+    // Skipped straight to the hand-off from the pulse: the picture jumps to the hand-off.
+    expect(fullConceptTime("leaving", 0)).toBe(conceptStart("leaving"));
+    expect(fullConceptTime("done", 0)).toBe(conceptStart("done"));
+  });
+
+  it("compresses the story into a 2.7 s everyday start-up without words", () => {
+    expect(EVERYDAY_TOTAL_MS).toBe(2700);
+    expect(totalMs(false, "everyday")).toBe(2700);
+    const t = startTimes(false, "everyday");
+    const starts = PHASES.map((p) => t[p]);
+    expect([...starts].sort((a, b) => a - b)).toEqual(starts);
+    expect(t.converge).toBe(850);
+    expect(t.leaving).toBe(2050);
+    expect(shownPhases(t)).toEqual(["pulse", "synapses", "converge", "online", "leaving", "done"]);
+    // Concept time only moves forward and ends at the end of the story.
+    let last = -1;
+    for (let ms = 0; ms <= 2800; ms += 25) {
+      const c = everydayConceptTime(ms);
+      expect(c).toBeGreaterThanOrEqual(last);
+      last = c;
+    }
+    expect(everydayConceptTime(2700)).toBe(conceptStart("done"));
+  });
+
+  it("plays the everyday start-up only when it is wanted and can be seen", () => {
+    const base = { completedAt: "2026-11-08T10:00:00Z", enabled: true, reducedMotion: false, visible: true };
+    expect(shouldPlayEveryday(base)).toBe(true);
+    expect(shouldPlayEveryday({ ...base, completedAt: null })).toBe(false); // the full introduction plays instead
+    expect(shouldPlayEveryday({ ...base, enabled: false })).toBe(false);
+    expect(shouldPlayEveryday({ ...base, reducedMotion: true })).toBe(false);
+    expect(shouldPlayEveryday({ ...base, visible: false })).toBe(false); // started hidden in the tray
   });
 
   it("shows one line of words at a time", () => {
@@ -111,6 +170,35 @@ describe("<FirstLaunch>", () => {
     expect(visible(container.querySelector("[data-dedication]")!)).toBe(true);
     advanceTo(totalMs(true));
     expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays the everyday start-up without words, ends by itself and records nothing", () => {
+    const done = vi.fn();
+    const { container } = render(<FirstLaunch mode="everyday" onDone={done} />);
+    const root = container.querySelector("[data-first-launch]") as HTMLElement;
+    expect(root.getAttribute("aria-label")).toBe("Atlas is starting");
+    expect(container.querySelector("[data-dedication]")).toBeNull();
+    expect(container.querySelector("[data-welcome]")).toBeNull();
+    expect(container.querySelector("[data-intro-ring]")).toBeNull();
+    advanceTo(2690);
+    expect(done).not.toHaveBeenCalled();
+    advanceTo(20);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("lets the everyday start-up be skipped, and never plays it with reduced motion", () => {
+    const done = vi.fn();
+    render(<FirstLaunch mode="everyday" onDone={done} />);
+    fireEvent.click(screen.getByRole("button", { name: "Skip the start-up animation" }));
+    advanceTo(500);
+    expect(done).toHaveBeenCalledTimes(1);
+
+    document.documentElement.dataset.motion = "reduced";
+    const done2 = vi.fn();
+    render(<FirstLaunch mode="everyday" onDone={done2} />);
+    expect(done2).toHaveBeenCalledTimes(1);
+    expect(complete).not.toHaveBeenCalled();
   });
 
   it("never blocks the app if recording completion fails", async () => {
