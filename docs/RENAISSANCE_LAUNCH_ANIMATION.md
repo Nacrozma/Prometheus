@@ -1,24 +1,63 @@
-# The birth of the sun (launch sequence)
+# Stellar Genesis (launch sequence)
 
-Code: `app/ui/launch.py` (overlay, wordmark, painted fallback), timeline and shader `gui_birth.py`
-(shared with the HUD, unit-tested in `tests/test_gui_modules.py`). Screenshots `00a`–`00e`.
+The birth of the sun, told in full. It replaced the earlier 7.5 s shader sequence in 2.7.0; the owner chose it
+from three concepts (`docs/redesign/prototypes/prometheus-boot.html`, proposal §9).
 
-| Phase (timeline t) | Seconds | What is drawn | Directive phase |
-|---|---|---|---|
-| 0.00–0.24 | 0.0–1.8 | Dark nebula and faint stars; the cloud begins to collapse | The void |
-| 0.24–0.56 | 1.8–4.2 | A protostar with an accretion disk and faint bipolar jets: the first light | The first light |
-| 0.54–0.70 | 4.0–5.3 | Fusion ignition: the core surges | Ignition |
-| 0.70 | 5.3 | Flash and shockwave | Ignition |
-| 0.70–1.00 | 5.3–7.5 | The star grows to full size; the nebula disperses; the corona settles | Solar formation |
-| 0.80–1.00 | 6.0–7.5 | PROMETHEUS fades in below the sun, letter spacing tightening | Identity reveal |
-| after 1.00 | +0.9 s, then 0.65 s fade | The overlay fades and Home is underneath | Transition |
+Code:
+* `app/services/launch_sequence.py`: timeline, versions, skip, fades and start-up checks. It is pure Python,
+  unit-tested in `tests/test_renaissance.py`.
+* `app/ui/launch.py`: the QPainter scene and the overlay.
+* `app/ui/sun.py` `paint_solar`: the sun shared with Home, so the landing is seamless.
 
-* **Never blocks start-up:** the window is fully built first; the overlay sits on top. A safety timer
-  reveals the app after 11.5 s whatever happens; an exception skips the sequence.
-* **Skip:** click, Esc, Enter or Space (fast-forwards the timeline, then fades).
-* **Policy:** once per application start; not when restoring from the tray; not on navigation.
-  Settings → Appearance turns it off; Reduce motion skips it.
-* **Fallback:** without OpenGL 3.3 a painted version (dust collapsing, a growing core, the shockwave, the
-  wordmark) runs on the same timeline.
+Real-window screenshots `docs/screenshots/renaissance/00a`–`00g` come from `tools/renaissance_screens.py`.
+
+| Concept time | What is drawn |
+|---|---|
+| 0.0–1.4 s | **The spark:** an ember of stolen fire streaks across the dark to the centre. |
+| 1.3–4.9 s | **Nebula collapse:** 1,600 particles in a two-armed spiral fall inward and speed up. |
+| 3.6–6.0 s | **Protostar:** an accretion disk and blue-white polar jets; the core beats. |
+| 6.0 s | **Ignition:** a white flash, a chromatic shockwave and debris streaks. |
+| 6.0–7.9 s | **A sun is born:** it grows, wild at first, then settles; three orbits are drawn in, passing behind it. |
+| 8.0–10.3 s | **Identity:** PROMETHEUS forms from embers thrown off the sun, then the tagline. |
+| 9.6–12.0 s | **Dedication:** "Created with love." appears in the cinematic version only. |
+| 12.0–13.4 s | **Hand-off:** the sun flies to the Home sun and changes into its exact look while the scene fades away. |
+
+**Versions** (`choose_mode`):
+* **Cinematic (13.4 s):**
+  * on the first launch, and once after a feature update (the major.minor version changes; patches do not count);
+  * from Settings → Appearance → Replay the introduction.
+  * Once it has started it counts as seen, even if skipped.
+* **Everyday (2.6 s):** on other starts. It is the same story with its key moments played back to back (`SHORT_SEGMENTS`).
+* **Reduce motion:**
+  * a still frame of the newborn sun with its orbits and name, then a 0.9 s fade;
+  * 4.4 s on a first launch (with the dedication), 1.6 s otherwise.
+* **Off:** Settings → Appearance (`launch_animation`).
+
+**Start-up checks:** the lines at the bottom left are real state, read from what is already loaded. Nothing is
+contacted for the sequence.
+
+| Line | Source | Results |
+|---|---|---|
+| State · data folder | the data folder exists and is writable | OK / ✕ NOT WRITABLE |
+| Memory · N facts | `memory_graph.stats()` | OK |
+| Engineering lab · N experiments | experiment files counted by name | OK |
+| Safety gate | the auto-approve setting | ARMED / ! OPEN |
+| Model · provider | whether a provider is configured | CONFIGURED / ✕ NOT SET UP |
+
+The model line never says "reachable", because nothing was asked.
+
+**Behaviour:**
+* **It never blocks start-up.** The window is built first and the overlay sits on top. A safety timer reveals the
+  app 4 s after the planned end whatever happens, and an exception skips the sequence.
+* **Skip:** click, Esc, Enter or Space jumps to the hand-off; a second press closes it at once.
+* **Landing:** the sun lands on the Home sun when Home is the section shown at start. Otherwise it fades in place.
+* **Once per application start.** It does not play when restoring from the tray or on navigation.
 * **First run:** onboarding opens after the sequence.
-* **Performance:** the shader runs at 60 fps only while the overlay is visible; it is deleted afterwards.
+
+**Performance** (measured in this repository's Linux container under Xvfb, software rendering, real window
+1360×860):
+* cinematic: median frame 17.7 ms, 95th percentile 31 ms;
+* everyday: median 24 ms, 95th percentile 35 ms.
+* The ember wordmark is prepared when the sequence starts, which removed a 120 ms first-use stall.
+* While the scene covers the window, the window underneath is not repainted.
+* Not yet measured on a real Windows PC.

@@ -419,10 +419,28 @@ SMOKE = textwrap.dedent(
         out["last_section"] = win.settings.get("last_section") == "Obsidian" and win.nav.buttons["Obsidian"].isChecked()
         # the launch overlay never blocks the window: it closes itself, and skipping finishes it
         from app.ui.launch import LaunchOverlay
-        ov = LaunchOverlay(win, False)
+        ov = LaunchOverlay(win)
         ov.start()
         ov.finish()
-        out["launch_ok"] = ov._finished
+        launch_ok = ov._finished
+        # Stellar Genesis through the window: the first start plays the cinematic and records it, skipping
+        # twice ends it, a later start of the same version plays the everyday version, and it lands on Home
+        win.settings.set("launch_intro_seen", "")
+        win.play_launch()
+        cine = win.launch.timeline
+        launch_ok = launch_ok and cine.mode == "cinematic" and len(win.launch.checks) == 5
+        launch_ok = launch_ok and win.settings.get("launch_intro_seen") != ""
+        win.launch.skip()
+        launch_ok = launch_ok and abs(cine.t - cine.skip_target) < 1e-9
+        win.launch.skip()
+        launch_ok = launch_ok and win.launch._finished
+        win.play_launch()
+        launch_ok = launch_ok and win.launch.timeline.mode == "everyday"
+        win.launch.finish()
+        win.go("Home")
+        tgt = win._launch_target()
+        launch_ok = launch_ok and (tgt is None or (len(tgt) == 3 and tgt[2] > 10))
+        out["launch_ok"] = launch_ok
         # every avatar state has a distinct sign and renders
         from app.ui.sun import SolarGlyph
         g = SolarGlyph(80)

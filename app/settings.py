@@ -31,8 +31,10 @@ DEFAULTS: Dict[str, Any] = {
     "home_hidden": [],
     #: Companion panels shown beside the conversation (toggled in the Companion, remembered).
     "companion_history": True,
-    #: The birth-of-the-sun sequence when Prometheus starts (skipped anyway under Reduce motion).
+    #: Stellar Genesis, the start-up sequence (everyday version on normal starts; a still frame under Reduce motion).
     "launch_animation": True,
+    #: The version (major.minor) whose full cinematic introduction has played; a feature update plays it once more.
+    "launch_intro_seen": "",
     "companion_context": False,
     #: A folder to import data from at the next start (before the core loads its state).
     "pending_import": "",

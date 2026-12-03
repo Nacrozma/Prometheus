@@ -243,10 +243,11 @@ _orig = QApplication.exec
 def patched(self):
     win = next(w for w in QApplication.topLevelWidgets() if w.__class__.__name__ == "MainWindow")
     win.resize(1440, 900)
-    # the birth of the sun plays first (real overlay over the real window); capture its phases
-    for ms, name in ((500, "00a-launch-void"), (2300, "00b-launch-collapse"), (4300, "00c-launch-protostar"), (5400, "00d-launch-ignition"), (7800, "00e-launch-wordmark")):
+    # Stellar Genesis plays first (a fresh data folder: the cinematic version, real overlay over the real window)
+    for ms, name in ((450, "00a-launch-spark"), (2600, "00b-launch-nebula"), (4900, "00c-launch-protostar"), (6150, "00d-launch-ignition"),
+                     (7900, "00e-launch-sun"), (10500, "00f-launch-name"), (12900, "00g-launch-handoff")):
         QTimer.singleShot(ms, lambda n=name: (not ONLY or n in ONLY) and win.grab().save(os.path.join(OUT, f"{n}.png")))
-    QTimer.singleShot(11500, lambda: run(win))
+    QTimer.singleShot(14500, lambda: run(win))
     return _orig()
 
 

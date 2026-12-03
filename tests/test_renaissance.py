@@ -457,12 +457,105 @@ class TestSecondBirth(unittest.TestCase):
         self.assertEqual(display_path(os.path.join(home, "Documents")), "~" + os.sep + "Documents")
         self.assertEqual(display_path("/opt/x"), "/opt/x")
 
-    def test_launch_wordmark_timing(self):
+    def test_launch_timeline_policy(self):
+        from app.services import launch_sequence as ls
+
+        # which version plays: off, reduced, the cinematic once per feature version, else everyday
+        self.assertIsNone(ls.choose_mode(False, False, "", "2.7.0"))
+        self.assertEqual(ls.choose_mode(True, True, "", "2.7.0"), ls.REDUCED)
+        self.assertEqual(ls.choose_mode(True, False, "", "2.7.0"), ls.CINEMATIC)
+        self.assertEqual(ls.choose_mode(True, False, "2.7", "2.7.3"), ls.EVERYDAY)  # a patch release: no replay
+        self.assertEqual(ls.choose_mode(True, False, "2.7", "2.8.0"), ls.CINEMATIC)
+        cine, short = ls.GenesisTimeline(ls.CINEMATIC), ls.GenesisTimeline(ls.EVERYDAY)
+        self.assertTrue(cine.first)
+        self.assertAlmostEqual(cine.total, ls.TOTAL)
+        self.assertTrue(2.0 < short.total < 3.0)
+        # the everyday version walks forward through the same story and ends at the end of the hand-off
+        times = [short.concept_time(i * short.total / 200) for i in range(201)]
+        self.assertTrue(all(b >= a - 1e-9 for a, b in zip(times, times[1:], strict=False)))
+        self.assertAlmostEqual(times[-1], ls.TOTAL)
+        self.assertGreater(max(times), ls.IGNITION)  # ignition is kept
+        # Reduce motion holds one frame and only fades
+        red = ls.GenesisTimeline(ls.REDUCED, first=True)
+        self.assertEqual({red.concept_time(x) for x in (0, 1, 3)}, {ls.STILL})
+        self.assertEqual(red.handoff, 0.0)
+        self.assertEqual(ls.GenesisTimeline(ls.REDUCED).total, ls.REDUCED_EVERYDAY)
+        # skipping goes to the hand-off, never backwards, and the sequence then finishes on its own
+        for tl in (cine, short, red):
+            tl.t = 0.3
+            tl.skip()
+            self.assertAlmostEqual(tl.t, tl.skip_target)
+            self.assertEqual(tl.home_alpha, 0.0)
+            tl.t = tl.total - 0.01
+            tl.skip()
+            self.assertAlmostEqual(tl.t, tl.total - 0.01)
+            self.assertTrue(tl.tick(1.0))
+            self.assertEqual(tl.home_alpha, 1.0)
+        self.assertEqual(cine.phase, "Hand-off to Home")
+        self.assertEqual(ls.intro_key("2.7.1"), "2.7")
+        with self.assertRaises(ValueError):
+            ls.GenesisTimeline("loud")
+
+    def test_launch_boot_checks_are_real_and_offline(self):
+        from types import SimpleNamespace
+
+        from app.services import launch_sequence as ls
+
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        os.makedirs(os.path.join(tmp, "engineering", "experiments"))
+        for name in ("EXP-20261201-101010-abcd.json", "EXP-20261202-101010-abcd.json", "notes.txt"):
+            open(os.path.join(tmp, "engineering", "experiments", name), "w").close()
+
+        class Core:
+            def __init__(self, configured):
+                self.router = SimpleNamespace(configured=configured)
+                self.p = SimpleNamespace(ENG_DIR=os.path.join(tmp, "engineering"))
+
+            def paths(self):
+                return {"data": tmp}
+
+            def memory_stats(self):
+                return {"facts": 1}
+
+            def router_status(self):
+                return {"current_priority_order": ["ollama"]}
+
+        checks = ls.gather_boot_checks(Core(True), {"auto_approve": False})
+        self.assertEqual([c.label for c in checks], ["State · data folder", "Memory · 1 fact", "Engineering lab · 2 experiments",
+                                                     "Safety gate · approvals on", "Model · ollama"])
+        self.assertTrue(all(c.level == ls.OK for c in checks))
+        self.assertEqual(checks[-1].result, "CONFIGURED")  # never "reachable": nothing was contacted
+        bad = ls.gather_boot_checks(Core(False), {"auto_approve": True})
+        self.assertEqual((bad[3].level, bad[4].level, bad[4].result), (ls.WARN, ls.FAIL, "NOT SET UP"))
+
+        class Broken:
+            def __getattr__(self, name):
+                raise RuntimeError("boom")
+
+        self.assertEqual([c.level for c in ls.gather_boot_checks(Broken(), {})][:3], [ls.WARN] * 3)
+
+    def test_launch_frames_render(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         try:
-            from app.ui.launch import WORDMARK_FROM, wordmark_alpha
+            from PyQt6.QtWidgets import QApplication
         except Exception as e:
             self.skipTest(str(e))
-        self.assertEqual(wordmark_alpha(0.5), 0.0)
-        self.assertEqual(wordmark_alpha(WORDMARK_FROM), 0.0)
-        self.assertEqual(wordmark_alpha(1.0), 1.0)
-        self.assertTrue(0 < wordmark_alpha(0.9) < 1)
+        app = QApplication.instance() or QApplication([])  # noqa: F841
+        from app.services import launch_sequence as ls
+        from app.ui import theme as T
+        from app.ui.launch import GenesisPainter, render_frame
+
+        painter = GenesisPainter()
+        checks = [ls.BootCheck("Model · ollama", "CONFIGURED"), ls.BootCheck("Model", "NOT SET UP", ls.FAIL)]
+        for mode in ls.MODES:
+            tl = ls.GenesisTimeline(mode, first=True)
+            for i in range(41):
+                tl.t = tl.total * i / 40
+                self.assertFalse(render_frame(400, 260, tl, checks, (100.0, 60.0, 20.0), painter).isNull())
+        # the scene covers the window until the hand-off, then Home shows through completely
+        tl = ls.GenesisTimeline(ls.CINEMATIC)
+        tl.t = 9.0
+        self.assertEqual(render_frame(64, 40, tl).pixelColor(2, 2).red(), 3)
+        tl.t = ls.TOTAL
+        self.assertEqual(render_frame(64, 40, tl).pixelColor(2, 2).name().lower(), T.BG.lower())

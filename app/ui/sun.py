@@ -79,77 +79,90 @@ class SolarGlyph(QWidget):
 
     # ----- drawing -----
     def paintEvent(self, _e) -> None:
-        surface, corona, activity = PALETTES.get(self.state, PALETTES["IDLE"])
         t = 0.0 if (self._reduced or not self._animated) else time.perf_counter() - self._t0
         w, h = self.width(), self.height()
-        c = QPointF(w / 2, h / 2)
-        R = min(w, h) * 0.27 * (1.0 + 0.04 * self.audio)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-        # corona: soft halo, brighter when active or speaking
-        glow = 0.55 + 0.25 * activity + 0.35 * self.audio + 0.06 * math.sin(t * 1.3)
-        halo = QRadialGradient(c, R * 2.0)
-        cc = QColor(corona)
-        halo.setColorAt(0.45, QColor(cc.red(), cc.green(), cc.blue(), int(110 * glow)))
-        halo.setColorAt(0.7, QColor(cc.red(), cc.green(), cc.blue(), int(38 * glow)))
-        halo.setColorAt(1.0, QColor(cc.red(), cc.green(), cc.blue(), 0))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(halo)
-        p.drawEllipse(c, R * 2.0, R * 2.0)
-
-        # rays: slow-turning flares whose length follows activity and audio
-        if self.state != "OFFLINE":
-            rays = 12
-            p.save()
-            p.translate(c)
-            p.rotate((t * 6.0) % 360)
-            for i in range(rays):
-                a = i * 360 / rays
-                length = R * (0.22 + 0.18 * activity + 0.3 * self.audio) * (0.7 + 0.3 * math.sin(t * 1.7 + i * 1.9))
-                p.save()
-                p.rotate(a)
-                path = QPainterPath()
-                path.moveTo(R * 0.92, -R * 0.06)
-                path.quadTo(R + length * 0.6, 0, R + length, 0)
-                path.quadTo(R + length * 0.6, 0, R * 0.92, R * 0.06)
-                col = QColor(corona)
-                col.setAlpha(int(150 * (0.5 + 0.5 * activity)))
-                p.setBrush(col)
-                p.drawPath(path)
-                p.restore()
-            p.restore()
-
-        # photosphere: hot centre to darker limb
-        sc = QColor(surface)
-        body = QRadialGradient(QPointF(c.x() - R * 0.25, c.y() - R * 0.3), R * 1.35)
-        body.setColorAt(0.0, QColor("#FFE7A8") if self.state != "OFFLINE" else sc.lighter(130))
-        body.setColorAt(0.35, sc.lighter(115))
-        body.setColorAt(0.8, sc)
-        body.setColorAt(1.0, sc.darker(190))
-        p.setBrush(body)
-        p.drawEllipse(c, R, R)
-
-        # granulation hint: a few drifting darker cells
-        if self.state != "OFFLINE":
-            p.setBrush(QColor(0, 0, 0, 26))
-            for i in range(5):
-                ang = t * 0.15 + i * 1.26
-                rr = R * (0.25 + 0.12 * (i % 3))
-                pt = QPointF(c.x() + math.cos(ang) * rr, c.y() + math.sin(ang) * rr * 0.8)
-                p.drawEllipse(pt, R * 0.09, R * 0.07)
-
-        # limb highlight
-        rim = QColor(corona)
-        rim.setAlpha(140)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        pen = p.pen()
-        pen.setStyle(Qt.PenStyle.SolidLine)
-        pen.setColor(rim)
-        pen.setWidthF(max(1.0, R * 0.03))
-        p.setPen(pen)
-        p.drawEllipse(QRectF(c.x() - R, c.y() - R, 2 * R, 2 * R))
+        paint_solar(p, QPointF(w / 2, h / 2), glyph_radius(w, h, self.audio), self.state, t, self.audio)
         from . import avatar_overlay
 
         avatar_overlay.draw(p, w, h, self.state, t, self.progress if self.state == "EXECUTING" else self.audio)
         p.end()
+
+
+def glyph_radius(w: float, h: float, audio: float = 0.0) -> float:
+    """The photosphere radius SolarGlyph draws in a w x h widget (the launch lands its sun on exactly this)."""
+    return min(w, h) * 0.27 * (1.0 + 0.04 * audio)
+
+
+def paint_solar(p: QPainter, c: QPointF, R: float, state: str = "IDLE", t: float = 0.0, audio: float = 0.0,
+                rays: bool = True, cells: bool = True) -> None:
+    """The painted sun (corona, rays, photosphere, granulation, limb) centred on c with photosphere radius R.
+    Shared by SolarGlyph and the launch sequence so the newborn sun and the Home sun look the same. The launch
+    draws its own corona at large sizes and turns `rays` and `cells` off there."""
+    self_state = state if state in PALETTES else "IDLE"
+    surface, corona, activity = PALETTES[self_state]
+    p.save()
+    # corona: soft halo, brighter when active or speaking
+    glow = 0.55 + 0.25 * activity + 0.35 * audio + 0.06 * math.sin(t * 1.3)
+    halo = QRadialGradient(c, R * 2.0)
+    cc = QColor(corona)
+    halo.setColorAt(0.45, QColor(cc.red(), cc.green(), cc.blue(), int(110 * glow)))
+    halo.setColorAt(0.7, QColor(cc.red(), cc.green(), cc.blue(), int(38 * glow)))
+    halo.setColorAt(1.0, QColor(cc.red(), cc.green(), cc.blue(), 0))
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(halo)
+    p.drawEllipse(c, R * 2.0, R * 2.0)
+
+    # rays: slow-turning flares whose length follows activity and audio
+    if rays and self_state != "OFFLINE":
+        n_rays = 12
+        p.save()
+        p.translate(c)
+        p.rotate((t * 6.0) % 360)
+        for i in range(n_rays):
+            a = i * 360 / n_rays
+            length = R * (0.22 + 0.18 * activity + 0.3 * audio) * (0.7 + 0.3 * math.sin(t * 1.7 + i * 1.9))
+            p.save()
+            p.rotate(a)
+            path = QPainterPath()
+            path.moveTo(R * 0.92, -R * 0.06)
+            path.quadTo(R + length * 0.6, 0, R + length, 0)
+            path.quadTo(R + length * 0.6, 0, R * 0.92, R * 0.06)
+            col = QColor(corona)
+            col.setAlpha(int(150 * (0.5 + 0.5 * activity)))
+            p.setBrush(col)
+            p.drawPath(path)
+            p.restore()
+        p.restore()
+
+    # photosphere: hot centre to darker limb
+    sc = QColor(surface)
+    body = QRadialGradient(QPointF(c.x() - R * 0.25, c.y() - R * 0.3), R * 1.35)
+    body.setColorAt(0.0, QColor("#FFE7A8") if self_state != "OFFLINE" else sc.lighter(130))
+    body.setColorAt(0.35, sc.lighter(115))
+    body.setColorAt(0.8, sc)
+    body.setColorAt(1.0, sc.darker(190))
+    p.setBrush(body)
+    p.drawEllipse(c, R, R)
+
+    # granulation hint: a few drifting darker cells
+    if cells and self_state != "OFFLINE":
+        p.setBrush(QColor(0, 0, 0, 26))
+        for i in range(5):
+            ang = t * 0.15 + i * 1.26
+            rr = R * (0.25 + 0.12 * (i % 3))
+            pt = QPointF(c.x() + math.cos(ang) * rr, c.y() + math.sin(ang) * rr * 0.8)
+            p.drawEllipse(pt, R * 0.09, R * 0.07)
+
+    # limb highlight
+    rim = QColor(corona)
+    rim.setAlpha(140)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    pen = p.pen()
+    pen.setStyle(Qt.PenStyle.SolidLine)
+    pen.setColor(rim)
+    pen.setWidthF(max(1.0, R * 0.03))
+    p.setPen(pen)
+    p.drawEllipse(QRectF(c.x() - R, c.y() - R, 2 * R, 2 * R))
+    p.restore()

@@ -432,23 +432,50 @@ class MainWindow(QMainWindow):
         self.go(start)
 
     # ----- launch -----
-    def play_launch(self) -> None:
-        """The birth of the sun, once per application start (never on tray restore or navigation)."""
+    def play_launch(self, cinematic: bool = False) -> None:
+        """Stellar Genesis, once per application start (never on tray restore or navigation). The cinematic
+        version plays on the first launch and once after a feature update (or when asked from Settings), the
+        everyday version on other starts, and a still frame under Reduce motion."""
         callbacks, self.after_launch = self.after_launch, []
         run_after = lambda: [QTimer.singleShot(150, cb) for cb in callbacks]  # noqa: E731
-        if not self.settings.get("launch_animation") or self.settings.get("reduced_motion"):
+        from .. import __version__
+        from ..services import launch_sequence as ls
+
+        reduced = bool(self.settings.get("reduced_motion"))
+        if cinematic:
+            mode = ls.REDUCED if reduced else ls.CINEMATIC
+        else:
+            mode = ls.choose_mode(bool(self.settings.get("launch_animation")), reduced,
+                                  self.settings.get("launch_intro_seen"), __version__)
+        if mode is None:
             run_after()
             return
+        first = cinematic or self.settings.get("launch_intro_seen") != ls.intro_key(__version__)
         try:
             from .launch import LaunchOverlay
-            from .pages.companion import _gl_available
 
-            self.launch = LaunchOverlay(self, _gl_available())
+            if getattr(self, "launch", None) is not None and self.launch.isVisible():
+                self.launch.finish()
+            timeline = ls.GenesisTimeline(mode, first=first)
+            self.launch = LaunchOverlay(self, timeline, ls.gather_boot_checks(self.core, self.settings), self._launch_target)
             self.launch.done.connect(run_after)
             self.launch.start()
+            if first:  # seen, even if skipped (as the first-launch introduction always has been)
+                self.settings.set("launch_intro_seen", ls.intro_key(__version__))
         except Exception as e:  # the app is already usable; never let the animation block it
             self.statusBar().showMessage(f"Launch animation skipped: {e}", 6000)
             run_after()
+
+    def _launch_target(self):
+        """Where the launch sun lands: the Home sun's centre and radius, in window pixels (None off Home)."""
+        home = self.pages.get("Home")
+        sun = getattr(home, "sun", None)
+        if home is None or sun is None or self.stack.currentWidget() is not home or not sun.isVisible():
+            return None
+        from .sun import glyph_radius
+
+        c = sun.mapTo(self, sun.rect().center())
+        return float(c.x()), float(c.y()), glyph_radius(sun.width(), sun.height())
 
     # ----- top bar -----
     def _topbar(self) -> QWidget:

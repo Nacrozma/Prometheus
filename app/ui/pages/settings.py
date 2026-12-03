@@ -175,10 +175,15 @@ class SettingsPage(Page):
         self.nav_box.setChecked(bool(settings.get("nav_collapsed")))
         self.nav_box.toggled.connect(self._nav)
         ap.body.addWidget(self.nav_box)
-        self.launch_box = QCheckBox("Play the birth of the sun when Prometheus starts (skipped under Reduce motion; click or Esc skips it)")
+        self.launch_box = QCheckBox("Play the birth of the sun when Prometheus starts (about 2.6 s; a still frame under Reduce motion; click or Esc skips it)")
         self.launch_box.setChecked(bool(settings.get("launch_animation")))
         self.launch_box.toggled.connect(lambda v: self._set("launch_animation", v))
         ap.body.addWidget(self.launch_box)
+        replay = QPushButton(icons.icon("sun", T.TEXT_SECONDARY), " Replay the introduction")
+        replay.setObjectName("ghost")
+        replay.setToolTip("Plays the full Stellar Genesis sequence now (it plays by itself on the first launch and after a feature update)")
+        replay.clicked.connect(self._replay_intro)
+        ap.body.addWidget(replay, 0, Qt.AlignmentFlag.AlignLeft)
         ap.body.addWidget(label("Reduce motion is under Desktop. Home sections are chosen with Customize on Home. Conversation and context panels are toggled in the Companion and remembered.", "faint"))
         add('Appearance', 'sun', 'How Prometheus looks and how much it moves.', ap)
         add('Privacy & autonomy', 'shield', 'How much Prometheus may do without asking you.', au)
@@ -331,6 +336,11 @@ class SettingsPage(Page):
         self.refresh()
 
     # ----- behaviour -----
+    def _replay_intro(self) -> None:
+        win = self.window()
+        if hasattr(win, "play_launch"):
+            win.play_launch(cinematic=True)
+
     def _set(self, key: str, value) -> None:
         from ..feedback import notify
 
