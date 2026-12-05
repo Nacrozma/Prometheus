@@ -1,19 +1,20 @@
 # Prometheus
 
 > **Looking for ATLAS Co-Pilot (the Windows desktop app)? → [How to install it](INSTALL.md)**
-> (latest: **1.0.0** — [download the installer](https://github.com/Nacrozma/Prometheus/releases/download/atlas-v1.0.0/ATLAS-Co-Pilot-Setup-x64.exe) ·
-> [release page](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.0.0)).
+> (latest: **1.1.0 — Neural Genesis** — [download the installer](https://github.com/Nacrozma/Prometheus/releases/download/atlas-v1.1.0/ATLAS-Co-Pilot-Setup-x64.exe) ·
+> [release page](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.1.0)).
 > Its source is in [`atlas/`](atlas/) and does not share code with Prometheus.
 
-> **Prometheus Desktop — latest: 2.6.0** (Windows 10/11, 64-bit, unsigned):
-> **[⬇ download Prometheus-Setup-2.6.0-x64-unsigned.exe](https://github.com/Nacrozma/Prometheus/releases/download/prometheus-desktop-v2.6.0/Prometheus-Setup-2.6.0-x64-unsigned.exe)**
-> · [release page](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.6.0)
-> · SHA-256 on the release page (`SHA256SUMS.txt`)
+> **Prometheus Desktop — latest: 2.7.0 — Stellar Genesis** (Windows 10/11, 64-bit, unsigned):
+> **[⬇ download Prometheus-Setup-2.7.0-x64-unsigned.exe](https://github.com/Nacrozma/Prometheus/releases/download/prometheus-desktop-v2.7.0/Prometheus-Setup-2.7.0-x64-unsigned.exe)**
+> · [release page](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0)
+> · SHA-256 `6879acea7119361013861d8761e3d4f5f8c71a8e30761cba0228f407f2df85bb` (also in `SHA256SUMS.txt`)
 > · [all releases](https://github.com/Nacrozma/Prometheus/releases).
 > Windows will warn about an unknown publisher: check the SHA-256, then *More info → Run anyway*.
 >
 > | Version | What it added |
 > |---|---|
+> | [2.7.0](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0) | **Stellar Genesis**, the new start-up: the birth of Prometheus's sun in 13.4 s (ember, nebula, protostar, ignition, "Created with love.", hand-off to the Home sun), a 2.6 s everyday version, a still frame with reduced motion; can be replayed or turned off in Settings → Appearance ([notes](docs/RELEASE_NOTES_2.7.0.md)) |
 > | [2.6.0](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.6.0) | The **engineering laboratory**: stiffness-method structures, fatigue and machine design, design optimisation, compressible flow, nozzles, RK4 trajectories, control sandbox, arm dynamics, uncertainty, experiment records and reports; arm firmware boots disarmed (hardware still untested) |
 > | [2.5.0](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.5.0) | ORBIT closer to the reference: particle-torus core, curved connections, chamfered panels with real actions (Compare ideas, + Add, Edit brief), full-screen heads-up layer |
 > | [2.4.0](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.4.0) | The **ORBIT universe**: layered solar core, holographic panels, project journey, four environments, entry sequence, visual settings |
@@ -30,6 +31,12 @@
 > screenshots: [docs/screenshots/renaissance](docs/screenshots/renaissance) · installing:
 > [docs/desktop-evolution/WINDOWS_INSTALLATION.md](docs/desktop-evolution/WINDOWS_INSTALLATION.md).
 > Not yet validated on a physical Windows PC.
+>
+> | Stellar Genesis: ignition | The newborn sun | Hand-off to Home |
+> |---|---|---|
+> | ![Protostar ignition](docs/screenshots/renaissance/00d-launch-ignition.png) | ![The sun is born](docs/screenshots/renaissance/00e-launch-sun.png) | ![Hand-off](docs/screenshots/renaissance/00g-launch-handoff.png) |
+>
+> How it works: [docs/RENAISSANCE_LAUNCH_ANIMATION.md](docs/RENAISSANCE_LAUNCH_ANIMATION.md).
 
 > **Working on Prometheus (people and Claude Code):** start with the project constitution in
 > [CLAUDE.md](CLAUDE.md), then [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) and
