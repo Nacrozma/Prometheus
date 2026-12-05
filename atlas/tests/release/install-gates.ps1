@@ -2,8 +2,8 @@
 #   1. fresh install of the new version, then `--self-check` (new database at the current schema);
 #   2. silent uninstall: the program is removed, the data folder is kept (documented behaviour);
 #   3. upgrade: install the previous published version, let it create its database, add known
-#      records, install the new version over it, then `--self-check` proves the schema was upgraded,
-#      a pre-upgrade backup was written and every known record is still there;
+#      records, install the new version over it, then `--self-check` proves the database is at the current schema,
+#      a pre-upgrade backup was written when the schema changed, and every known record is still there;
 #   4. final silent uninstall.
 # Exit code 0 only when every gate passes. Writes reports to $OutDir.
 #   pwsh tests/release/install-gates.ps1 -Setup <new setup.exe> -PreviousTag atlas-v0.7.0 -Version 1.0.0 -OutDir <dir>
@@ -134,11 +134,16 @@ $bin = Install-Atlas $Setup $Version
 $r = Self-Check $bin 'upgrade'
 if ([int]$r.schema_before -ne [int]$prevSchema) { Fail "upgrade: schema before was $($r.schema_before), expected $prevSchema" }
 if ($r.schema_after -ne $r.schema_supported) { Fail 'upgrade: not at the current schema' }
-if (-not $r.upgrade_backup) { Fail 'upgrade: no pre-upgrade backup' }
+# Atlas backs the database up just before a migration (core/src/storage/mod.rs), so a backup is required only
+# when the schema changed. 1.0.0 -> 1.1.0 keeps schema 11: nothing is migrated and no backup is written.
+# (Owner-approved gate change, 2026-12-05.)
+$migrated = [int]$r.schema_before -lt [int]$r.schema_after
+if ($migrated -and -not $r.upgrade_backup) { Fail 'upgrade: schema migrated without a pre-upgrade backup' }
 foreach ($pair in @(@('projects', 'gate-project'), @('memories', 'gate-memory'), @('todos', 'gate-todo'), @('conversations', 'gate-conversation'))) {
   if (-not ($r.ids.($pair[0]) -contains $pair[1])) { Fail "upgrade: $($pair[1]) is missing from $($pair[0])" }
 }
-Say "upgrade OK: v$($r.schema_before) -> v$($r.schema_after), backup $($r.upgrade_backup), all known records present"
+$backupNote = if ($migrated) { "backup $($r.upgrade_backup)" } else { 'same schema: no migration, no backup needed' }
+Say "upgrade OK: v$($r.schema_before) -> v$($r.schema_after), $backupNote, all known records present"
 
 # ---- 4. final uninstall
 Uninstall-Atlas $bin
