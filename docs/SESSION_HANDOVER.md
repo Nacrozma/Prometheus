@@ -178,18 +178,15 @@ note on the Windows workflow trigger corrected); `5df6fad` killpg fix.
   not fixed**; it passed in every other recent run.
 * **Releases (owner: "Release them ALL", 2026-12-03):**
   * **Prometheus 2.7.0 published** (run 47165206049, `06bc587`, SHA-256 `6879acea…df85bb`).
-  * **ATLAS 1.1.0 NOT published.** Version bump and notes in `e1f9b27`.
-    * Release run 47165472845 failed the pre-release checks: the Forge debugger test's auto-approver gave up after
-      4 s on a slow Windows runner. Fixed in `5dc5771`.
-    * Run 47166961219 passed the checks and the build, then failed the install gate "upgrade: no pre-upgrade
-      backup". 1.0.0 → 1.1.0 keeps schema 11, and Atlas only backs up before a migration (`storage/mod.rs`), so the
-      gate's unconditional backup check (`tests/release/install-gates.ps1` line 137) cannot pass for a same-schema
-      upgrade. Everything else in that gate passed: fresh install, uninstall, 1.0.0 installed and seeded, upgrade
-      self-check ok, known records present.
-    * Changing the gate needs the owner's decision (blocked as a release-gate change).
-* **Next action:** with the owner's approval, require the backup only when `schema_before < schema_after`, then
-  re-dispatch `atlas-release` (tag atlas-v1.1.0, previous atlas-v1.0.0, publish true). Only after both: version bumps (Prometheus
-  `app/__init__.py`, `prometheus-desktop.yml` APP_VERSION + release-notes link/title, `packaging/prometheus.iss`
-  comment; ATLAS `package.json`, `src-tauri/tauri.conf.json`, workspace `Cargo.toml`), release notes
-  (`docs/RELEASE_NOTES_2.7.0.md`, `atlas/docs/releases/ATLAS_1.1.0.md`), `atlas-release` publish:false then true.
-
+  * **ATLAS 1.1.0 published** 2026-12-05 (run 47555202019, tag at `776dfee`, setup SHA-256
+    `90fde5f6d8fd19021bdf6136d45d9c230136cb61c50d7de81cf7eb32bdfb8816`, MSI `3c1d9efa…6372262`). Gate log: fresh install
+    OK (schema 11, integrity ok), uninstall keeps data, upgrade from 1.0.0 OK (v11 → v11, all seeded records present),
+    final uninstall, "ALL INSTALL GATES PASSED". atlas-v1.0.0 assets unchanged.
+    * Earlier failed runs: 47165472845 (Forge debugger auto-approver gave up after 4 s; fixed `5dc5771`) and
+      47166961219 (gate demanded a pre-upgrade backup on a same-schema upgrade).
+    * **Owner-approved gate change** (`776dfee`): `install-gates.ps1` requires the backup only when
+      `schema_before < schema_after`, matching Atlas, which backs up just before a migration (`storage/mod.rs`).
+      Schema, self-check and record-survival checks are unchanged.
+* **Next action:** both releases are out. Remaining: the owner watches Stellar Genesis (Prometheus 2.7.0) and Neural
+  Genesis (ATLAS 1.1.0) on the physical Windows PC; the Ubuntu e2e specialists test is still intermittently slow;
+  installers remain unsigned.

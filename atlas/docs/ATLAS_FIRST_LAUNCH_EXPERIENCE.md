@@ -1,7 +1,7 @@
 # First-launch experience: Neural Genesis
 
 What Atlas plays the first time it opens and, much shorter, at every start after that. Neural
-Genesis replaced the Stage 1 (0.3.0) globe introduction in 1.1.0 (unreleased). It is a port of concept 1 in
+Genesis replaced the Stage 1 (0.3.0) globe introduction in 1.1.0 (released 2026-12-05). It is a port of concept 1 in
 `docs/redesign/prototypes/atlas-boot.html`.
 
 ## The story (full version)

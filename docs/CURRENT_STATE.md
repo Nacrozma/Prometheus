@@ -1,7 +1,7 @@
 # Prometheus: current state
 
 **Updated:** 2026-12-03 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.7.0
-(published under the owner's standing release authorisation once every Windows check passes) · Atlas (`atlas/`) is a separate product with its own state file (ATLAS 1.0.0 published 2026-12-01; its state: `atlas/docs/project/CURRENT_STATE.md`).
+(published under the owner's standing release authorisation once every Windows check passes) · Atlas (`atlas/`) is a separate product with its own state file (ATLAS 1.1.0 published 2026-12-05; its state: `atlas/docs/project/CURRENT_STATE.md`).
 
 **2.7.0 (2026-12-03), [published](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0)** on the
 owner's instruction ("Release them ALL") after every Windows check passed (run 47165206049, commit `06bc587`): Stellar

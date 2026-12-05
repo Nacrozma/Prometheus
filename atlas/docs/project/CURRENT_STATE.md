@@ -1,16 +1,17 @@
 # Current state
 
-**Updated:** 2026-12-03 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
-there is no `main`) · **Latest published:** [atlas-v1.0.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.0.0)
-(2026-12-01, setup SHA-256 `4b4119e7e7e3480d3adcef071b4e96dc9c8b71daef3fb53fe368b81535ad44d3`). Previous: 0.7.0 (2026-11-21). 0.6.0 was never published.
+**Updated:** 2026-12-05 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
+there is no `main`) · **Latest published:** [atlas-v1.1.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.1.0)
+(2026-12-05, setup SHA-256 `90fde5f6d8fd19021bdf6136d45d9c230136cb61c50d7de81cf7eb32bdfb8816`, release run 47555202019). Previous: 1.0.0 (2026-12-01, `4b4119e7…ad44d3`), 0.7.0 (2026-11-21). 0.6.0 was never published.
 
-## Neural Genesis (2026-12-03, unreleased, 1.1.0 candidate)
+## Neural Genesis (released in 1.1.0, 2026-12-05)
 New introduction (16.4 s story: synapses → neural core → ATLAS → "Created with love." → welcome), a 2.7 s everyday
 start-up (Settings → Desktop → Start-up animation, default on; never with reduced motion or when started hidden) and a
 reduced-motion still version. Doc: `docs/ATLAS_FIRST_LAUNCH_EXPERIENCE.md`. Also fixed: Forge `kill_tree` used
 `kill -KILL -<pgid>`, which procps-ng 4.0.4 turns into `kill(-1)` for ids starting with 1. That was the cause of the Ubuntu CI
-job being killed since November, and a real risk on Linux desktops; it now uses `killpg`. Not released yet (release
-sequence agreed with the owner: Prometheus sun review first). Root handover: `../../docs/SESSION_HANDOVER.md`.
+job being killed since November, and a real risk on Linux desktops; it now uses `killpg`. Published on the owner's
+instruction ("Release them ALL") after every Windows gate passed; not yet watched on a physical Windows PC. The upgrade
+gate now requires a pre-upgrade backup only when the schema changes (owner-approved; 1.0.0 → 1.1.0 keeps schema 11). Root handover: `../../docs/SESSION_HANDOVER.md`.
 
 ## ATLAS 1.0 (complete)
 
