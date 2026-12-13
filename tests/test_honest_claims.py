@@ -30,6 +30,10 @@ class SystemPromptIsHonest(unittest.TestCase):
             self.assertNotIn(claim, prompt)
         self.assertIn("do not have unrestricted access", prompt)
 
+    def test_identity_is_stated(self):
+        # The sibling link (ATLAS's integration test) recognises Prometheus's own prompt by this name.
+        self.assertTrue(self.r["prompt"].startswith("PROMETHEUS\nYou are Prometheus"))
+
     def test_every_gated_tool_is_named_as_needing_confirmation(self):
         rule = self.r["prompt"].split("Consequential tools", 1)[1]
         for tool in self.r["dangerous"]:
