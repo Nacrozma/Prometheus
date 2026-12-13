@@ -190,3 +190,23 @@ note on the Windows workflow trigger corrected); `5df6fad` killpg fix.
 * **Next action:** both releases are out. Remaining: the owner watches Stellar Genesis (Prometheus 2.7.0) and Neural
   Genesis (ATLAS 1.1.0) on the physical Windows PC; the Ubuntu e2e specialists test is still intermittently slow;
   installers remain unsigned.
+
+## Next-generation programme: baseline audits (2026-12-13) — audit only, no code changed
+The owner supplied the "ATLAS & Prometheus Next-Generation Transformational Roadmap" (baselines ATLAS 1.1.0, Prometheus
+2.7.0). Its first decision gate: **no large-scale implementation until both audits are reviewed by the owner.**
+* Prometheus audit: `docs/NEXT_GENERATION_AUDIT.md`. ATLAS audit: `atlas/docs/NEXT_GENERATION_AUDIT.md`.
+* Verified this session: Prometheus pytest 640 passed / 2 skipped (97 s), line coverage 49 % (UI undercounted: the smoke
+  tests run in a subprocess); desktop self-test 4.0 s, 173 MB peak (Linux offscreen). ATLAS typecheck clean, lint
+  0 errors / 8 warnings (`Orbit.tsx`), Vitest 127 passed, main bundle 1.37 MB (404 KB gz). ATLAS Rust tests not re-run
+  (cited from release run 47555202019).
+* Top findings (details and file:line in the reports):
+  * Prometheus: no engineering project record; units by convention only (`"units": {}` in experiment runs); one
+    global `MODEL_VERSION`; two atmosphere calculators read `altitude_m` differently (0.3 % at 11 km); no push CI; the
+    upgrade gate upgrades from the same code labelled 0.0.9; the firmware leaves link-lost on any valid frame without
+    re-arming.
+  * ATLAS: a running step is recorded `cancelled` after a restart (no "uncertain"); `recoverable` is never set; tier
+    routing can step up to a more expensive tier with `fell_back: false` (tooltip only); memory has no confidence or
+    stated/inferred origin; stale README status table and `KNOWN_ISSUES.md`.
+* **Next action:** the owner reviews both reports and approves (or trims) each product's plan (§12 of each report).
+  Then start with each plan's order 0–1 items. Do not bump versions or publish.
+
