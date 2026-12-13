@@ -16,6 +16,9 @@ version bump and nothing published:
   The publish job now refuses to touch an already-published release.
 * **Honesty:** the system prompt no longer claims unrestricted OS authority; it describes the real tool and approval
   model. The unsourced per-provider price guesses were removed: usage is reported as token counts only.
+  The prompt opens with a "PROMETHEUS" line: ATLAS's sibling integration test recognises Prometheus's prompt by it (the
+  first P0 version dropped it and broke that test; fixed in `e65b36b`).
+* **ATLAS** (separate product): A0 and A1 were done in the same session; see `atlas/docs/project/CURRENT_STATE.md`.
 
 **2.7.0 (2026-12-03), [published](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0)** on the
 owner's instruction ("Release them ALL") after every Windows check passed (run 47165206049, commit `06bc587`): Stellar

@@ -3,7 +3,7 @@
 ## Run and test
 * Run: `pip install -r requirements.txt` then `python -m app` (set `PROMETHEUS_HOME`/`PROMETHEUS_WORKSPACE`
   to throwaway folders when testing).
-* Tests: `python -m pytest tests -q` (638 pass, 2 skipped by design). Window smoke test is in `tests/test_desktop_app.py`.
+* Tests: `python -m pytest tests -q` (644 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
 * Screenshots: `xvfb-run -s "-screen 0 1600x1000x24" python tools/renaissance_screens.py docs/screenshots/renaissance [names]`.
 
 ## Done (Renaissance)
@@ -210,3 +210,33 @@ The owner supplied the "ATLAS & Prometheus Next-Generation Transformational Road
 * **Next action:** the owner reviews both reports and approves (or trims) each product's plan (§12 of each report).
   Then start with each plan's order 0–1 items. Do not bump versions or publish.
 
+
+## Next-generation programme: Prometheus P0, ATLAS A0 and A1 (2026-12-13) — implemented, nothing released
+Owner's two programme documents: Prometheus "P0 only"; ATLAS "A0 and A1 only, in separate reviewable changes".
+No version bump, no release, nothing published. Branch `claude/prometheus-ai-evaluation-pxqzfr`.
+* **Prometheus P0** (`6916c81`, `0ce4425`, follow-up `e65b36b`):
+  * `.github/workflows/prometheus-tests.yml`: Linux pytest, desktop self-test and upgrade gate on every push and pull request
+    outside `atlas/` (first run 49139284619: 643 passed).
+  * `packaging/upgrade_gate.py` and `prometheus-desktop.yml`: the Windows job installs the newest published release older
+    than APP_VERSION (today 2.6.0, SHA-256 checked), seeds real data with that release's own code
+    (`Prometheus.exe -I upgrade_gate.py seed`), upgrades, then checks byte-identical files and 21 read-back checks. The
+    publish job refuses an existing release. Run 49139290235: "install 2.6.0 / seed / upgrade to 2.7.0 / verify / uninstall: OK".
+  * Honest system prompt; unsourced price table removed (tokens only); docs corrected; `tests/test_honest_claims.py`.
+  * **Regression found and fixed:** the new prompt lost the "PROMETHEUS" name, which ATLAS's
+    `real_prometheus_runtime` test (atlas.yml, Ubuntu build) uses to recognise Prometheus's prompt. It failed for `0ce4425`
+    and `6ff65ab`. `e65b36b` adds a "PROMETHEUS" first line (the ATLAS test is unchanged); the test passes locally.
+* **ATLAS A0** (`6ff65ab`): README status table, KNOWN_ISSUES, PROVIDERS routing text, bundle size; the 8 ORBIT lint warnings
+  fixed (lint 0/0). Intermittent specialists e2e test still recorded as unresolved.
+* **ATLAS A1** (`0c76055` routing, `31a2555` restart recovery, `a808e97` status docs):
+  * Routing: `Route::stepped_up` and `requested_tier`; a warning notice in the conversation (and for specialist missions);
+    a "stepped up" mark on the live reply; optional `routing.block_step_up`, which refuses before sending.
+  * Recovery: running steps become `uncertain` and their task `recoverable` at restart; never replayed. Mission Control
+    adds a read-only check (`core/src/recovery.rs`; files.create and docs.draft compare the SHA-256 of the exact action;
+    others report unknown), stored evidence (`task_steps.recovery`, schema 12, additive) and the owner's decision.
+    Only read-only, offline steps can be re-run, by hand, after the check.
+  * Local: Rust workspace 268 passed / 0 failed / 7 ignored; `restart_recovery.rs` 7; Vitest 132; typecheck and lint clean;
+    real-runtime test passes.
+* **Open:** check atlas.yml for `e65b36b` (all five jobs, including e2e with the restart phase) and prometheus-desktop
+  run 49142531558. The restart checks know only files.create and docs.draft; the step-up warning has no screenshot.
+* **Next action:** report to the owner and wait for review. The next milestones (P1 for Prometheus, A2 for ATLAS) need
+  the owner's go-ahead.

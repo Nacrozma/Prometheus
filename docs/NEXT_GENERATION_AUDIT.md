@@ -21,7 +21,8 @@ assigned P0 (foundations) first. Done in that change, with no version bump and n
 * T-6: a Linux push and pull-request CI (`.github/workflows/prometheus-tests.yml`) was added, and the upgrade gate now
   upgrades from the previous published release with seeded data (`packaging/upgrade_gate.py`);
 * T-7: `CURRENT_STATE.md` and the other CI claims were corrected;
-* the system prompt no longer claims unrestricted OS authority.
+* the system prompt no longer claims unrestricted OS authority. (Its first version dropped the "PROMETHEUS" name that
+  ATLAS's sibling integration test looks for; restored in `e65b36b`. Lesson: a Prometheus change can break `atlas.yml`.)
 Results are recorded in `CURRENT_STATE.md` and `SESSION_HANDOVER.md`. The rest of this report is the original baseline,
 unchanged.
 
