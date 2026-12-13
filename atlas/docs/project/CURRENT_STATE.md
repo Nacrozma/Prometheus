@@ -8,7 +8,12 @@ there is no `main`) · **Latest published:** [atlas-v1.1.0](https://github.com/N
 assigned A0 and A1 first. **A0 done:** README status table corrected (PDF and DOCX supported, Excel not; Windows-only
 speech-to-text; local read-aloud; Forge Git), `KNOWN_ISSUES.md` corrected (Ubuntu hang moved to Resolved, bundle size
 re-measured, intermittent specialists e2e test and the routing step-up recorded), the routing description in
-`docs/PROVIDERS.md` corrected, and the 8 ORBIT lint warnings fixed (lint 0/0). No version bump, nothing published.
+`docs/PROVIDERS.md` corrected, and the 8 ORBIT lint warnings fixed (lint 0/0). **A1 done (unreleased):** routing
+step-ups are detected and shown as a warning in the conversation; an optional "Never step up automatically" setting
+refuses instead. After a restart, a step that was running is `uncertain` (never cancelled, never re-run), its task
+`recoverable`; Mission Control offers a read-only check, stores the evidence and records the owner's decision; only
+read-only offline steps may be re-run by hand. Schema 12 (additive `task_steps.recovery`). No version bump, nothing
+published.
 
 ## Neural Genesis (released in 1.1.0, 2026-12-05)
 New introduction (16.4 s story: synapses → neural core → ATLAS → "Created with love." → welcome), a 2.7 s everyday
@@ -44,7 +49,8 @@ document live in `docs/ATLAS_1_0_*.md`; release notes in `docs/releases/ATLAS_1.
 * The welcome line never uses the owner's name. The dedication is exactly "Created with love."
 
 ## Open items (not blockers)
-Intermittent specialists e2e test (unresolved); routing can step up a tier without a warning (A1); no OCR or semantic
+Intermittent specialists e2e test (unresolved); restart checks exist only for files.create and docs.draft (other
+write tools are "unknown" and left to the owner); no OCR or semantic
 search; specialist teams sequential; Forge
 folders not linked to projects; installer unsigned; paid providers never run live; voice latency not measured.
 See `KNOWN_ISSUES.md`.

@@ -21,7 +21,10 @@ nothing here applies to Prometheus.
 items in section 11 were corrected (README status table, `KNOWN_ISSUES.md`, `CURRENT_STATE.md`, the routing description
 in `docs/PROVIDERS.md`; the code comment in `providers.rs` is corrected with A1's routing change), the bundle size was
 re-measured (1,370 kB main script) and the 8 ORBIT lint warnings (D-2, T-3) were fixed without changing behaviour. The
-intermittent specialists e2e test (L-3) stays recorded as unresolved. The rest of this report is the original baseline.
+intermittent specialists e2e test (L-3) stays recorded as unresolved. **A1 is done (unreleased):** R-1 is fixed (step-ups
+detected, warned in the conversation, optional block); B-1 and B-2 are fixed (a running step becomes `uncertain`, its task
+`recoverable`; read-only check, recorded evidence and decision; no automatic replay). The rest of this report is the
+original baseline.
 ---
 
 ## 1. Summary
