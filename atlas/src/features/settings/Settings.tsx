@@ -360,8 +360,11 @@ function RoutingSection({ s, save }: { s: Settings; save: (n: Settings) => Promi
         <Row title="Fast" desc="Quick, inexpensive replies (for example a Haiku-class or nano model)."><TierPicker tier="fast" value={s.routing.fast} onChange={(v) => setTier("fast", v)} /></Row>
         <Row title="Standard" desc="Everyday work (for example a Sonnet-class model)."><TierPicker tier="standard" value={s.routing.standard} onChange={(v) => setTier("standard", v)} /></Row>
         <Row title="Heavy" desc="Hard, multi-step engineering (for example an Opus-class model)."><TierPicker tier="heavy" value={s.routing.heavy} onChange={(v) => setTier("heavy", v)} /></Row>
-        <Row title="If a tier is not usable" desc="Atlas steps to the nearest configured tier, then to your default provider, and the reply shows which model was used and why. A choice you make in a conversation always wins.">
+        <Row title="If a tier is not usable" desc="Atlas tries the other tiers (Fast → Standard → Heavy; Standard → Heavy → Fast; Heavy → Standard → Fast), then your default model. A move to a higher tier, or to your default, is shown as a warning in the conversation with the model used and why. A choice you make in a conversation always wins.">
           <span />
+        </Row>
+        <Row title="Never step up automatically" desc="Never move a request to a tier above the one selected, and never use your default model in its place: the request stops with an explanation instead. Stepping down is still allowed.">
+          <Switch checked={s.routing.block_step_up} label="Never step up automatically" onChange={(v) => save({ ...s, routing: { ...s.routing, block_step_up: v } })} />
         </Row>
       </Panel>
       <h2 className="mb-2 mt-8 text-sm font-semibold text-text-2">Fallback</h2>

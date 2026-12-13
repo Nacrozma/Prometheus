@@ -806,10 +806,17 @@ impl Atlas {
                 model: Some(&route.model),
                 left_device: !route.provider.local,
                 task_id: Some(&task_id),
-                detail: json!({ "specialist": spec.id, "name": spec.name, "version": spec.version, "context": manifest, "reason": route.reason, "step": step.seq + 1, "steps": m.workflow.len() }),
+                detail: json!({ "specialist": spec.id, "name": spec.name, "version": spec.version, "context": manifest, "reason": route.reason, "step": step.seq + 1, "steps": m.workflow.len(),
+                                "requested_tier": route.requested_tier, "tier": route.tier, "stepped_up": route.stepped_up }),
                 ..Default::default()
             },
         );
+        // A step up to a more expensive tier is never silent: say so in the mission's conversation.
+        if let (Some(w), Some(conv)) = (route.cost_warning(), m.conversation_id.as_deref()) {
+            let text = format!("{}: {w}", spec.name);
+            let _ = crate::conversations::append(&self.db, conv, "notice", &text, None, None, None, None, "warning", None, None);
+            notify(&self.bus, Topic::Conversations, Some(conv));
+        }
         notify(&self.bus, Topic::Specialists, Some(&m.id));
 
         // Tools: the allowlist, intersected with what is registered, enabled and available now.

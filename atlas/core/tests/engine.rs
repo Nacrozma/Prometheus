@@ -586,7 +586,7 @@ async fn routing_modes_send_the_tier_model_they_announce() {
     let cases = [
         (RoutingMode::Quality, "heavy-model", Some(Tier::Heavy)),
         (RoutingMode::Budget, "fast-model", Some(Tier::Fast)),
-        // Balanced wants Standard, which is not set: steps to the nearest tier and says so.
+        // Balanced wants Standard, which is not set: Heavy is next, a step UP, and it is announced as one.
         (RoutingMode::Balanced, "heavy-model", Some(Tier::Heavy)),
         (RoutingMode::Manual, "mock-model", None),
     ];
@@ -598,21 +598,65 @@ async fn routing_modes_send_the_tier_model_they_announce() {
         let sent = h.mock.requests.lock().unwrap()[i].model.clone();
         assert_eq!(sent, model, "{mode:?}: the provider received the model the route chose");
         let started = ev.iter().find_map(|e| match e {
-            TurnEvent::Started { model, tier, route_reason, .. } => Some((model.clone(), *tier, route_reason.clone())),
+            TurnEvent::Started { model, tier, route_reason, stepped_up, requested_tier, .. } => {
+                Some((model.clone(), *tier, route_reason.clone(), *stepped_up, *requested_tier))
+            }
             _ => None,
         });
-        let (announced, t, reason) = started.unwrap();
+        let (announced, t, reason, stepped_up, requested) = started.unwrap();
         assert_eq!((announced.as_str(), t), (model, tier), "{mode:?}: what the UI shows is what was sent");
+        let warned = ev.iter().any(|e| matches!(e, TurnEvent::Notice { level, text } if level == "warn" && text.contains("Routed above the selected tier")));
         if mode == RoutingMode::Balanced {
             assert!(reason.contains("Standard tier not set"), "fallback is explained: {reason}");
+            assert!(stepped_up && requested == Some(Tier::Standard), "a step up is reported as one");
+            assert!(warned, "a step up raises a visible warning");
+        } else {
+            assert!(!stepped_up && !warned, "{mode:?}: no warning without a step up");
         }
     }
+    // The warning is kept in the conversation, with the actual route and the reason.
+    let notices: Vec<String> = h.atlas.messages(&h.conv).unwrap().into_iter().filter(|m| m.role == "notice").map(|m| m.content).collect();
+    assert!(
+        notices.iter().any(|n| n.contains("Standard tier requested, Heavy tier used (heavy-model") && n.contains("Standard tier not set")),
+        "{notices:?}"
+    );
     // Usage is recorded under the model the provider says it served (the scripted provider always
     // reports "mock-model"), with the provider-reported token counts summed.
     let u = h.atlas.usage().unwrap();
     let served = u.by_model.iter().find(|m| m.model == "mock-model").unwrap();
     assert_eq!(served.requests, 4);
     assert_eq!((served.input_tokens, served.output_tokens), (40, 20), "provider-reported tokens are summed");
+}
+
+#[tokio::test]
+async fn blocked_step_up_refuses_before_anything_is_sent() {
+    use atlas_core::settings::{RoutingMode, TierModel};
+    let h = harness(vec![MockProvider::text("cheap"), MockProvider::text("cheaper"), MockProvider::text("should not be reached")]);
+    let pid = h.atlas.providers().unwrap()[0].id.clone();
+    let mut s = h.atlas.settings().unwrap();
+    s.routing.fast = Some(TierModel { provider_id: pid.clone(), model: "fast-model".into() });
+    s.routing.heavy = Some(TierModel { provider_id: pid.clone(), model: "heavy-model".into() });
+    s.routing.block_step_up = true;
+    // Budget → Fast is configured: used as usual.
+    s.routing.mode = RoutingMode::Budget;
+    h.atlas.update_settings(s.clone()).unwrap();
+    assert_eq!(send(&h, "hello").await.0.unwrap().outcome, "completed");
+    assert_eq!(h.mock.requests.lock().unwrap()[0].model, "fast-model");
+    // Balanced → Standard is missing; Heavy (a step up) is not tried, Fast (a step down) is allowed.
+    s.routing.mode = RoutingMode::Balanced;
+    h.atlas.update_settings(s.clone()).unwrap();
+    assert_eq!(send(&h, "hello again").await.0.unwrap().outcome, "completed");
+    assert_eq!(h.mock.requests.lock().unwrap()[1].model, "fast-model");
+    // Budget with no Fast tier: Standard and Heavy would be step ups, and the default is not used in their place.
+    s.routing.mode = RoutingMode::Budget;
+    s.routing.fast = None;
+    h.atlas.update_settings(s.clone()).unwrap();
+    let (r, _) = send(&h, "and again").await;
+    let e = r.unwrap_err();
+    assert!(e.to_string().contains("step-ups are blocked"), "{e}");
+    assert_eq!(h.mock.requests.lock().unwrap().len(), 2, "nothing was sent for the refused request");
+    // The setting survives a save and reload.
+    assert!(h.atlas.settings().unwrap().routing.block_step_up);
 }
 
 // ---------- Phase 7: Debugger and Reconstructor profiles ----------

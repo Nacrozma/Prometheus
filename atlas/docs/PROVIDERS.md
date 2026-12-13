@@ -75,8 +75,15 @@ Tool calling quality varies by model.
 * **Unusable tier:** if a tier's provider has no key, is disabled, failed authentication, or is a cloud
   provider while offline mode is on, Atlas tries the other tiers in this order, then your default:
   Heavy → Standard → Fast; Standard → Heavy → Fast; Fast → Standard → Heavy. So a Fast or Standard request
-  **can land on a more expensive tier**. The reply's route chip and its tooltip say which model was used and why;
-  no separate warning is raised yet (known issue; budgets still apply).
+  can land on a more expensive tier. When it does (a *step-up*), Atlas says so in the conversation: a warning
+  notice "Routed above the selected tier: Standard tier requested, Heavy tier used (model on provider), which may
+  cost more", the reason, and a "stepped up from …" mark on the live reply. Specialist missions add the same notice to
+  their conversation. When no tier is usable and your default model is used instead, the notice says that its cost
+  relative to the requested tier is not known. Budgets still apply.
+* **Never step up automatically** (Settings → Model routing, off by default; `routing.block_step_up`): Atlas
+  only steps *down* to a cheaper tier. If no tier at or below the selected one is usable, the request is refused
+  before anything is sent, with a message naming the setting. It is never sent to your default model either, since
+  that model's cost relative to the tier is not known.
 * **Default provider:** if that is unusable too, Atlas shows an error with a fix. It only switches to another
   provider if *cross-provider fallback* is on, and then it announces "Your message will be processed by X".
 

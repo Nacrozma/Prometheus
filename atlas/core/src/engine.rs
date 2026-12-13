@@ -68,6 +68,10 @@ pub enum TurnEvent {
         route_reason: String,
         fell_back: bool,
         tier: Option<crate::settings::Tier>,
+        /// The tier the routing mode selected (None for an explicit choice or Manual mode).
+        requested_tier: Option<crate::settings::Tier>,
+        /// The tier used ranks above the requested one; a warning notice follows.
+        stepped_up: bool,
         memories: Vec<MemoryRef>,
         tools_offered: usize,
         /// Knowledge Vault passages found for this turn, labelled S1, S2… (`sent` false when
@@ -423,6 +427,8 @@ impl Atlas {
             route_reason: route.reason.clone(),
             fell_back: route.fell_back,
             tier: route.tier,
+            requested_tier: route.requested_tier,
+            stepped_up: route.stepped_up,
             memories: mem_refs,
             tools_offered: specs.len(),
             sources: vault_sources.clone(),
@@ -434,6 +440,11 @@ impl Atlas {
         if route.fell_back {
             let _ = conversations::append(&self.db, &conv.id, "notice", &route.reason, None, None, None, None, "warning", None, None);
             sink(TurnEvent::Notice { level: "warn".into(), text: route.reason.clone() });
+        }
+        // Never a silent step to a more expensive tier: the actual route and the reason are kept in the conversation.
+        if let Some(w) = route.cost_warning() {
+            let _ = conversations::append(&self.db, &conv.id, "notice", &w, None, None, None, None, "warning", None, None);
+            sink(TurnEvent::Notice { level: "warn".into(), text: w });
         }
         if let Some(w) = &budget_warning {
             sink(TurnEvent::Notice { level: "warn".into(), text: format!("Budget: {w}") });

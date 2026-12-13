@@ -242,6 +242,15 @@ pub enum Tier {
 }
 
 impl Tier {
+    /// Position by capability and usual cost, as the owner configures tiers: Fast < Standard < Heavy.
+    pub fn rank(self) -> u8 {
+        match self {
+            Tier::Fast => 0,
+            Tier::Standard => 1,
+            Tier::Heavy => 2,
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Tier::Fast => "Fast",
@@ -268,6 +277,10 @@ pub struct RoutingSettings {
     /// fallback model (same provider, different model).
     pub anthropic_refusal_fallback: bool,
     pub mode: RoutingMode,
+    /// Never move a request to a tier above the one the routing mode selected (and never to the
+    /// default model in its place); fail with an explanation instead. Off by default: a step up is
+    /// then allowed but always shown as a warning in the conversation.
+    pub block_step_up: bool,
     pub fast: Option<TierModel>,
     pub standard: Option<TierModel>,
     pub heavy: Option<TierModel>,
@@ -289,6 +302,7 @@ impl Default for RoutingSettings {
             allow_cross_provider_fallback: false,
             anthropic_refusal_fallback: true,
             mode: RoutingMode::Manual,
+            block_step_up: false,
             fast: None,
             standard: None,
             heavy: None,

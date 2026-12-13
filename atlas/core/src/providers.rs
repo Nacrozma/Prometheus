@@ -234,6 +234,33 @@ pub struct Route {
     pub fell_back: bool,
     /// Model tier used, when tier routing chose the model.
     pub tier: Option<Tier>,
+    /// The tier the routing mode selected for this request (None: an explicit choice or Manual mode).
+    pub requested_tier: Option<Tier>,
+    /// True when the tier used ranks above the requested one (Fast < Standard < Heavy), i.e. the
+    /// request was moved to a tier the owner configured as more capable and usually more expensive.
+    pub stepped_up: bool,
+}
+
+impl Route {
+    /// A warning to show in the conversation when this route may cost more than the tier the routing
+    /// mode selected: a step up to a higher tier, or no usable tier so the default model was used.
+    pub fn cost_warning(&self) -> Option<String> {
+        let requested = self.requested_tier?;
+        if self.stepped_up {
+            let used = self.tier.map(|t| t.label()).unwrap_or("another");
+            return Some(format!(
+                "Routed above the selected tier: {} tier requested, {} tier used ({} on {}), which may cost more. {}",
+                requested.label(), used, self.model, self.provider.label, self.reason
+            ));
+        }
+        if self.tier.is_none() {
+            return Some(format!(
+                "No {} tier model was usable, so your default model was used ({} on {}); its cost relative to the {} tier is not known. {}",
+                requested.label(), self.model, self.provider.label, requested.label(), self.reason
+            ));
+        }
+        None
+    }
 }
 
 /// What the router knows about a request when picking a tier. Built from the request itself;
@@ -280,10 +307,14 @@ pub fn select_tier(mode: RoutingMode, sig: &RouteSignals) -> Option<(Tier, &'sta
 }
 
 /// Tier-aware routing. An explicit provider/model choice for the conversation always wins.
-/// A tier's model is used when it is configured and its provider is usable; otherwise Atlas
-/// steps down to the next configured tier (Heavy → Standard → Fast) and then to your default,
-/// saying so in the reason. Tier providers are ones the owner chose for that tier, so using
-/// them is not a silent provider switch.
+/// A tier's model is used when it is configured and its provider is usable; otherwise Atlas tries
+/// the other tiers in a fixed order and then your default, saying so in the reason:
+/// Heavy → Standard → Fast; Standard → Heavy → Fast; Fast → Standard → Heavy.
+/// The second and third entries can rank ABOVE the selected tier (a step up, usually more
+/// expensive). Such a route is marked `stepped_up` and the engine shows a warning in the
+/// conversation (`Route::cost_warning`). With `routing.block_step_up` on, higher tiers are never
+/// tried and the default model is not used in their place: the request fails with an explanation.
+/// Tier providers are ones the owner chose for that tier, so using them is not a silent provider switch.
 pub fn route_tiered(
     settings: &Settings,
     providers: &[ProviderConfig],
@@ -304,6 +335,10 @@ pub fn route_tiered(
     };
     let mut skipped: Vec<String> = Vec::new();
     for t in order {
+        if settings.routing.block_step_up && t.rank() > tier.rank() {
+            skipped.push(format!("{} tier not tried: automatic step-ups are blocked", t.label()));
+            continue;
+        }
         let Some(tm) = settings.routing.tier_model(*t) else {
             skipped.push(format!("{} tier not set", t.label()));
             continue;
@@ -330,10 +365,22 @@ pub fn route_tiered(
         if needs_tools && model_info.as_ref().and_then(|m| m.supports_tools) == Some(false) {
             reason.push_str("; this model cannot use tools");
         }
-        return Ok(Route { provider: p.clone(), model: tm.model.clone(), model_info, reason, fell_back: false, tier: Some(*t) });
+        let stepped_up = t.rank() > tier.rank();
+        if stepped_up {
+            reason.push_str(&format!("; stepped up from the {} tier", tier.label()));
+        }
+        return Ok(Route { provider: p.clone(), model: tm.model.clone(), model_info, reason, fell_back: false, tier: Some(*t), requested_tier: Some(tier), stepped_up });
+    }
+    if settings.routing.block_step_up {
+        return Err(AtlasError::Validation(format!(
+            "{why}: no {} tier model (or lower) is usable ({}), and automatic step-ups are blocked in Settings → Model routing, \
+             so Atlas did not use a higher tier or your default model. Set up a {} tier model, allow step-ups, or pick a model for this conversation.",
+            tier.label(), skipped.join("; "), tier.label()
+        )));
     }
     let mut r = route(settings, providers, None, None, needs_tools)?;
     r.reason = format!("{} — {why}, but no tier model is usable ({}), so using your default", r.reason, skipped.join("; "));
+    r.requested_tier = Some(tier);
     Ok(r)
 }
 
@@ -404,9 +451,9 @@ pub fn route(settings: &Settings, providers: &[ProviderConfig], provider_overrid
     }
     let model_info = chosen.models.iter().find(|m| m.id == model).cloned();
     if needs_tools && model_info.as_ref().and_then(|m| m.supports_tools) == Some(false) {
-        return Ok(Route { reason: format!("{reason}; this model cannot use tools"), provider: chosen.clone(), model, model_info, fell_back, tier: None });
+        return Ok(Route { reason: format!("{reason}; this model cannot use tools"), provider: chosen.clone(), model, model_info, fell_back, tier: None, requested_tier: None, stepped_up: false });
     }
-    Ok(Route { provider: chosen.clone(), model, model_info, reason, fell_back, tier: None })
+    Ok(Route { provider: chosen.clone(), model, model_info, reason, fell_back, tier: None, requested_tier: None, stepped_up: false })
 }
 
 #[cfg(test)]
@@ -478,7 +525,7 @@ mod tests {
     }
 
     #[test]
-    fn tiers_route_to_configured_models_and_step_down_honestly() {
+    fn tiers_route_to_configured_models_and_report_steps_honestly() {
         use crate::settings::TierModel;
         let (db, secrets) = setup();
         let a = create(&db, ProviderKind::Anthropic, "Claude", "https://api.anthropic.com", Some("claude-opus-5-5")).unwrap();
@@ -493,6 +540,8 @@ mod tests {
         let r = route_tiered(&s, &list(&db).unwrap(), None, None, &sig, true).unwrap();
         assert_eq!((r.model.as_str(), r.tier), ("claude-sonnet-5-5", Some(Tier::Standard)));
         assert!(r.reason.contains("Heavy tier unavailable") && r.reason.contains("no API key"), "{}", r.reason);
+        // A step DOWN is not a cost risk: no warning.
+        assert!(!r.stepped_up && r.requested_tier == Some(Tier::Heavy) && r.cost_warning().is_none());
         set_key(&db, &secrets, &o.id, "sk-proj-abcdefghijklmnopqrstu").unwrap();
         let r = route_tiered(&s, &list(&db).unwrap(), None, None, &sig, true).unwrap();
         assert_eq!((r.provider.id.as_str(), r.model.as_str()), (o.id.as_str(), "gpt-5.5"));
@@ -508,6 +557,54 @@ mod tests {
         s.routing.standard = None;
         let r = route_tiered(&s, &list(&db).unwrap(), None, None, &sig, true).unwrap();
         assert!(r.tier.is_none() && r.reason.contains("no tier model is usable"), "{}", r.reason);
+        // The default's cost relative to the Fast tier is unknown: that is said in the conversation too.
+        let w = r.cost_warning().expect("using the default instead of a tier is never silent");
+        assert!(w.contains("No Fast tier model was usable") && w.contains("claude-opus-5-5"), "{w}");
+        // With step-ups blocked, the default is not used in place of the tier.
+        s.routing.block_step_up = true;
+        let e = route_tiered(&s, &list(&db).unwrap(), None, None, &sig, true).unwrap_err();
+        assert!(e.to_string().contains("step-ups are blocked"), "{e}");
+    }
+
+    #[test]
+    fn budget_and_fast_never_step_up_silently() {
+        use crate::settings::TierModel;
+        let (db, secrets) = setup();
+        let a = create(&db, ProviderKind::Anthropic, "Claude", "https://api.anthropic.com", Some("claude-opus-5-5")).unwrap();
+        set_key(&db, &secrets, &a.id, "sk-ant-api03-abcdefghijklmnop").unwrap();
+        let o = create(&db, ProviderKind::Openai, "OpenAI", "https://api.openai.com/v1", Some("gpt-4.1-nano")).unwrap();
+        let mut s = Settings { default_provider_id: Some(a.id.clone()), ..Settings::default() };
+        s.routing.mode = RoutingMode::Budget;
+        // Fast's provider has no key; Standard and Heavy are usable.
+        s.routing.fast = Some(TierModel { provider_id: o.id.clone(), model: "gpt-4.1-nano".into() });
+        s.routing.standard = Some(TierModel { provider_id: a.id.clone(), model: "claude-sonnet-5-5".into() });
+        s.routing.heavy = Some(TierModel { provider_id: a.id.clone(), model: "claude-opus-5-5".into() });
+        let sig = RouteSignals::from_text("hi");
+        let r = route_tiered(&s, &list(&db).unwrap(), None, None, &sig, true).unwrap();
+        assert_eq!((r.model.as_str(), r.tier, r.requested_tier), ("claude-sonnet-5-5", Some(Tier::Standard), Some(Tier::Fast)));
+        assert!(r.stepped_up && r.reason.contains("stepped up from the Fast tier"), "{}", r.reason);
+        let w = r.cost_warning().expect("a step up always carries a warning");
+        assert!(w.contains("Fast tier requested, Standard tier used (claude-sonnet-5-5 on Claude)") && w.contains("no API key"), "{w}");
+        // Auto picking Fast for a short request behaves the same.
+        s.routing.mode = RoutingMode::Auto;
+        let r = route_tiered(&s, &list(&db).unwrap(), None, None, &sig, true).unwrap();
+        assert!(r.stepped_up && r.requested_tier == Some(Tier::Fast) && r.cost_warning().is_some());
+        // Blocked: neither Standard nor Heavy is tried, and nothing else is used instead.
+        s.routing.block_step_up = true;
+        for mode in [RoutingMode::Budget, RoutingMode::Auto] {
+            s.routing.mode = mode;
+            let e = route_tiered(&s, &list(&db).unwrap(), None, None, &sig, true).unwrap_err();
+            let msg = e.to_string();
+            assert!(msg.contains("step-ups are blocked") && msg.contains("Standard tier not tried") && msg.contains("Heavy tier not tried"), "{msg}");
+        }
+        // Blocking does not stop a step down, nor an explicit choice for the conversation.
+        s.routing.mode = RoutingMode::Quality;
+        s.routing.heavy = Some(TierModel { provider_id: o.id.clone(), model: "gpt-5.5".into() });
+        let r = route_tiered(&s, &list(&db).unwrap(), None, None, &sig, true).unwrap();
+        assert_eq!((r.tier, r.stepped_up), (Some(Tier::Standard), false));
+        s.routing.mode = RoutingMode::Budget;
+        let r = route_tiered(&s, &list(&db).unwrap(), Some(&a.id), Some("claude-opus-5-5"), &sig, true).unwrap();
+        assert!(r.requested_tier.is_none() && r.cost_warning().is_none());
     }
 
     #[test]
@@ -525,5 +622,7 @@ mod tests {
         let r = route_tiered(&s, &list(&db).unwrap(), None, None, &RouteSignals::from_text("hi"), true).unwrap();
         assert_eq!(r.model, "gpt-6.1-sol");
         assert!(r.reason.contains("shut down"), "{}", r.reason);
+        // Budget landed on Standard: a step up, so it carries a warning (it used to be silent).
+        assert!(r.stepped_up && r.cost_warning().is_some());
     }
 }
