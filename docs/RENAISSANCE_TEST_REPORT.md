@@ -3,7 +3,8 @@
 **Date:** 2026-11-17 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Platform:** Linux x86_64
 container, Python 3.13, PyQt6 6.12 (offscreen and Xvfb with software OpenGL). Windows: the
 `prometheus-desktop` workflow (tests, PyInstaller build, installer, install/upgrade/uninstall, packaged
-self-test) runs on every push.
+self-test). *Correction 2026-12-13: that workflow runs on release tags and manual dispatch, not on every push. Since
+2026-12-13, `prometheus-tests.yml` runs the suite on Linux on every push and pull request.*
 
 ## Results (final code)
 

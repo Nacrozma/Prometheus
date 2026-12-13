@@ -12,7 +12,7 @@ it never creates a GitHub release.
 | 4 | Packaged app self-test (all pages, gated tools, a real calculation) | ✅ CI + local Linux frozen build |
 | 5 | Packaged child-Python mode (run_code / Forge tests) | ✅ CI + local |
 | 6 | Silent per-user install; data in `%APPDATA%`; nothing written to the program folder | ✅ CI (Windows VM) |
-| 7 | Upgrade over an older build keeps user data; one uninstall entry with the new version | ✅ CI (Windows VM) |
+| 7 | Upgrade keeps user data; one uninstall entry with the new version (since 2026-12-13: upgrade from the previous published release with seeded memory, conversations, sessions, experiments, reminder and settings verified by the new code; before that, from the same code built as 0.0.9 with one marker file) | ✅ CI (Windows VM) |
 | 8 | Uninstall removes the program, keeps data | ✅ CI (Windows VM) |
 | 9 | Installer size and SHA-256 recorded | ✅ build-report.txt in the artifact (values below) |
 | 10 | Screenshots of every section | ✅ `screenshots/01–15` (Linux, software OpenGL) |

@@ -878,6 +878,9 @@ Keep release notes accurate.
 > pushes (verified 2026-12-03): it runs on `prometheus-desktop-v*` tags or by manual dispatch
 > (`gh api -X POST repos/nacrozma/prometheus/actions/workflows/prometheus-desktop.yml/dispatches -f ref=<branch>`,
 > `publish` off). Dispatch it after changes to `app/`, `packaging/`, `prometheus.py`, `gui_*.py` or `tests/` and check its result.
+> Since 2026-12-13, `prometheus-tests.yml` runs the test suite, the desktop self-test and the upgrade gate on Linux on every
+> push and pull request outside `atlas/`. The Windows workflow's upgrade gate installs the previous published release and
+> verifies data written by it (`packaging/upgrade_gate.py`).
 
 ---
 

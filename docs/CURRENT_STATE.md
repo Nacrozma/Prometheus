@@ -3,8 +3,19 @@
 **Updated:** 2026-12-13 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.7.0
 (published under the owner's standing release authorisation once every Windows check passes) · Atlas (`atlas/`) is a separate product with its own state file (ATLAS 1.1.0 published 2026-12-05; its state: `atlas/docs/project/CURRENT_STATE.md`).
 
-**Next generation (2026-12-13):** baseline audit done, nothing implemented yet: `NEXT_GENERATION_AUDIT.md` (awaiting the
-owner's review; the roadmap allows no large-scale implementation before that).
+**Next generation (2026-12-13):** baseline audit `NEXT_GENERATION_AUDIT.md`. **P0 (foundations) implemented**, no
+version bump and nothing published:
+* **CI:** `prometheus-tests.yml` runs the full test suite, the desktop self-test and the upgrade gate on Linux on every
+  push and pull request that touches Prometheus (any failure fails the job). The Windows workflow
+  `prometheus-desktop.yml` still runs only on `prometheus-desktop-v*` tags and manual dispatch, with all its gates.
+* **Upgrade gate:** the Windows workflow now installs the **previous published release's real installer** (SHA-256
+  checked against its `SHA256SUMS.txt`). That release's own code writes memory (added, confirmed, forgotten),
+  a desktop conversation, a terminal session, two experiments with a CSV table, a reminder and settings
+  (`packaging/upgrade_gate.py`). After the upgrade, the files must be byte-identical and this build's code must read
+  every item back (21 checks, including experiment re-runs). It replaces the old same-code-as-0.0.9 marker-file check.
+  The publish job now refuses to touch an already-published release.
+* **Honesty:** the system prompt no longer claims unrestricted OS authority; it describes the real tool and approval
+  model. The unsourced per-provider price guesses were removed: usage is reported as token counts only.
 
 **2.7.0 (2026-12-03), [published](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0)** on the
 owner's instruction ("Release them ALL") after every Windows check passed (run 47165206049, commit `06bc587`): Stellar
@@ -16,7 +27,8 @@ Prometheus 2.0 "Renaissance" is implemented and tested on Linux, through three p
 (design system, shell, new capabilities), the experience-first redesign (a distinct environment per
 screen, toasts, activity centre) and the Second Birth (the birth-of-the-sun launch, distinct avatar
 states, approval cards with real diffs, memory map, grouped search, secure-storage explanation). Windows
-CI builds, installs and runs the tests on every push. **Released 2026-11-17 with the owner's approval as
+CI builds, installs and tests on release tags and manual runs (corrected 2026-12-13: it never ran on every push; the
+Linux suite does since P0). **Released 2026-11-17 with the owner's approval as
 [prometheus-desktop-v2.0.0](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.0.0)** (unsigned installer).
 
 **2.6.0 (2026-11-21):** the engineering laboratory (`eng/`, Engineering → Engineering lab, `engineering_lab` tool):

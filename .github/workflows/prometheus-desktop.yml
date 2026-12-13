@@ -1,7 +1,9 @@
 # Prometheus Desktop for Windows: run the test suite on Windows, build the app with PyInstaller, build
 # the installer with Inno Setup, then check it on a real Windows VM: the packaged app starts (self-test),
-# its child-Python mode works, a silent per-user install works, an upgrade over an older build keeps
-# the user's data, and uninstalling removes the program but keeps the data.
+# its child-Python mode works, a silent per-user install works, an upgrade from the PREVIOUS PUBLISHED
+# release keeps real user data (memory, conversations, terminal sessions, experiments, a reminder and
+# settings, written by that release's own code and read back by this build: packaging/upgrade_gate.py),
+# and uninstalling removes the program but keeps the data.
 # The installer is uploaded as a workflow artifact. A GitHub release is published only by the
 # `publish` job: when the workflow is started by hand with publish = true, or when a tag named
 # prometheus-desktop-v<version> is pushed (owner-approved releases only), and only after every check
@@ -14,6 +16,10 @@ on:
         description: "Publish a GitHub release (owner-approved only)"
         type: boolean
         default: false
+      previous_version:
+        description: "Upgrade from this published version (e.g. 2.6.0). Empty = the newest published release older than this build"
+        type: string
+        default: ""
   push:
     tags: ["prometheus-desktop-v*"]
     paths:
@@ -99,16 +105,41 @@ jobs:
           Get-Content "$env:RUNNER_TEMP\child.json"
           if ($code -ne 0 -or -not (Get-Content "$env:RUNNER_TEMP\child.json" | Select-String '"ok": true')) { throw "child python mode failed" }
 
-      - name: Build installers (an older build to upgrade from, and this version)
+      - name: Build the installer
         run: |
           $ErrorActionPreference = 'Stop'
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
-          & $iscc /Qp /DAppVersion=0.0.9 packaging\prometheus.iss
           & $iscc /Qp /DAppVersion=$env:APP_VERSION packaging\prometheus.iss
           Get-ChildItem dist\*.exe | Format-Table Name, Length
 
-      - name: Install, upgrade with data kept, uninstall
+      - name: Download the previous published release (the real installer users have)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_VERSION: ${{ inputs.previous_version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $prev = "$env:PREVIOUS_VERSION".Trim()
+          if (-not $prev) {
+            # newest published (non-draft, non-prerelease) prometheus-desktop-v* release older than this build
+            $tags = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name'
+            $versions = @($tags | Where-Object { $_ -like 'prometheus-desktop-v*' } | ForEach-Object { [version]($_ -replace '^prometheus-desktop-v', '') } |
+              Where-Object { $_ -lt [version]$env:APP_VERSION } | Sort-Object -Descending)
+            if (-not $versions) { throw "no published release older than $env:APP_VERSION to upgrade from" }
+            $prev = $versions[0].ToString()
+          }
+          if ([version]$prev -ge [version]$env:APP_VERSION) { throw "previous version $prev is not older than $env:APP_VERSION" }
+          New-Item -ItemType Directory -Force previous | Out-Null
+          gh release download "prometheus-desktop-v$prev" --repo $env:GITHUB_REPOSITORY --dir previous --pattern "Prometheus-Setup-$prev-x64-unsigned.exe" --pattern SHA256SUMS.txt
+          if ($LASTEXITCODE -ne 0) { throw "could not download release $prev" }
+          $exe = "previous\Prometheus-Setup-$prev-x64-unsigned.exe"
+          $want = ((Get-Content previous\SHA256SUMS.txt | Select-String "Prometheus-Setup-$prev-x64-unsigned.exe").Line -split '\s+')[0].ToLower()
+          $got = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          if (-not $want -or $got -ne $want) { throw "SHA-256 of the $prev installer does not match its published SHA256SUMS.txt ($got vs $want)" }
+          "Upgrading from the published $prev installer, sha256 $got"
+          "PREV_VERSION=$prev" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Install the previous release, seed real data, upgrade, verify, uninstall
         run: |
           $ErrorActionPreference = 'Stop'
           function Run-App($exe, $argList) {
@@ -117,32 +148,49 @@ jobs:
             if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw "$exe $argList did not exit within 3 minutes" }
             return $p.ExitCode
           }
+          function Gate($step, $code, $report) {
+            Get-Content $report -ErrorAction SilentlyContinue
+            if ($code -ne 0) { throw "upgrade gate step '$step' failed (exit $code)" }
+          }
           $app = "$env:LOCALAPPDATA\Programs\Prometheus"
           $data = "$env:APPDATA\Prometheus"
-          # 1) fresh install of the older build
-          $p = Start-Process "dist\Prometheus-Setup-0.0.9-x64-unsigned.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER" -Wait -PassThru
-          if ($p.ExitCode -ne 0 -or -not (Test-Path "$app\Prometheus.exe")) { throw "install failed" }
-          $code = Run-App "$app\Prometheus.exe" "--self-test=$env:RUNNER_TEMP\selftest-installed-old.json"
-          if ($code -ne 0) { Get-Content "$env:RUNNER_TEMP\selftest-installed-old.json"; throw "installed self-test failed" }
+          $gate = "$env:GITHUB_WORKSPACE\packaging\upgrade_gate.py"
+          $manifest = "$env:RUNNER_TEMP\upgrade-manifest.json"
+          if (Test-Path $data) { throw "the runner already has a Prometheus data folder" }
+          # 1) fresh install of the previous published release
+          $p = Start-Process "previous\Prometheus-Setup-$env:PREV_VERSION-x64-unsigned.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$app\Prometheus.exe")) { throw "install of $env:PREV_VERSION failed" }
+          $code = Run-App "$app\Prometheus.exe" "--self-test=$env:RUNNER_TEMP\selftest-installed-previous.json"
+          Get-Content "$env:RUNNER_TEMP\selftest-installed-previous.json"
+          if ($code -ne 0) { throw "self-test of the installed $env:PREV_VERSION failed" }
           if (-not (Test-Path "$data\prometheus.log")) { Get-ChildItem $data -ErrorAction SilentlyContinue; throw "data folder not used in %APPDATA%" }
           if (Test-Path "$app\prometheus.log") { throw "the app wrote state into its program folder" }
-          # 2) user data the upgrade must keep
-          Set-Content "$data\upgrade-marker.txt" "keep me"
-          # 3) upgrade in place
+          # 2) the previous release's own code writes realistic user data into the real data folder
+          $code = Run-App "$app\Prometheus.exe" @("-I", $gate, "seed", $manifest, "$env:RUNNER_TEMP\upgrade-seed.json")
+          Gate "seed by $env:PREV_VERSION" $code "$env:RUNNER_TEMP\upgrade-seed.json"
+          # 3) upgrade in place with this build's installer
           $p = Start-Process "dist\Prometheus-Setup-$env:APP_VERSION-x64-unsigned.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "upgrade failed" }
           $reg = Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall | Get-ItemProperty | Where-Object DisplayName -like "Prometheus*"
           if (@($reg).Count -ne 1 -or $reg.DisplayVersion -ne $env:APP_VERSION) { $reg | Format-List; throw "expected one Prometheus $env:APP_VERSION entry" }
-          if ((Get-Content "$data\upgrade-marker.txt") -ne "keep me") { throw "data lost on upgrade" }
+          # 4) the installer touched no user file (byte-identical), then the new code reads every item back
+          python $gate files $manifest "$env:RUNNER_TEMP\upgrade-files.json"
+          Gate "files unchanged by the installer" $LASTEXITCODE "$env:RUNNER_TEMP\upgrade-files.json"
+          $code = Run-App "$app\Prometheus.exe" @("-I", $gate, "verify", $manifest, "$env:RUNNER_TEMP\upgrade-verify.json")
+          Gate "verify with $env:APP_VERSION" $code "$env:RUNNER_TEMP\upgrade-verify.json"
+          # 5) the whole upgraded app starts on that data, and the data is still intact afterwards
           $code = Run-App "$app\Prometheus.exe" "--self-test=$env:RUNNER_TEMP\selftest-installed.json"
           Get-Content "$env:RUNNER_TEMP\selftest-installed.json"
           if ($code -ne 0) { throw "self-test after upgrade failed" }
-          # 4) uninstall: program removed, data kept
+          $code = Run-App "$app\Prometheus.exe" @("-I", $gate, "verify", $manifest, "$env:RUNNER_TEMP\upgrade-verify-after-start.json")
+          Gate "verify after the upgraded app ran" $code "$env:RUNNER_TEMP\upgrade-verify-after-start.json"
+          # 6) uninstall: program removed, data kept
           & "$app\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART | Out-Null
           Start-Sleep -Seconds 5
           if (Test-Path "$app\Prometheus.exe") { throw "program still present after uninstall" }
-          if (-not (Test-Path "$data\upgrade-marker.txt")) { throw "uninstall removed user data" }
-          "install / upgrade / uninstall: OK"
+          python $gate kept $manifest "$env:RUNNER_TEMP\upgrade-kept.json"
+          Gate "data kept after uninstall" $LASTEXITCODE "$env:RUNNER_TEMP\upgrade-kept.json"
+          "install $env:PREV_VERSION / seed / upgrade to $env:APP_VERSION / verify / uninstall: OK"
 
       - name: Size and checksum
         run: |
@@ -152,6 +200,7 @@ jobs:
           "Installer: $($f.Name)  $([math]::Round($f.Length/1MB,1)) MB  sha256 $h" | Tee-Object -FilePath "dist\build-report.txt"
           "Installed folder: $([math]::Round(((Get-ChildItem -Recurse dist\Prometheus | Measure-Object Length -Sum).Sum)/1MB,1)) MB" | Tee-Object -Append -FilePath "dist\build-report.txt"
           Copy-Item "$env:RUNNER_TEMP\selftest-*.json" dist\
+          Copy-Item "$env:RUNNER_TEMP\upgrade-*.json" dist\
 
       - uses: actions/upload-artifact@v4
         with:
@@ -161,6 +210,7 @@ jobs:
             dist/SHA256SUMS.txt
             dist/build-report.txt
             dist/selftest-*.json
+            dist/upgrade-*.json
           retention-days: 14
 
   publish:
@@ -179,7 +229,7 @@ jobs:
       - name: Verify the checksum
         working-directory: release
         run: sha256sum -c SHA256SUMS.txt
-      - name: Create or update the release
+      - name: Create the release (never replaces a published one)
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: prometheus-desktop-v${{ env.APP_VERSION }}
@@ -198,13 +248,14 @@ jobs:
           Known limitations: [KNOWN_LIMITATIONS.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/desktop-evolution/KNOWN_LIMITATIONS.md)
 
           Verified on GitHub's Windows VMs before publishing: the test suite, the packaged app's self-test,
-          install, upgrade over an older build (data kept) and uninstall (data kept). Not yet tried on a
-          physical Windows PC.
+          a fresh install of the previous published release, user data written by that release (memory,
+          conversations, sessions, experiments, a reminder, settings) read back intact after the upgrade,
+          and uninstall (data kept). Not yet tried on a physical Windows PC.
           NOTES
           files="release/Prometheus-Setup-${APP_VERSION}-x64-unsigned.exe release/SHA256SUMS.txt"
+          # A published release, tag or installer is never altered or replaced: bump APP_VERSION instead.
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" $files --clobber
-            gh release edit "$TAG" --notes-file notes.md
-          else
-            gh release create "$TAG" $files --title "Prometheus Desktop ${APP_VERSION}" --notes-file notes.md --target "$GITHUB_SHA"
+            echo "::error::$TAG is already published; it is never altered. Use a new version number."
+            exit 1
           fi
+          gh release create "$TAG" $files --title "Prometheus Desktop ${APP_VERSION}" --notes-file notes.md --target "$GITHUB_SHA"

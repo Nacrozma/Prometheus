@@ -254,9 +254,11 @@ Trust & safety, Settings. Ctrl+K command palette, tray, single instance, start a
 * Keys: saved from Settings into Windows Credential Manager (via `keyring`); `.env` still works and wins.
 * Auto-approve: off by default, warns before turning on, shown in the status bar while on.
 * Packaging: `packaging/` (PyInstaller + Inno Setup) and `.github/workflows/prometheus-desktop.yml`,
-  which builds, self-tests, installs, upgrades and uninstalls on a Windows VM and uploads an
+  which builds, self-tests, installs the previous published release, seeds user data with it, upgrades, checks the
+  data with the new build and uninstalls on a Windows VM (release tags and manual runs), and uploads an
   **unsigned** installer as a workflow artifact; a GitHub release is published only by the workflow's
-  `publish` job, after every Windows check has passed.
+  `publish` job, after every Windows check has passed, and never over an already-published version.
+  `.github/workflows/prometheus-tests.yml` runs the test suite on Linux on every push and pull request.
 
 Design, security review, tests, limits and screenshots: [`docs/desktop-evolution/`](docs/desktop-evolution/).
 

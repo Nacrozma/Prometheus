@@ -15,6 +15,16 @@ end to end · **Unverified** = only documentation says so · **Proposed** = a re
 **Hardware:** no board, servo, camera or instrument was connected in this audit or at any earlier time
 (`docs/VALIDATION.md`: "No capability in this document is hardware tested"). Nothing below claims physical validation.
 
+**Status update (2026-12-13, P0 implemented):** the owner's "Prometheus Next-Generation Transformation Programme"
+assigned P0 (foundations) first. Done in that change, with no version bump and nothing published:
+* T-5: the price guesses were removed (usage is reported as token counts only);
+* T-6: a Linux push and pull-request CI (`.github/workflows/prometheus-tests.yml`) was added, and the upgrade gate now
+  upgrades from the previous published release with seeded data (`packaging/upgrade_gate.py`);
+* T-7: `CURRENT_STATE.md` and the other CI claims were corrected;
+* the system prompt no longer claims unrestricted OS authority.
+Results are recorded in `CURRENT_STATE.md` and `SESSION_HANDOVER.md`. The rest of this report is the original baseline,
+unchanged.
+
 ---
 
 ## 1. Summary
@@ -235,9 +245,9 @@ design software", `eng/__init__.py:19`).
 | T-2 | Two engineering catalogues with overlapping models and different conventions (N-4) | M | Verified |
 | T-3 | `gui_orb.py` hosts `PrometheusWorker`, which the desktop app depends on; the HUD and the app share it through import | M | Verified |
 | T-4 | One global `MODEL_VERSION`; no per-model metadata | S | Verified |
-| T-5 | Undated, unsourced provider prices | S | Verified |
-| T-6 | No push CI; the upgrade gate uses the same code labelled 0.0.9 | S–M | Verified |
-| T-7 | `CURRENT_STATE.md` says "Windows CI builds, installs and runs the tests on every push", but the workflow runs only on dispatch or tags (CLAUDE.md already notes this) | S | Verified |
+| T-5 | Undated, unsourced provider prices — **resolved in P0: removed** | S | Verified |
+| T-6 | No push CI; the upgrade gate uses the same code labelled 0.0.9 — **resolved in P0** (Linux push/PR CI; previous-release upgrade gate) | S–M | Verified |
+| T-7 | `CURRENT_STATE.md` says "Windows CI builds, installs and runs the tests on every push", but the workflow runs only on dispatch or tags (CLAUDE.md already notes this) | S | Verified — **resolved in P0** |
 
 ---
 

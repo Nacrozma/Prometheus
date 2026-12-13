@@ -1,0 +1,61 @@
+# Prometheus test suite on Linux, on every push and pull request that touches Prometheus.
+# Any failing test fails this job (and so the commit's check), which is what makes a regression visible
+# before a release. The Windows build, install, upgrade and uninstall gates stay in
+# prometheus-desktop.yml (release tags and manual runs); this job is the fast everyday check.
+# ATLAS (atlas/) has its own workflows and is ignored here.
+name: prometheus-tests
+on:
+  push:
+    paths-ignore:
+      - "atlas/**"
+  pull_request:
+    paths-ignore:
+      - "atlas/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prometheus-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: System libraries for Qt (offscreen) and audio
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libportaudio2 libsndfile1
+      - name: Install dependencies (the Windows job's set; no Whisper/PyTorch)
+        run: pip install openai python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pytest
+      - name: Test suite
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PROMETHEUS_HOME: ${{ runner.temp }}/home
+          PROMETHEUS_WORKSPACE: ${{ runner.temp }}/workspace
+        run: python -m pytest tests -q -p no:cacheprovider
+      - name: Desktop app self-test (every section opens, dangerous tools gated)
+        env:
+          PROMETHEUS_HOME: ${{ runner.temp }}/selftest-home
+          PROMETHEUS_WORKSPACE: ${{ runner.temp }}/selftest-workspace
+        run: |
+          code=0
+          python -m app --self-test="$RUNNER_TEMP/selftest.json" || code=$?
+          cat "$RUNNER_TEMP/selftest.json"
+          exit $code
+      - name: Upgrade gate from source (seed, then verify with the same code)
+        env:
+          PROMETHEUS_HOME: ${{ runner.temp }}/gate-home
+          PROMETHEUS_WORKSPACE: ${{ runner.temp }}/gate-workspace
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python packaging/upgrade_gate.py seed "$RUNNER_TEMP/gate.json" "$RUNNER_TEMP/gate-seed.json"
+          python packaging/upgrade_gate.py files "$RUNNER_TEMP/gate.json" "$RUNNER_TEMP/gate-files.json"
+          python packaging/upgrade_gate.py verify "$RUNNER_TEMP/gate.json" "$RUNNER_TEMP/gate-verify.json"
