@@ -246,7 +246,7 @@ pub fn background(db: &Db, running_turns: usize) -> Result<Value> {
         "vault": vault.iter().map(|(id, t, s)| json!({ "id": id, "title": t, "status": s })).collect::<Vec<_>>(),
         "missions_active": one("SELECT COUNT(*) FROM missions WHERE state NOT IN ('completed','failed','cancelled','rejected')")?,
         "forge_runs_running": one("SELECT COUNT(*) FROM forge_runs WHERE status = 'running'")?,
-        "tasks_interrupted_7d": one("SELECT COUNT(*) FROM tasks WHERE status = 'interrupted' AND updated_at >= datetime('now','-7 days')")?,
+        "tasks_interrupted_7d": one("SELECT COUNT(*) FROM tasks WHERE status IN ('interrupted','recoverable') AND updated_at >= datetime('now','-7 days')")?,
     }))
 }
 

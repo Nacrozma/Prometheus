@@ -142,7 +142,7 @@ pub fn build(db: &Db, since: &str) -> Result<Recap> {
         rows.collect::<std::result::Result<_, _>>()?
     };
     let interrupted: Vec<(String, String, Option<String>)> = {
-        let mut st = conn.prepare("SELECT id, request, conversation_id FROM tasks WHERE status = 'interrupted' AND finished_at >= ?1 ORDER BY finished_at DESC LIMIT 5")?;
+        let mut st = conn.prepare("SELECT id, request, conversation_id FROM tasks WHERE status IN ('interrupted','recoverable') AND COALESCE(finished_at, updated_at) >= ?1 ORDER BY COALESCE(finished_at, updated_at) DESC LIMIT 5")?;
         let rows = st.query_map([since], |r| Ok((r.get(0)?, r.get::<_, String>(1)?.chars().take(140).collect(), r.get(2)?)))?;
         rows.collect::<std::result::Result<_, _>>()?
     };

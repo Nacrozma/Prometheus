@@ -620,6 +620,12 @@ pub const MIGRATIONS: &[&str] = &[
     ALTER TABLE orbit_sessions ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE SET NULL;
     CREATE INDEX idx_orbit_sessions_project ON orbit_sessions (project_id);
     "#,
+    // v12: restart recovery. A step that was running when Atlas stopped becomes 'uncertain' (it is
+    // never re-run); `recovery` holds the read-only check's evidence and the owner's decision as
+    // JSON. Additive only: the status column is free text, so no existing row changes.
+    r#"
+    ALTER TABLE task_steps ADD COLUMN recovery TEXT;
+    "#,
 ];
 
 pub const CURRENT_SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

@@ -95,7 +95,9 @@ impl Atlas {
             audit::record(&db, "scheduler.recovered", "warn", None, None, json!({ "jobs": jobs_recovered }));
         }
         if recovered > 0 {
-            audit::record(&db, "tasks.recovered", "warn", None, None, json!({"interrupted": recovered}));
+            // Steps that were running are now 'uncertain': never re-run, waiting for the owner's check.
+            let uncertain: i64 = db.conn()?.query_row("SELECT count(*) FROM task_steps WHERE status = 'uncertain' AND recovery IS NULL", [], |r| r.get(0))?;
+            audit::record(&db, "tasks.recovered", "warn", None, None, json!({"interrupted": recovered, "uncertain_steps": uncertain}));
         }
         let pending_sends = crate::sibling::missions::recover(&db)?;
         if pending_sends > 0 {
@@ -895,37 +897,91 @@ impl Atlas {
         Ok(false)
     }
 
-    /// Interrupted tasks are never resumed automatically. The user may dismiss them.
+    /// Interrupted tasks are never resumed automatically. The user may dismiss them. A recoverable
+    /// task (an action's outcome is uncertain) can be dismissed only once every uncertain step has
+    /// been checked and decided, so an unknown write is never silently forgotten.
     pub fn dismiss_task(&self, task_id: &str) -> Result<()> {
         let st = tasks::status(&self.db, task_id)?;
         if st != TaskStatus::Interrupted && st != TaskStatus::Recoverable {
             return Err(AtlasError::Conflict("only interrupted tasks can be dismissed".into()));
+        }
+        if tasks::steps(&self.db, task_id)?.iter().any(|s| s.status == tasks::UNCERTAIN) {
+            return Err(AtlasError::Conflict("an action in this task may or may not have happened: check it and record what happened first".into()));
         }
         tasks::finish(&self.db, task_id, TaskStatus::Cancelled, None, Some("dismissed by the user after interruption"), None)?;
         notify(&self.bus, Topic::Tasks, Some(task_id));
         Ok(())
     }
 
+    /// Read-only check of a step whose outcome is uncertain after a restart. Records what was found
+    /// on the step; never runs, retries or changes anything else.
+    pub fn reconcile_step(&self, step_id: &str) -> Result<Value> {
+        let (step, hash) = tasks::step_with_hash(&self.db, step_id)?;
+        if step.status != tasks::UNCERTAIN {
+            return Err(AtlasError::Conflict("only a step whose outcome is uncertain can be checked".into()));
+        }
+        let tool = self.registry.get(&step.tool_id);
+        let ctx = self.tool_context(self.settings()?, Some(step.task_id.clone()), None, CancellationToken::new());
+        let evidence = crate::recovery::check(&step, &hash, tool.as_deref(), &ctx);
+        let rec = tasks::record_check(&self.db, step_id, &evidence)?;
+        audit::event(&self.db, audit::Event {
+            kind: "task.step_reconciled",
+            actor: "user",
+            resource: Some(step_id),
+            detail: json!({ "task_id": step.task_id, "tool_id": step.tool_id, "conclusion": evidence["conclusion"], "method": evidence["method"] }),
+            ..Default::default()
+        });
+        notify(&self.bus, Topic::Tasks, Some(&step.task_id));
+        Ok(rec)
+    }
+
+    /// Record the owner's decision on an uncertain step (after a check). Nothing is executed.
+    pub fn resolve_step(&self, step_id: &str, decision: tasks::StepDecision) -> Result<Value> {
+        if decision == tasks::StepDecision::Retried {
+            return Err(AtlasError::Validation("use retry to run a read-only step again".into()));
+        }
+        let (step, _) = tasks::step_with_hash(&self.db, step_id)?;
+        let rec = tasks::decide_uncertain(&self.db, step_id, decision)?;
+        audit::event(&self.db, audit::Event {
+            kind: "task.step_resolved",
+            actor: "user",
+            resource: Some(step_id),
+            detail: json!({ "task_id": step.task_id, "tool_id": step.tool_id, "decision": decision }),
+            ..Default::default()
+        });
+        notify(&self.bus, Topic::Tasks, Some(&step.task_id));
+        Ok(rec)
+    }
+
     /// Retry a failed step — only for read-only, offline tools. Anything that writes or sends is
-    /// never replayed; the user asks Atlas again instead, which goes through approval anew.
+    /// never replayed; the user asks Atlas again instead, which goes through approval anew. A step
+    /// left uncertain by a restart can be retried only after its read-only check, and the decision
+    /// ("retried") is recorded on it first.
     pub async fn retry_step(&self, step_id: &str) -> Result<Value> {
-        let (task_id, tool_id, status): (String, String, String) = self.db.conn()?.query_row(
-            "SELECT task_id, tool_id, status FROM task_steps WHERE id = ?1",
-            [step_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )?;
-        let tool = self.registry.get(&tool_id).ok_or_else(|| AtlasError::NotFound("tool".into()))?;
-        let d = tool.descriptor();
-        if d.permission != crate::tools::PermissionClass::ReadOnly || d.network {
+        let (step, _) = tasks::step_with_hash(&self.db, step_id)?;
+        let task_id = step.task_id.clone();
+        let tool = self.registry.get(&step.tool_id).ok_or_else(|| AtlasError::NotFound("tool".into()))?;
+        if !crate::recovery::retry_allowed(tool.as_ref()) {
             return Err(AtlasError::PermissionDenied("only read-only, offline steps can be retried; ask Atlas again for anything else".into()));
         }
-        if !matches!(status.as_str(), "failed" | "cancelled") {
-            return Err(AtlasError::Conflict("only failed or cancelled steps can be retried".into()));
+        match step.status.as_str() {
+            "failed" | "cancelled" => {}
+            s if s == tasks::UNCERTAIN => {
+                tasks::decide_uncertain(&self.db, step_id, tasks::StepDecision::Retried)?;
+                audit::event(&self.db, audit::Event {
+                    kind: "task.step_resolved",
+                    actor: "user",
+                    resource: Some(step_id),
+                    detail: json!({ "task_id": task_id, "tool_id": step.tool_id, "decision": "retried" }),
+                    ..Default::default()
+                });
+            }
+            _ => return Err(AtlasError::Conflict("only failed, cancelled or checked uncertain steps can be retried".into())),
         }
-        let step = tasks::steps(&self.db, &task_id)?.into_iter().find(|s| s.id == step_id).ok_or_else(|| AtlasError::NotFound("step".into()))?;
         let ctx = self.tool_context(self.settings()?, Some(task_id.clone()), None, CancellationToken::new());
         let mut sink = |_e: crate::tools::dispatch::DispatchEvent| {};
-        let r = self.dispatcher().run(&ctx, &task_id, "retry", &tool_id, step.input, &mut sink).await;
+        let r = self.dispatcher().run(&ctx, &task_id, "retry", &step.tool_id, step.input, &mut sink).await;
+        notify(&self.bus, Topic::Tasks, Some(&task_id));
         Ok(serde_json::to_value(r)?)
     }
 

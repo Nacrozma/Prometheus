@@ -1,6 +1,21 @@
 # What's new, in pictures (0.3.0 → 1.1.0)
 
 
+## Unreleased (next-generation A1) — restart recovery
+
+Rendered by the visual QA harness (`tests/visual/recovery-shots.mjs`): the real Mission Control page in Chromium, with
+sample records answering the app's own calls. They show layout, not live backend behaviour (that is covered by
+`core/tests/restart_recovery.rs`).
+
+| | |
+|---|---|
+| ![Uncertain](screenshots/recovery/recovery-01-uncertain.png) | ![Checked](screenshots/recovery/recovery-02-checked.png) |
+| A write that was running when Atlas closed: "outcome unknown", never re-run; only a read-only check is offered | After the check: the evidence, how it was checked, and the owner's three choices (a write is never offered a re-run) |
+| ![Decided](screenshots/recovery/recovery-03-decided.png) | ![1280×800](screenshots/recovery/recovery-04-checked-1280x800.png) |
+| The decision recorded with its evidence; the task can now be dismissed | The checked step at 1280×800 |
+
+The routing step-up warning (A1) is a conversation notice using the existing notice style; no screenshot was taken.
+
 ## 1.1.0 — Neural Genesis
 
 Frames of the real component (`src/features/first-launch/FirstLaunch.tsx`) captured in headless Chromium at

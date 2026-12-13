@@ -72,7 +72,9 @@ impl TaskStatus {
             Running => matches!(to, AwaitingApproval | Verifying | Completed | Failed | Cancelled | Interrupted),
             AwaitingApproval => matches!(to, Running | Cancelled | Failed | Interrupted),
             Verifying => matches!(to, Completed | Failed | Running | Interrupted | Cancelled),
-            Recoverable => matches!(to, Running | Cancelled | Failed),
+            // Recoverable: an action's outcome is uncertain after a restart; once the owner has
+            // decided on every uncertain step the task is closed as interrupted.
+            Recoverable => matches!(to, Running | Cancelled | Failed | Interrupted),
             Interrupted => matches!(to, Recoverable | Cancelled),
             Completed | Failed | Cancelled => false,
         }
@@ -109,6 +111,37 @@ pub struct Step {
     pub duration_ms: Option<i64>,
     pub started_at: String,
     pub finished_at: Option<String>,
+    /// After a restart left this step `uncertain`: the read-only check's evidence and the owner's
+    /// decision (`{"checks": [...], "decision": {...}}`). None otherwise.
+    pub recovery: Option<Value>,
+}
+
+/// Step outcome after a restart interrupted it while it was running: whether it took effect is not known.
+pub const UNCERTAIN: &str = "uncertain";
+
+/// The owner's decision on an uncertain step, after a read-only check.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum StepDecision {
+    /// It took effect.
+    Happened,
+    /// It did not take effect.
+    DidNotHappen,
+    /// Not known, and the owner leaves it so.
+    Unknown,
+    /// A read-only, offline step the owner chose to run again (a new step records that run).
+    Retried,
+}
+
+impl StepDecision {
+    pub fn step_status(self) -> &'static str {
+        match self {
+            StepDecision::Happened => "resolved_done",
+            StepDecision::DidNotHappen => "resolved_not_done",
+            StepDecision::Unknown => "resolved_unknown",
+            StepDecision::Retried => "resolved_retried",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -186,7 +219,7 @@ pub fn update_step(
     approval_id: Option<&str>,
     duration_ms: Option<i64>,
 ) -> Result<()> {
-    let finished = if matches!(status, "succeeded" | "failed" | "denied" | "rejected" | "cancelled" | "expired") { Some(now()) } else { None };
+    let finished = if matches!(status, "succeeded" | "failed" | "denied" | "rejected" | "cancelled" | "expired") || status.starts_with("resolved_") { Some(now()) } else { None };
     db.conn()?.execute(
         "UPDATE task_steps SET status = ?1, output = COALESCE(?2, output), error = COALESCE(?3, error),
            approval_id = COALESCE(?4, approval_id), duration_ms = COALESCE(?5, duration_ms), finished_at = COALESCE(?6, finished_at)
@@ -233,7 +266,7 @@ pub fn get(db: &Db, id: &str) -> Result<Task> {
 pub fn steps(db: &Db, task_id: &str) -> Result<Vec<Step>> {
     let conn = db.conn()?;
     let mut stmt = conn.prepare(
-        "SELECT id, task_id, seq, tool_id, input, permission, status, output, error, approval_id, duration_ms, started_at, finished_at
+        "SELECT id, task_id, seq, tool_id, input, permission, status, output, error, approval_id, duration_ms, started_at, finished_at, recovery
          FROM task_steps WHERE task_id = ?1 ORDER BY seq",
     )?;
     let rows = stmt.query_map([task_id], |r| {
@@ -251,6 +284,7 @@ pub fn steps(db: &Db, task_id: &str) -> Result<Vec<Step>> {
             duration_ms: r.get(10)?,
             started_at: r.get(11)?,
             finished_at: r.get(12)?,
+            recovery: r.get::<_, Option<String>>(13)?.and_then(|s| serde_json::from_str(&s).ok()),
         })
     })?;
     Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -260,24 +294,101 @@ pub fn detail(db: &Db, id: &str) -> Result<TaskDetail> {
     Ok(TaskDetail { task: get(db, id)?, steps: steps(db, id)?, approvals: crate::approvals::for_task(db, id)? })
 }
 
-/// After a crash or restart, nothing is still running: mark active tasks interrupted, their
-/// in-flight steps cancelled, and pending approvals expired. Nothing is re-executed.
+/// After a crash or restart, nothing is still running, and nothing is re-executed:
+/// * steps that had not started (`pending`, `awaiting_approval`) are `cancelled`: they did not run;
+/// * steps that were `running` become `uncertain`: the action may or may not have taken effect
+///   (a write, a send, a publish…). They are never replayed; the owner checks them (read-only) and decides;
+/// * pending approvals expire;
+/// * an active task becomes `recoverable` when it has an uncertain step, otherwise `interrupted`.
 pub fn recover_after_restart(db: &Db) -> Result<usize> {
     crate::approvals::expire_all_pending(db)?;
     db.tx(|tx| {
         let t = now();
         tx.execute(
-            "UPDATE task_steps SET status = 'cancelled', error = 'interrupted by application restart', finished_at = ?1
-             WHERE status IN ('pending','awaiting_approval','running')",
+            "UPDATE task_steps SET status = 'cancelled', error = 'did not run: Atlas was closed before this action started', finished_at = ?1
+             WHERE status IN ('pending','awaiting_approval')",
+            [&t],
+        )?;
+        tx.execute(
+            "UPDATE task_steps SET status = 'uncertain', finished_at = ?1,
+               error = 'Atlas was closed while this action was running, so whether it took effect is not known. It was not run again.'
+             WHERE status = 'running'",
             [&t],
         )?;
         let n = tx.execute(
-            "UPDATE tasks SET status = 'interrupted', updated_at = ?1, finished_at = ?1,
-               error = COALESCE(error, 'Atlas was closed while this task was in progress')
+            "UPDATE tasks SET updated_at = ?1,
+               status = CASE WHEN EXISTS (SELECT 1 FROM task_steps s WHERE s.task_id = tasks.id AND s.status = 'uncertain')
+                             THEN 'recoverable' ELSE 'interrupted' END,
+               finished_at = CASE WHEN EXISTS (SELECT 1 FROM task_steps s WHERE s.task_id = tasks.id AND s.status = 'uncertain')
+                             THEN NULL ELSE ?1 END,
+               error = COALESCE(error, CASE WHEN EXISTS (SELECT 1 FROM task_steps s WHERE s.task_id = tasks.id AND s.status = 'uncertain')
+                             THEN 'Atlas was closed while an action was running; check it before doing anything else'
+                             ELSE 'Atlas was closed while this task was in progress' END)
              WHERE status IN ('created','planning','awaiting_approval','ready','running','verifying')",
             [&t],
         )?;
         Ok(n)
+    })
+}
+
+/// One step with its stored action hash (the hash of the exact arguments it ran with).
+pub fn step_with_hash(db: &Db, step_id: &str) -> Result<(Step, String)> {
+    let (task_id, hash): (String, String) =
+        db.conn()?.query_row("SELECT task_id, action_hash FROM task_steps WHERE id = ?1", [step_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let step = steps(db, &task_id)?.into_iter().find(|s| s.id == step_id).ok_or_else(|| AtlasError::NotFound("step".into()))?;
+    Ok((step, hash))
+}
+
+/// Record the evidence of a read-only check on an uncertain step. The step stays uncertain.
+pub fn record_check(db: &Db, step_id: &str, evidence: &Value) -> Result<Value> {
+    db.tx(|tx| {
+        let (status, rec): (String, Option<String>) =
+            tx.query_row("SELECT status, recovery FROM task_steps WHERE id = ?1", [step_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        if status != UNCERTAIN {
+            return Err(AtlasError::Conflict("only a step whose outcome is uncertain can be checked".into()));
+        }
+        let mut rec: Value = rec.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| serde_json::json!({}));
+        if !rec.get("checks").is_some_and(Value::is_array) {
+            rec["checks"] = serde_json::json!([]);
+        }
+        if let Some(a) = rec["checks"].as_array_mut() {
+            a.push(evidence.clone());
+        }
+        tx.execute("UPDATE task_steps SET recovery = ?1 WHERE id = ?2", rusqlite::params![rec.to_string(), step_id])?;
+        Ok(rec)
+    })
+}
+
+/// Record the owner's decision on an uncertain step. A read-only check must have been recorded
+/// first. When no uncertain step is left, a recoverable task is closed as interrupted.
+pub fn decide_uncertain(db: &Db, step_id: &str, decision: StepDecision) -> Result<Value> {
+    db.tx(|tx| {
+        let (task_id, status, rec): (String, String, Option<String>) =
+            tx.query_row("SELECT task_id, status, recovery FROM task_steps WHERE id = ?1", [step_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        if status != UNCERTAIN {
+            return Err(AtlasError::Conflict("only a step whose outcome is uncertain needs a decision".into()));
+        }
+        let mut rec: Value = rec.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| serde_json::json!({}));
+        let last = rec.get("checks").and_then(Value::as_array).and_then(|a| a.last()).cloned();
+        let Some(last) = last else {
+            return Err(AtlasError::Conflict("check the step first: Atlas records what it found before your decision".into()));
+        };
+        let t = now();
+        rec["decision"] = serde_json::json!({ "decision": decision, "by": "user", "at": t, "based_on_check_at": last.get("checked_at") });
+        tx.execute(
+            "UPDATE task_steps SET status = ?1, recovery = ?2, finished_at = COALESCE(finished_at, ?3) WHERE id = ?4",
+            rusqlite::params![decision.step_status(), rec.to_string(), t, step_id],
+        )?;
+        let left: i64 = tx.query_row("SELECT count(*) FROM task_steps WHERE task_id = ?1 AND status = 'uncertain'", [&task_id], |r| r.get(0))?;
+        let task_status: String = tx.query_row("SELECT status FROM tasks WHERE id = ?1", [&task_id], |r| r.get(0))?;
+        if left == 0 && task_status == "recoverable" {
+            tx.execute(
+                "UPDATE tasks SET status = 'interrupted', updated_at = ?1, finished_at = ?1,
+                   error = 'Atlas was closed while an action was running; you checked it and recorded what happened' WHERE id = ?2",
+                rusqlite::params![t, task_id],
+            )?;
+        }
+        Ok(rec)
     })
 }
 
@@ -297,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn restart_marks_interrupted_and_expires_approvals() {
+    fn restart_cancels_unstarted_steps_and_expires_approvals() {
         let db = Db::open_in_memory().unwrap();
         let id = create(&db, None, "x").unwrap();
         transition(&db, &id, TaskStatus::Running).unwrap();

@@ -35,7 +35,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         conversation_move, conversation_delete, conversations_search, conversation_export,
         chat_send, chat_cancel,
         approvals_pending, approval_decide,
-        tasks_list, task_detail, task_cancel, task_dismiss, task_retry_step, emergency_stop, active_turns,
+        tasks_list, task_detail, task_cancel, task_dismiss, task_retry_step, task_reconcile_step, task_resolve_step, emergency_stop, active_turns,
         memories_list, memory_create, memory_update, memory_delete, memory_delete_all, memory_search, memory_export,
         memory_confirm, memory_mark_outdated, memory_restore, memory_replace, memory_history, memory_similar,
         trust_overview, trust_timeline, trust_export, trust_clear,
@@ -752,6 +752,16 @@ fn task_dismiss(state: State<'_, AppState>, id: String) -> R<()> {
 #[tauri::command]
 async fn task_retry_step(state: State<'_, AppState>, step_id: String) -> R<Value> {
     state.atlas.retry_step(&step_id).await
+}
+/// Read-only check of a step left uncertain by a restart. Never runs the step.
+#[tauri::command]
+fn task_reconcile_step(state: State<'_, AppState>, step_id: String) -> R<Value> {
+    state.atlas.reconcile_step(&step_id)
+}
+/// Record the owner's decision on an uncertain step after its check.
+#[tauri::command]
+fn task_resolve_step(state: State<'_, AppState>, step_id: String, decision: atlas_core::tasks::StepDecision) -> R<Value> {
+    state.atlas.resolve_step(&step_id, decision)
 }
 #[tauri::command]
 fn emergency_stop(state: State<'_, AppState>) -> R<usize> {

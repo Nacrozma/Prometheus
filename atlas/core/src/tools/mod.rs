@@ -147,7 +147,25 @@ pub trait Tool: Send + Sync {
     fn preview_in(&self, input: &Value, _ctx: &ToolContext) -> ActionPreview {
         self.preview(input)
     }
+    /// After a restart interrupted this action while it was running: a READ-ONLY check of whether
+    /// it took effect. `action_hash` is the hash of the exact arguments it started with
+    /// (`action_hash`), so a match proves the result is exactly this action's. Must never change
+    /// anything. `None`: this tool has no automatic check (the owner has to look).
+    fn reconcile(&self, _input: &Value, _action_hash: &str, _ctx: &ToolContext) -> Option<Reconciliation> {
+        None
+    }
     async fn execute(&self, input: Value, ctx: &ToolContext) -> Result<Value, ToolError>;
+}
+
+/// What a read-only reconciliation check observed.
+#[derive(Debug, Clone, Serialize)]
+pub struct Reconciliation {
+    /// `applied` (the exact result is there), `not_applied` (no trace of it) or `different`
+    /// (something is there, but not exactly this action's result).
+    pub conclusion: &'static str,
+    /// What was checked, in plain words.
+    pub method: String,
+    pub observed: Value,
 }
 
 /// Deterministic JSON encoding with sorted object keys, independent of serde_json features.

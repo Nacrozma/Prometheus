@@ -20,6 +20,7 @@ pub mod policy;
 pub mod pricing;
 pub mod projects;
 pub mod providers;
+pub mod recovery;
 pub mod redact;
 pub mod settings;
 pub mod specialists;

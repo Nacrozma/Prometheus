@@ -238,6 +238,10 @@ export const api = {
   cancelTask: (id: string) => call("task_cancel", { id }, z.boolean()),
   dismissTask: (id: string) => call("task_dismiss", { id }, Void),
   retryStep: (stepId: string) => call("task_retry_step", { stepId }, z.unknown()),
+  /** Read-only check of a step whose outcome is uncertain after a restart; never runs it. */
+  reconcileStep: (stepId: string) => call("task_reconcile_step", { stepId }, S.StepRecoverySchema),
+  resolveStep: (stepId: string, decision: "happened" | "did_not_happen" | "unknown") =>
+    call("task_resolve_step", { stepId, decision }, S.StepRecoverySchema),
   emergencyStop: () => call("emergency_stop", {}, z.number()),
   activeTurns: () =>
     call(

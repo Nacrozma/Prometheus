@@ -3,7 +3,7 @@
 //! files is untrusted data and is labelled as such for the model.
 
 use super::descriptor;
-use crate::tools::{ActionPreview, Availability, PermissionClass, Tool, ToolContext, ToolDescriptor, ToolError};
+use crate::tools::{ActionPreview, Availability, PermissionClass, Reconciliation, Tool, ToolContext, ToolDescriptor, ToolError};
 use crate::workspace;
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -199,6 +199,39 @@ impl Default for CreateFile {
     }
 }
 
+/// Largest file a reconciliation check reads (these tools write at most 1,000,000 characters).
+const RECONCILE_MAX_BYTES: u64 = 4 * 1024 * 1024 + 16;
+
+enum Found {
+    Missing,
+    Unreadable(String),
+    Text(String),
+}
+
+/// Read-only: look at a workspace file for a reconciliation check. Never creates or changes anything.
+fn read_for_check(root: &Path, rel: &str) -> Found {
+    // A missing workspace folder (an unplugged drive…) says nothing about the file: unknown, not missing.
+    if let Err(e) = workspace::canonical_root(root) {
+        return Found::Unreadable(e.to_string());
+    }
+    if rel.contains("[REDACTED]") {
+        return Found::Unreadable("the stored arguments were redacted, so the exact target is not known".into());
+    }
+    match workspace::resolve_existing(root, rel) {
+        Err(crate::error::AtlasError::NotFound(_)) => Found::Missing,
+        Err(e) => Found::Unreadable(e.to_string()),
+        Ok(p) => match std::fs::metadata(&p) {
+            Ok(m) if !m.is_file() => Found::Unreadable("not a file".into()),
+            Ok(m) if m.len() > RECONCILE_MAX_BYTES => Found::Unreadable("larger than anything this tool writes".into()),
+            Ok(_) => match std::fs::read_to_string(&p) {
+                Ok(t) => Found::Text(t),
+                Err(e) => Found::Unreadable(e.to_string()),
+            },
+            Err(e) => Found::Unreadable(e.to_string()),
+        },
+    }
+}
+
 fn write_and_verify(root: &Path, rel: &str, content: &str) -> Result<Value, ToolError> {
     let target = workspace::resolve_new(root, rel).map_err(map_err)?;
     workspace::write_new_file(&target, content).map_err(map_err)?;
@@ -227,6 +260,25 @@ impl Tool for CreateFile {
             details: crate::ai::truncate(content, 4000),
             consequences: format!("A new {}-byte file will be created. Existing files are never overwritten.", content.len()),
         }
+    }
+    /// The file is there with exactly the content this action was to write (proved with the action's
+    /// own hash), there is no file, or a different file is there.
+    fn reconcile(&self, input: &Value, action_hash: &str, ctx: &ToolContext) -> Option<Reconciliation> {
+        let root = ctx.workspace.clone()?;
+        let rel = input.get("path")?.as_str()?;
+        let method = format!("Looked for Workspace / {rel} and compared its content with the exact content this action was to write (SHA-256 of the action).");
+        Some(match read_for_check(&root, rel) {
+            Found::Missing => Reconciliation { conclusion: "not_applied", method, observed: json!({"path": rel, "exists": false}) },
+            Found::Unreadable(why) => Reconciliation { conclusion: "unknown", method, observed: json!({"path": rel, "exists": true, "readable": false, "why": why}) },
+            Found::Text(text) => {
+                let same = crate::tools::action_hash("files.create", &json!({"path": rel, "content": text})) == action_hash;
+                Reconciliation {
+                    conclusion: if same { "applied" } else { "different" },
+                    method,
+                    observed: json!({"path": rel, "exists": true, "bytes": text.len(), "matches_action": same}),
+                }
+            }
+        })
     }
     async fn execute(&self, input: Value, ctx: &ToolContext) -> Result<Value, ToolError> {
         let root = ws(ctx)?;
@@ -307,6 +359,44 @@ impl Tool for DraftDocument {
             details: crate::ai::truncate(&format!("# {title}\n\n{body}"), 4000),
             consequences: "A new Markdown file will be created. Nothing is overwritten.".into(),
         }
+    }
+    /// Drafts are named after the title (`Drafts/<slug>.md`, then `-2`, `-3`…): look at each existing
+    /// one for a file holding exactly this action's title and body.
+    fn reconcile(&self, input: &Value, action_hash: &str, ctx: &ToolContext) -> Option<Reconciliation> {
+        let root = ctx.workspace.clone()?;
+        let title = input.get("title")?.as_str()?;
+        if title.contains("[REDACTED]") {
+            return None;
+        }
+        let base = slug(title);
+        let method = format!("Looked at the drafts named after \"{title}\" in Workspace / Drafts for one holding exactly this action's title and body (SHA-256 of the action).");
+        let mut looked: Vec<String> = Vec::new();
+        let mut unreadable: Vec<Value> = Vec::new();
+        for n in 1..1000 {
+            let rel = if n == 1 { format!("Drafts/{base}.md") } else { format!("Drafts/{base}-{n}.md") };
+            let found = read_for_check(&root, &rel);
+            looked.push(rel.clone());
+            match found {
+                Found::Missing => break,
+                Found::Unreadable(why) => {
+                    // Could be the one: the check cannot rule it out.
+                    unreadable.push(json!({"path": rel, "why": why}));
+                    if n == 1 && workspace::canonical_root(&root).is_err() {
+                        break;
+                    }
+                }
+                Found::Text(text) => {
+                    let body = text.strip_prefix(&format!("# {title}\n\n")).and_then(|b| b.strip_suffix('\n'));
+                    if let Some(body) = body
+                        && crate::tools::action_hash("docs.draft", &json!({"title": title, "body_markdown": body})) == action_hash
+                    {
+                        return Some(Reconciliation { conclusion: "applied", method, observed: json!({"path": rel, "exists": true, "matches_action": true}) });
+                    }
+                }
+            }
+        }
+        let conclusion = if unreadable.is_empty() { "not_applied" } else { "unknown" };
+        Some(Reconciliation { conclusion, method, observed: json!({"looked_at": looked, "matching_draft": false, "unreadable": unreadable}) })
     }
     async fn execute(&self, input: Value, ctx: &ToolContext) -> Result<Value, ToolError> {
         let root = ws(ctx)?;

@@ -13,7 +13,7 @@
 | Webview compromise / XSS from model output | Markdown rendered without raw HTML; `javascript:` and non-http(s) URLs dropped; remote images never fetched; strict CSP (`script-src 'self'`, no remote connect); navigation guard blocks leaving the app; IPC limited to the explicit command list |
 | Cleartext key transport | Provider base URLs must be `https://` (plain `http://` allowed only for localhost) |
 | Silent data egress | No telemetry. Network tools ask first by default; offline mode blocks cloud providers and network tools; cross-provider fallback off by default and announced |
-| Crash mid-task | Restart marks active tasks `interrupted`, expires pending approvals, never resumes |
+| Crash mid-task | Restart expires pending approvals and never resumes anything. Steps that had not started are `cancelled`; a step that was running becomes `uncertain` (it may or may not have taken effect) and its task `recoverable`. Uncertain steps are never replayed: the owner runs a read-only check (`core/src/recovery.rs`: for a file or draft it compares the workspace with the SHA-256 of the exact action), the evidence is stored on the step, and the owner records what happened. Only read-only, offline steps may be run again, by hand, after the check; writes, sends and publications never are. A task with an undecided uncertain step cannot be dismissed (tested in `core/tests/restart_recovery.rs`) |
 | Malicious backup file | Opened read-only, `integrity_check`, schema version and marker table verified, user confirms with typed phrase |
 
 ## Permission classes

@@ -319,6 +319,25 @@ export const TaskSchema = z.object({
   step_count: z.number(),
 });
 export type Task = z.infer<typeof TaskSchema>;
+export const StepCheckSchema = z.object({
+  conclusion: z.string(),
+  summary: z.string(),
+  method: z.string(),
+  observed: z.unknown().optional(),
+  tool_id: z.string(),
+  retry_allowed: z.boolean().default(false),
+  checked_at: z.string(),
+});
+export type StepCheck = z.infer<typeof StepCheckSchema>;
+export const StepRecoverySchema = z.object({
+  checks: z.array(StepCheckSchema).default([]),
+  decision: z
+    .object({ decision: z.enum(["happened", "did_not_happen", "unknown", "retried"]), by: z.string(), at: z.string() })
+    .passthrough()
+    .nullable()
+    .optional(),
+});
+export type StepRecovery = z.infer<typeof StepRecoverySchema>;
 export const StepSchema = z.object({
   id: z.string(),
   task_id: z.string(),
@@ -333,6 +352,8 @@ export const StepSchema = z.object({
   duration_ms: z.number().nullable(),
   started_at: z.string(),
   finished_at: z.string().nullable(),
+  /** Only for a step left uncertain by a restart: the read-only checks and the owner's decision. */
+  recovery: StepRecoverySchema.nullable().optional(),
 });
 export type Step = z.infer<typeof StepSchema>;
 export const TaskDetailSchema = z.object({ task: TaskSchema, steps: z.array(StepSchema), approvals: z.array(ApprovalSchema) });

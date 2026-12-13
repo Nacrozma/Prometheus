@@ -1,5 +1,5 @@
 import { PrometheusAvatar } from "@/features/siblings/avatar/PrometheusAvatar";
-import { ChevronRight, MessageSquareText, Octagon, RotateCcw, XCircle } from "lucide-react";
+import { ChevronRight, MessageSquareText, Octagon, RotateCcw, SearchCheck, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { emergencyStop } from "@/app/Rail";
@@ -8,15 +8,16 @@ import { Badge, Button, EmptyState, ErrorNote, PageHeader, Panel, Segmented, Ske
 import { api, AtlasError } from "@/lib/bridge";
 import { cn, permissionLabel, relativeTime } from "@/lib/format";
 import { useAtlasQuery } from "@/lib/query";
-import type { Step, TaskDetail } from "@/lib/schemas";
+import type { Step, StepRecovery, TaskDetail } from "@/lib/schemas";
 import { useUi } from "@/state/ui";
 import { duration, TaskStatusPill } from "../shared";
 
-type Filter = "all" | "active" | "awaiting_approval" | "completed" | "failed" | "cancelled" | "interrupted";
+type Filter = "all" | "active" | "awaiting_approval" | "recoverable" | "completed" | "failed" | "cancelled" | "interrupted";
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "active", label: "Running" },
   { value: "awaiting_approval", label: "Waiting" },
+  { value: "recoverable", label: "To check" },
   { value: "completed", label: "Completed" },
   { value: "failed", label: "Failed" },
   { value: "cancelled", label: "Cancelled" },
@@ -24,10 +25,83 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 
 const stepTone = (s: string) =>
-  s === "succeeded" ? "ok" : s === "running" || s === "pending" ? "accent" : s === "awaiting_approval" ? "warn" : s === "rejected" || s === "cancelled" ? "neutral" : "err";
+  s === "succeeded" || s === "resolved_done"
+    ? "ok"
+    : s === "running" || s === "pending"
+      ? "accent"
+      : s === "awaiting_approval" || s === "uncertain"
+        ? "warn"
+        : s === "rejected" || s === "cancelled" || s.startsWith("resolved_")
+          ? "neutral"
+          : "err";
 
-function StepItem({ step, onRetry }: { step: Step; onRetry?: () => void }) {
-  const [open, setOpen] = useState(false);
+const STEP_LABEL: Record<string, string> = {
+  uncertain: "outcome unknown",
+  resolved_done: "happened (your decision)",
+  resolved_not_done: "did not happen (your decision)",
+  resolved_unknown: "left unknown (your decision)",
+  resolved_retried: "run again (your decision)",
+};
+
+const DECISION_LABEL: Record<string, string> = {
+  happened: "It happened",
+  did_not_happen: "It did not happen",
+  unknown: "Left as unknown",
+  retried: "Run again",
+};
+
+type Run = (fn: () => Promise<unknown>, ok: string) => Promise<void>;
+
+/** A step a restart left uncertain: Atlas never re-runs it. The owner runs a read-only check, reads
+ * the evidence, then records what happened. Only read-only, offline steps may be run again. */
+function Recovery({ step, run }: { step: Step; run: Run }) {
+  const rec = (step.recovery ?? null) as StepRecovery | null;
+  const last = rec?.checks.at(-1);
+  const pending = step.status === "uncertain";
+  return (
+    <div className="space-y-2 rounded-md border border-[color:var(--warn)]/30 bg-warn-soft/40 p-2.5" data-testid="step-recovery">
+      {last ? (
+        <div className="space-y-1">
+          <p className="text-text-1">{last.summary}</p>
+          <p className="text-text-3">How Atlas checked: {last.method} · {relativeTime(last.checked_at)}</p>
+          {last.observed != null && (
+            <pre className="max-h-32 overflow-auto whitespace-pre-wrap rounded-sm bg-[color:var(--code-bg)] p-2 font-mono text-text-2">{JSON.stringify(last.observed, null, 2)}</pre>
+          )}
+        </div>
+      ) : (
+        pending && <p className="text-text-2">Atlas will not run this again. Start with a read-only check: it only looks, and changes nothing.</p>
+      )}
+      {rec?.decision && (
+        <p className="text-text-2">
+          Your decision: <strong>{DECISION_LABEL[rec.decision.decision] ?? rec.decision.decision}</strong> · {relativeTime(rec.decision.at)}
+        </p>
+      )}
+      {pending && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" icon={<SearchCheck className="size-3.5" aria-hidden />} onClick={() => run(() => api.reconcileStep(step.id), "Checked")}>
+            {last ? "Check again" : "Check what happened"}
+          </Button>
+          {last && (
+            <>
+              <Button size="sm" onClick={() => run(() => api.resolveStep(step.id, "happened"), "Recorded")}>It happened</Button>
+              <Button size="sm" onClick={() => run(() => api.resolveStep(step.id, "did_not_happen"), "Recorded")}>It did not happen</Button>
+              <Button size="sm" variant="ghost" onClick={() => run(() => api.resolveStep(step.id, "unknown"), "Recorded")}>Leave as unknown</Button>
+              {last.retry_allowed && (
+                <Button size="sm" icon={<RotateCcw className="size-3.5" aria-hidden />} onClick={() => run(() => api.retryStep(step.id), "Step re-run")}>
+                  Run this read-only step again
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StepItem({ step, onRetry, run }: { step: Step; onRetry?: () => void; run: Run }) {
+  const [open, setOpen] = useState(step.status === "uncertain");
+  const afterRestart = step.status === "uncertain" || step.status.startsWith("resolved_");
   return (
     <li className="relative pl-7">
       <span aria-hidden className="absolute left-2 top-0 h-full w-px bg-line-2" />
@@ -37,8 +111,9 @@ function StepItem({ step, onRetry }: { step: Step; onRetry?: () => void }) {
           <ChevronRight className={cn("size-3.5 text-text-3 transition-transform", open && "rotate-90")} aria-hidden />
           <span className="font-mono text-text-1">{step.tool_id}</span>
           <Badge>{permissionLabel[step.permission] ?? step.permission}</Badge>
-          <StatusPill tone={stepTone(step.status)} label={step.status.replace(/_/g, " ")} />
-          <span className="ml-auto text-xs text-text-3">{step.duration_ms != null ? `${step.duration_ms} ms` : duration(step.started_at, step.finished_at)}</span>
+          <StatusPill tone={stepTone(step.status)} label={STEP_LABEL[step.status] ?? step.status.replace(/_/g, " ")} />
+          {/* A step cut by a restart has no meaningful duration: it ended when Atlas closed. */}
+          {!afterRestart && <span className="ml-auto text-xs text-text-3">{step.duration_ms != null ? `${step.duration_ms} ms` : duration(step.started_at, step.finished_at)}</span>}
         </button>
         {open && (
           <div className="space-y-2 border-t border-line-1 px-3 py-2.5 text-xs">
@@ -52,7 +127,10 @@ function StepItem({ step, onRetry }: { step: Step; onRetry?: () => void }) {
                 <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-[color:var(--code-bg)] p-2 font-mono text-text-2">{JSON.stringify(step.output, null, 2)}</pre>
               </div>
             )}
-            {step.error && <p className="rounded-sm bg-err-soft px-2 py-1.5 text-err">{step.error}</p>}
+            {step.error && (
+              <p className={cn("rounded-sm px-2 py-1.5", step.status === "uncertain" || step.status.startsWith("resolved_") ? "bg-warn-soft text-text-1" : "bg-err-soft text-err")}>{step.error}</p>
+            )}
+            {(step.status === "uncertain" || step.recovery) && <Recovery step={step} run={run} />}
             {step.approval_id && <p className="text-text-3">Approval: <span className="font-mono">{step.approval_id}</span></p>}
             {onRetry && (
               <Button size="sm" icon={<RotateCcw className="size-3.5" aria-hidden />} onClick={onRetry}>
@@ -75,6 +153,7 @@ function Detail({ id }: { id: string }) {
   const { task, steps, approvals } = d.data;
   const v = task.verification as Record<string, unknown> | null;
   const active = ["created", "planning", "awaiting_approval", "ready", "running", "verifying"].includes(task.status);
+  const uncertain = steps.filter((s) => s.status === "uncertain").length;
   const retryable = (s: Step) => {
     const t = tools.data?.find((x) => x.id === s.tool_id);
     return !active && (s.status === "failed" || s.status === "cancelled") && t?.permission === "read_only" && !t.network;
@@ -103,15 +182,23 @@ function Detail({ id }: { id: string }) {
           )}
           {active && <Button size="sm" variant="danger" icon={<XCircle className="size-3.5" aria-hidden />} onClick={() => run(() => api.cancelTask(task.id), "Cancellation requested")}>Cancel task</Button>}
           {task.status === "interrupted" && <Button size="sm" onClick={() => run(() => api.dismissTask(task.id), "Dismissed")}>Dismiss</Button>}
+          {task.status === "recoverable" && !uncertain && <Button size="sm" onClick={() => run(() => api.dismissTask(task.id), "Dismissed")}>Dismiss</Button>}
         </div>
       </div>
+      {task.status === "recoverable" && uncertain > 0 && (
+        <p className="rounded-md border border-[color:var(--warn)]/30 bg-warn-soft px-3 py-2 text-sm" role="status">
+          Atlas was closed while {uncertain === 1 ? "an action was" : `${uncertain} actions were`} running, so whether {uncertain === 1 ? "it" : "they"} took effect is not known. Nothing was run again.
+          Open each step marked “outcome unknown”, check what happened, and record it.
+        </p>
+      )}
       {task.status === "interrupted" && (
         <p className="rounded-md border border-[color:var(--warn)]/30 bg-warn-soft px-3 py-2 text-sm">
           Atlas was closed while this task was running. Nothing is resumed automatically — review the steps below, then ask Atlas again if needed.
         </p>
       )}
       {approvals.filter((a) => a.status === "pending").map((a) => <ApprovalCard key={a.id} approval={a} compact />)}
-      {task.error && <ErrorNote title="Task error" message={task.error} />}
+      {/* After a restart the banner above explains what happened; the stored reason is not an error. */}
+      {task.error && task.status !== "recoverable" && task.status !== "interrupted" && <ErrorNote title="Task error" message={task.error} />}
       {v && (
         <Panel className="grid grid-cols-2 gap-3 p-4 text-sm sm:grid-cols-4">
           {[
@@ -139,7 +226,7 @@ function Detail({ id }: { id: string }) {
         {steps.length ? (
           <ol className="space-y-2">
             {steps.map((s) => (
-              <StepItem key={s.id} step={s} onRetry={retryable(s) ? () => run(() => api.retryStep(s.id), "Step re-run") : undefined} />
+              <StepItem key={s.id} step={s} run={run} onRetry={retryable(s) ? () => run(() => api.retryStep(s.id), "Step re-run") : undefined} />
             ))}
           </ol>
         ) : (
@@ -213,7 +300,7 @@ export function MissionControlPage() {
                       <span className="flex items-center gap-2 text-xs text-text-3">
                         <TaskStatusPill status={t.status} />
                         <span className="text-accent-strong">Atlas</span>
-                        <span className="ml-auto">{t.step_count} steps · {relativeTime(t.created_at)}</span>
+                        <span className="ml-auto">{t.step_count} {t.step_count === 1 ? "step" : "steps"} · {relativeTime(t.created_at)}</span>
                       </span>
                     </button>
                   </li>

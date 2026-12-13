@@ -208,7 +208,7 @@ impl Atlas {
                 status: match task.status {
                     TaskStatus::Completed => "ok",
                     TaskStatus::Failed | TaskStatus::Interrupted => "error",
-                    TaskStatus::AwaitingApproval => "warning",
+                    TaskStatus::AwaitingApproval | TaskStatus::Recoverable => "warning",
                     TaskStatus::Cancelled => "disabled",
                     _ => "active",
                 }

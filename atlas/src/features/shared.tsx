@@ -26,7 +26,7 @@ export const taskLabel: Record<TaskStatus, string> = {
   failed: "Failed",
   cancelled: "Cancelled",
   interrupted: "Interrupted",
-  recoverable: "Recoverable",
+  recoverable: "To check",
 };
 
 export function TaskStatusPill({ status }: { status: TaskStatus }) {
