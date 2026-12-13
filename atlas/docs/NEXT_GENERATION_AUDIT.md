@@ -17,6 +17,11 @@ nothing here applies to Prometheus.
 | **Unverified** | Only documentation or an earlier report says so |
 | **Proposed** | A recommendation, not a fact about the code |
 
+**Status update (2026-12-13):** the owner's ATLAS transformation programme assigned A0 and A1 first. A0 is done: the stale
+items in section 11 were corrected (README status table, `KNOWN_ISSUES.md`, `CURRENT_STATE.md`, the routing description
+in `docs/PROVIDERS.md`; the code comment in `providers.rs` is corrected with A1's routing change), the bundle size was
+re-measured (1,370 kB main script) and the 8 ORBIT lint warnings (D-2, T-3) were fixed without changing behaviour. The
+intermittent specialists e2e test (L-3) stays recorded as unresolved. The rest of this report is the original baseline.
 ---
 
 ## 1. Summary

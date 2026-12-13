@@ -73,8 +73,10 @@ Tool calling quality varies by model.
 * **Tiers:** Fast, Standard and Heavy. Each is a provider you configured plus a model id.
 * **A model chosen in the conversation always wins.**
 * **Unusable tier:** if a tier's provider has no key, is disabled, failed authentication, or is a cloud
-  provider while offline mode is on, Atlas steps to the nearest configured tier, then to your default. The
-  reply's route chip and tooltip say which model was used and why.
+  provider while offline mode is on, Atlas tries the other tiers in this order, then your default:
+  Heavy → Standard → Fast; Standard → Heavy → Fast; Fast → Standard → Heavy. So a Fast or Standard request
+  **can land on a more expensive tier**. The reply's route chip and its tooltip say which model was used and why;
+  no separate warning is raised yet (known issue; budgets still apply).
 * **Default provider:** if that is unusable too, Atlas shows an error with a fix. It only switches to another
   provider if *cross-provider fallback* is on, and then it announces "Your message will be processed by X".
 

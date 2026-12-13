@@ -2,6 +2,7 @@
 
 | Date | Commit | Rust | Frontend | Python | End-to-end | CI | Install/upgrade |
 |---|---|---|---|---|---|---|---|
+| 2026-12-13 | A0 (docs + ORBIT lint fixes, 1.1.0 code otherwise) | not re-run (no Rust change) | 127 pass; typecheck clean; lint 0 errors, 0 warnings | n/a | on push (atlas.yml) | see run for this commit | not affected |
 | 2026-11-15 | 0.5.0 stage 7 (unreleased) | 235 pass | 92 pass | not run | 28 of 28 (27 + restart 1) | on push | Schema 1–8 → 9 tested |
 | 2026-11-15 | 0.5.0 stage 6 (unreleased) | 222 pass | 88 pass | not run | 27 of 27 (26 + restart 1) | on push | Schema 1–7 → 8 tested |
 | 2026-11-14 | 0.5.0 stage 5 (unreleased) | 209 pass | 82 pass | not run | 26 of 26 (25 + restart 1) | on push | Schema 1–6 → 7 tested |

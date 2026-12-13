@@ -83,9 +83,10 @@ What works now, and what doesn't:
 | Web search (Tavily) | Tested against a mock server; needs your Tavily key |
 | Windows | CI on Windows: unit, core and frontend tests, Credential Manager round-trip, launch smoke test, and the desktop e2e suite (incl. accessibility audit) all pass; `.exe`/`.msi` installers built. Installers are **unsigned**. See [docs/WINDOWS.md](docs/WINDOWS.md) |
 | macOS | CI builds and unit tests pass; not run interactively; unsigned |
-| PDF / Word / Excel reading | **Not supported** (UTF-8 text formats only) |
-| Voice | Speech-to-text **not implemented**; read-aloud uses OS voices only where the webview exposes them |
-| Email, calendar, cloud files, Git, custom HTTP tools | **Planned**; shown as "not available in this version" |
+| Documents (Knowledge Vault) | TXT, Markdown, **PDF** (text layer; scanned PDFs are refused, no OCR) and **Word .docx**, extracted locally. **Excel is not supported** |
+| Voice | Speech-to-text with whisper.cpp, run locally (**Windows only**: no Linux or macOS engine is offered). Read-aloud with local Piper voices through sherpa-onnx (Windows and Linux). Both download on request with SHA-256 checks. Tested in CI with real engines; latency on a real PC not measured |
+| Git | In Forge projects only: status, diff, log, commit and create branch (no push, reset or remotes) |
+| Email, calendar, cloud files, custom HTTP tools | **Planned**; shown as "not available in this version" |
 | Auto-update | **Not implemented**; install new releases manually |
 
 ## Quick start (development)

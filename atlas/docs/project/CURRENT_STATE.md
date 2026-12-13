@@ -4,8 +4,11 @@
 there is no `main`) · **Latest published:** [atlas-v1.1.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.1.0)
 (2026-12-05, setup SHA-256 `90fde5f6d8fd19021bdf6136d45d9c230136cb61c50d7de81cf7eb32bdfb8816`, release run 47555202019). Previous: 1.0.0 (2026-12-01, `4b4119e7…ad44d3`), 0.7.0 (2026-11-21). 0.6.0 was never published.
 
-**Next generation (2026-12-13):** baseline audit done, nothing implemented yet: `docs/NEXT_GENERATION_AUDIT.md` (awaiting
-the owner's review before any large-scale implementation).
+**Next generation (2026-12-13):** baseline audit `docs/NEXT_GENERATION_AUDIT.md`. The owner's transformation programme
+assigned A0 and A1 first. **A0 done:** README status table corrected (PDF and DOCX supported, Excel not; Windows-only
+speech-to-text; local read-aloud; Forge Git), `KNOWN_ISSUES.md` corrected (Ubuntu hang moved to Resolved, bundle size
+re-measured, intermittent specialists e2e test and the routing step-up recorded), the routing description in
+`docs/PROVIDERS.md` corrected, and the 8 ORBIT lint warnings fixed (lint 0/0). No version bump, nothing published.
 
 ## Neural Genesis (released in 1.1.0, 2026-12-05)
 New introduction (16.4 s story: synapses → neural core → ATLAS → "Created with love." → welcome), a 2.7 s everyday
@@ -41,9 +44,10 @@ document live in `docs/ATLAS_1_0_*.md`; release notes in `docs/releases/ATLAS_1.
 * The welcome line never uses the owner's name. The dedication is exactly "Created with love."
 
 ## Open items (not blockers)
-Ubuntu push CI `cargo test` hang (pre-existing); no OCR or semantic search; specialist teams sequential; Forge
+Intermittent specialists e2e test (unresolved); routing can step up a tier without a warning (A1); no OCR or semantic
+search; specialist teams sequential; Forge
 folders not linked to projects; installer unsigned; paid providers never run live; voice latency not measured.
 See `KNOWN_ISSUES.md`.
 
 ## Next
-After 1.0: deferred items in `docs/ATLAS_1_0_IMPLEMENTATION_PLAN.md` (OCR and semantic search, research reports, Forge folders linked to projects, parallel specialists), the Ubuntu CI hang. A real-PC check of 1.0 was done by the owner on 2026-12-02 (reported working very well).
+After 1.0: deferred items in `docs/ATLAS_1_0_IMPLEMENTATION_PLAN.md` (OCR and semantic search, research reports, Forge folders linked to projects, parallel specialists). A real-PC check of 1.0 was done by the owner on 2026-12-02 (reported working very well).

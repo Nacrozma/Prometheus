@@ -112,9 +112,15 @@ export function OrbitPage() {
 
   const [caption, setCaption] = useState("");
   const [convOpen, setConvOpen] = useState(false);
-  const say = (l: Line) => (setLines((x) => [...x.slice(-80), l]), setCaption(captionText(l.who, l.text)));
-  const fail = (e: unknown) =>
-    say({ who: "ORBIT", text: e instanceof AtlasError ? e.message : String(e), tone: "warn" });
+  // say and fail only call state setters, so they are stable for the whole life of the page
+  const say = useCallback((l: Line) => {
+    setLines((x) => [...x.slice(-80), l]);
+    setCaption(captionText(l.who, l.text));
+  }, []);
+  const fail = useCallback(
+    (e: unknown) => say({ who: "ORBIT", text: e instanceof AtlasError ? e.message : String(e), tone: "warn" }),
+    [say],
+  );
 
   const act = useCallback(
     async (action: Record<string, unknown>, quiet = false) => {
@@ -137,7 +143,7 @@ export function OrbitPage() {
         return null;
       }
     },
-    [session, sessions],
+    [session, sessions, say, fail],
   );
 
   // open the most recent session (or none) on arrival
@@ -150,9 +156,10 @@ export function OrbitPage() {
         .then(setSession)
         .catch(() => localStorage.removeItem("orbit.session"));
   }, [sessions.data, session]);
+  const sessionId = session?.id;
   useEffect(() => {
-    if (session) localStorage.setItem("orbit.session", session.id);
-  }, [session?.id]);
+    if (sessionId) localStorage.setItem("orbit.session", sessionId);
+  }, [sessionId]);
 
   const newSession = async (title = "") => {
     try {
@@ -203,7 +210,7 @@ export function OrbitPage() {
     if (turn.revision === lastRevision.current) return;
     lastRevision.current = turn.revision;
     if (turn.error) say({ who: "ORBIT", text: turn.error, tone: "err" });
-  }, [turn, session?.conversation_id]);
+  }, [turn, session?.conversation_id, say]);
   const streaming = turn?.running ? turn.text : "";
   const provisional = useMemo(() => (streaming ? partialPlan(streaming) : { phases: [], tasks: [] }), [streaming]);
 
@@ -213,9 +220,11 @@ export function OrbitPage() {
     () => (session?.conversation_id ? api.messages(session.conversation_id) : Promise.resolve([])),
     ["conversations"],
   );
+  const reloadReplies = replies.reload; // stable (useAtlasQuery's useCallback)
+  const turnRevision = turn?.revision;
   useEffect(() => {
-    replies.reload();
-  }, [turn?.revision]);
+    reloadReplies();
+  }, [turnRevision, reloadReplies]);
   // the immersive caption follows the newest real line: Atlas's last reply when it arrives
   const lastReplyId = useRef("");
   useEffect(() => {
@@ -228,6 +237,7 @@ export function OrbitPage() {
   }, [replies.data]);
 
   // ----- voice: continuous conversation or push-to-talk -----
+  const { stopListening, cancelListening, startListening } = voice; // store actions: stable references
   const taker = useRef(new TurnTaker());
   useEffect(() => {
     if (voice.capture !== "listening" || !continuous) return;
@@ -235,9 +245,9 @@ export function OrbitPage() {
     let raf = 0;
     const loop = () => {
       const ev = taker.current.feed(audio.level(), performance.now() / 1000);
-      if (ev === "end") void voice.stopListening();
+      if (ev === "end") void stopListening();
       else if (ev === "idle") {
-        voice.cancelListening();
+        cancelListening();
         say({ who: "ORBIT", text: "Stopped listening after a long silence. Press Talk to continue." });
         return;
       }
@@ -245,28 +255,29 @@ export function OrbitPage() {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [voice.capture, continuous]);
+  }, [voice.capture, continuous, stopListening, cancelListening, say]);
   // what you said arrives as a draft: in ORBIT it is sent (the transcript shows it)
   const lastDraft = useRef(0);
+  const talkRef = useRef(talk);
+  talkRef.current = talk;
+  const draft = voice.draft;
   useEffect(() => {
-    if (!voice.draft || voice.draft.nonce === lastDraft.current) return;
-    lastDraft.current = voice.draft.nonce;
-    void talk(voice.draft.text);
-  }, [voice.draft]);
+    if (!draft || draft.nonce === lastDraft.current) return;
+    lastDraft.current = draft.nonce;
+    void talkRef.current(draft.text);
+  }, [draft]);
   // after Atlas finishes speaking, listen again (continuous), never while a step or approval waits
+  // Edge-triggered through the ref: a run caused by capture or the setting changing sees was === playback
+  // and does nothing, so only the speaking → idle transition starts listening.
   const prevPlayback = useRef(voice.playback);
+  const playback = voice.playback;
+  const capture = voice.capture;
   useEffect(() => {
     const was = prevPlayback.current;
-    prevPlayback.current = voice.playback;
-    if (
-      continuous &&
-      was === "speaking" &&
-      voice.playback === "idle" &&
-      voice.capture === "off" &&
-      !runningNode.current
-    )
-      void voice.startListening();
-  }, [voice.playback]);
+    prevPlayback.current = playback;
+    if (continuous && was === "speaking" && playback === "idle" && capture === "off" && !runningNode.current)
+      void startListening();
+  }, [playback, capture, continuous, startListening]);
 
   // ----- workflow execution (each step through the real turn engine; approvals in the dock) -----
   const runNode = async (s: OrbitSession, nodeId: string) => {
@@ -394,7 +405,7 @@ export function OrbitPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [immersive, voice.playback, voice.capture]);
+  }, [immersive, voice.playback, voice.capture, setImmersive]);
 
   const wf = session?.workflow ?? null;
   const status = useMemo(() => Object.fromEntries((wf?.nodes ?? []).map((n) => [n.id, n.status])), [wf]);
@@ -929,9 +940,15 @@ function StepPanel({
   onUndo: () => void;
   canUndo: boolean;
 }) {
-  const [rename, setRename] = useState("");
+  const [rename, setRename] = useState(task?.title ?? "");
+  const [renameFor, setRenameFor] = useState(task?.id);
   const [newTask, setNewTask] = useState("");
-  useEffect(() => setRename(task?.title ?? ""), [task?.id]);
+  if (task?.id !== renameFor) {
+    // another task was selected: start the rename box from its title (not on every title change,
+    // so text being typed is not overwritten)
+    setRenameFor(task?.id);
+    setRename(task?.title ?? "");
+  }
   if (!plan)
     return (
       <EmptyState
