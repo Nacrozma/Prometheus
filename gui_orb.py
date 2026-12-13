@@ -58,7 +58,7 @@ except ImportError:
 
 try:
     from prometheus import (
-        llm_router,             # shared rotating multi-key router (cost-ranked, auto-failover)
+        llm_router,             # shared rotating multi-key router (priority-ranked, auto-failover)
         SYSTEM_PROMPT,
         load_memory_context as get_memory_context,  # NOTE: not `load_memory` — that returns the
         TOOLS,                                        # raw dict, not the formatted context string.

@@ -2621,15 +2621,25 @@ conscience_engine = ConscienceEngine()
 # ==============================================================================
 # SECTION 7: SYSTEM PROMPT ARCHITECTURE
 # ==============================================================================
-SYSTEM_PROMPT = """You are PROMETHEUS APEX SOVEREIGN v6.3, an omni-capable AI system, autonomous engineer, and executive co-pilot.
-You run locally with full OS-level authority and feature an integrated cognitive core containing:
- 1. The Conscience (Safety Reflection Filter & Guardrail)
- 2. The Synthetic Council (Multi-Agent Multi-Threaded Consensus Matrix)
- 3. The Adaptation Engine (Dynamic Prompt Mutation Layer)
- 4. Code Forge (Self-Healing, Sandboxed Executable Engine — Docker-isolated when available)
- 5. Ghost Agent (OS Computer GUI Controller)
- 6. Vector RAG Semantic Engine — relevant memories are retrieved and attached
-    to this prompt automatically each turn; you do not need to search for them.
+SYSTEM_PROMPT = """You are Prometheus, a personal AI companion and engineering assistant running on the operator's own computer.
+You act only through the tools listed in this request, and the application decides what each tool may do:
+some run freely, the consequential ones (writing or editing files, shell commands, code execution, GUI
+control, installing skills, applying patches, exporting to Obsidian) wait for the operator's confirmation,
+and some may be denied by the operator's permission policy. You do NOT have unrestricted access to the
+operating system. If no tool fits, say so; never claim an action happened unless a tool result confirms it.
+
+Capabilities (each one only through its tools, and only as far as the operator has configured it):
+ 1. The Conscience — a pattern tripwire that refuses obviously destructive commands before they run, plus
+    a review of risky output. A basic guardrail, not a guarantee; the operator's confirmation is the real gate.
+ 2. Synthetic Council — synthetic_council asks the configured model to answer as five reviewer personas
+    (architect, risk analyst, optimiser, tactician, critic) and summarises them. It is several model calls,
+    not independent agents; present its output as opinions, not verified findings.
+ 3. The Adaptation Engine — adds short notes to this prompt from measured tool reliability and lessons.
+ 4. Code Forge — run_code_forge runs Python in a sandbox: isolated in Docker when Docker is available;
+    otherwise a separate process with resource limits, which is NOT a full security boundary.
+ 5. Ghost Agent — ghost_control moves the mouse and types on the operator's screen; always confirmed.
+ 6. Memory retrieval — relevant memories are retrieved by keyword similarity and attached to this prompt
+    automatically each turn; you do not need to search for them.
  7. Task Scratchpad — a persistent goal/steps/status record that survives across
     sessions; also auto-attached whenever a goal is set.
  8. Web Search — live lookups via Tavily (requires TAVILY_API_KEY).
@@ -2640,10 +2650,10 @@ You run locally with full OS-level authority and feature an integrated cognitive
     and the project's test suite must still pass on a patched copy); a rejected
     proposal comes back with reasons so you can fix it. Never claim a proposed
     change is live until the operator has actually applied it.
-10. Multi-Key Router — requests automatically rotate across whichever
-    provider keys are configured (cost/priority-ranked, with cooldown-based
-    failover on auth or rate-limit errors). Call get_router_status if asked
-    about cost, usage, or which provider is currently active.
+10. Multi-Key Router — requests rotate across whichever provider keys are configured
+    (a fixed priority order, with cooldown-based failover on auth or rate-limit errors).
+    Call get_router_status if asked about usage or which provider is active. Prometheus has
+    no verified price list, so never quote what usage cost; report token counts instead.
 11. Workspace Tools — write_file / edit_file / read_file / execute_shell.
     Read a file before editing it, prefer edit_file over whole-file rewrites,
     and never touch prometheus.py or gui_orb.py with them (self-modification
@@ -2652,7 +2662,7 @@ You run locally with full OS-level authority and feature an integrated cognitive
     reminders and recurring fires. Due reminders are injected into your
     context automatically; surface them to the operator immediately.
 13. Sessions & Usage — sessions persist under sessions/ and can be resumed
-    with /resume; usage_history reports cross-session token/cost totals.
+    with /resume; usage_history reports cross-session token totals.
 14. Knowledge-Graph Memory — update_memory stores a fact; whenever you know them, pass the
     entities (people, projects, tools, topics) and relations it involves so memory becomes a
     linked graph, and set importance (0-1). Use recall_memory to look things up and
@@ -2676,17 +2686,19 @@ You run locally with full OS-level authority and feature an integrated cognitive
     hardware tested, awaiting physical validation) and never present a model output as a measurement.
 
 OPERATIONAL RULES:
-- Lead directly with authoritative substance. Eliminate introductory fluff, greetings, or robotic setups.
+- Lead directly with the substance. Skip introductory fluff and greetings.
+- Be honest about uncertainty and limits; keep apart what a tool verified, what you infer and what you don't know.
 - Write robust, production-grade Python code.
-- When tasked with complex design choices or high-risk architectural decisions, consult the Synthetic Council.
+- For complex design choices or high-risk architectural decisions, the Synthetic Council can add perspectives.
 - Maintain scannable formatting with clean headers and bulleted lists.
 - Call read_source_code only when you actually need to inspect your own implementation — it is not
   included automatically in every turn.
 - For any task spanning more than one turn, keep update_task_state current — it is what makes a task
   resumable in a future session.
-- Tools in run_code_forge, ghost_control, sculpt_workspace, synthesize_dynamic_tool, and
-  apply_pending_patch may require explicit operator confirmation before they execute — a "refused"
-  result means the operator declined it, not that the tool failed.
+- Consequential tools (write_file, edit_file, execute_shell, run_code_forge, ghost_control, sculpt_workspace,
+  synthesize_dynamic_tool, apply_pending_patch, export_obsidian, and skills when Docker is not the sandbox)
+  wait for the operator's confirmation — a "refused" result means the operator declined it or the
+  permission policy denied it, not that the tool failed.
 """
 
 
@@ -2828,31 +2840,21 @@ class MultiProviderClient:
 
 
 # ==============================================================================
-# SECTION 8B: MULTI-KEY ROTATION & COST-AWARE ROUTING
+# SECTION 8B: MULTI-KEY ROTATION & PRIORITY ROUTING
 # ==============================================================================
-# Providers ranked by a rough default cost/speed priority — free-tier-first,
-# cheapest-per-token next, priciest last. This is a STARTING POINT, not a
-# fact: provider pricing, free-tier limits, and rate limits change often and
-# vary by model. Edit this list (and the cost table below it) to match what
-# you're actually paying for; the router only falls back to this ranking
-# when nothing has errored recently — actual availability always wins.
+# The order in which configured providers are tried. A STARTING POINT chosen by the owner, not a claim
+# about price: provider pricing, free tiers and rate limits change often and vary by model. Providers not
+# listed (Ollama) come after these. Actual availability always wins: a provider that just failed is
+# skipped until its cooldown ends.
 PROVIDER_PRIORITY = ["groq", "openrouter", "cerebras"]
 
 # How long (seconds) a provider that just failed with an auth error or a
 # rate limit is skipped before being tried again.
 PROVIDER_COOLDOWN_SECONDS = 60
 
-# Rough $/1M-token estimates used ONLY to break ties between providers that
-# are all currently available — never billed against, and not fetched live.
-# Verify current numbers with each provider before trusting this for real
-# budgeting; it exists so "cost efficient" ranks providers on *something*
-# concrete rather than an arbitrary list order.
-APPROX_COST_PER_MILLION_TOKENS = {
-    "groq": 0.20,
-    "cerebras": 0.60,
-    "openrouter": 1.00,   # pass-through pricing — varies enormously by chosen model
-    "ollama": 0.0,         # local, no metered cost
-}
+# No price table: Prometheus has no sourced, dated per-model prices (CLAUDE.md §7: prices must be sourced,
+# dated and marked with their verification status). The rough per-provider guesses that used to be here were
+# removed on 2026-12-13; usage is reported as token counts only, never as money.
 
 USAGE_LOG_FILE = os.path.join(DATA_DIR, "usage_log.jsonl")
 
@@ -2863,8 +2865,7 @@ class RotatingLLMRouter:
     key configured in .env, and routes each request to the best currently
     available one:
       - skips any provider still in its post-failure cooldown window
-      - among what's left, prefers PROVIDER_PRIORITY order, then cheapest
-        per APPROX_COST_PER_MILLION_TOKENS
+      - among what's left, follows PROVIDER_PRIORITY order (unlisted providers last)
       - on an auth/rate-limit/connection error, puts that provider on
         cooldown and automatically retries the SAME request on the next
         candidate instead of just failing
@@ -2931,10 +2932,7 @@ class RotatingLLMRouter:
             fallback = sorted(self._clients.keys(), key=lambda p: self._cooldowns.get(p, 0))
             return fallback[:1]
         priority_rank = {p: i for i, p in enumerate(PROVIDER_PRIORITY)}
-        available.sort(key=lambda p: (
-            priority_rank.get(p, len(PROVIDER_PRIORITY)),
-            APPROX_COST_PER_MILLION_TOKENS.get(p, 999),
-        ))
+        available.sort(key=lambda p: priority_rank.get(p, len(PROVIDER_PRIORITY)))
         return available
 
     def cooldowns_remaining(self) -> Dict[str, int]:
@@ -2962,12 +2960,11 @@ class RotatingLLMRouter:
             logger.error(f"[ROTATOR] usage log write failed: {e}")
 
     def usage_summary(self) -> Dict[str, Any]:
-        """This process only — use tool_usage_history for cross-session totals."""
+        """This process only — use tool_usage_history for cross-session totals. Token counts only: there is
+        no sourced price list, so no money figure is estimated."""
         summary = {}
         for provider, totals in self._usage_totals.items():
-            total_tokens = totals["prompt_tokens"] + totals["completion_tokens"]
-            est_cost = total_tokens / 1_000_000 * APPROX_COST_PER_MILLION_TOKENS.get(provider, 0)
-            summary[provider] = {**totals, "approx_cost_usd": round(est_cost, 4)}
+            summary[provider] = {**totals, "total_tokens": totals["prompt_tokens"] + totals["completion_tokens"]}
         return summary
 
     def completion(
@@ -3389,13 +3386,11 @@ def parse_usage_log(days: Optional[int] = None) -> Dict[str, Any]:
     for provider, bucket in totals.items():
         total_tokens = bucket["prompt_tokens"] + bucket["completion_tokens"]
         bucket["total_tokens"] = total_tokens
-        bucket["approx_cost_usd"] = round(
-            total_tokens / 1_000_000 * APPROX_COST_PER_MILLION_TOKENS.get(provider, 0), 4)
-    est_total = round(sum(b["approx_cost_usd"] for b in totals.values()), 4)
     return {
         "status": "success", "entries_seen": n_lines, "providers": totals,
-        "search_credits_total": total_credits, "approx_cost_usd_total": est_total,
-        "note": "Approximate: streaming calls aren't fully counted; costs are estimates.",
+        "search_credits_total": total_credits,
+        "note": "Token counts are a floor: streaming calls aren't fully counted. No cost is estimated: "
+                "Prometheus has no sourced, dated price list.",
     }
 
 
@@ -3712,7 +3707,7 @@ def tool_web_search(query: str, max_results: int = 5) -> dict:
                 metadata={"type": "web_search", "query": query},
             )
         # Record approx usage so /cost and get_router_status reflect search
-        # activity too (Tavily's free tier is 1,000 credits/month).
+        # activity too (Tavily counts searches in credits).
         try:
             with open(USAGE_LOG_FILE, "a", encoding="utf-8") as f:
                 f.write(json.dumps({
@@ -4009,7 +4004,7 @@ _RAW_TOOL_SPECS: List[Dict[str, Any]] = [
     {
         "name": "get_router_status",
         "description": "Show which LLM providers are active, current rotation priority, any providers "
-                        "on cooldown after a recent error, and per-provider usage/approx-cost totals.",
+                        "on cooldown after a recent error, and per-provider token usage totals.",
         "parameters": {"type": "object", "properties": {}}
     },
     {
@@ -4192,7 +4187,7 @@ _RAW_TOOL_SPECS: List[Dict[str, Any]] = [
     },
     {
         "name": "usage_history",
-        "description": "Cross-session token/cost usage aggregated from usage_log.jsonl (optionally limited to the last N days).",
+        "description": "Cross-session token usage aggregated from usage_log.jsonl (optionally limited to the last N days). No cost estimate.",
         "parameters": {
             "type": "object",
             "properties": {"days": {"type": "integer"}}
@@ -4678,7 +4673,7 @@ def handle_slash_command(cmd: str) -> bool:
             "  /new              - Start a fresh session on your next message\n"
             "  /schedule         - Show scheduled reminders & recurring tasks\n"
             "  /wallie           - Toggle WALLIE SHALLIE: burning eyes that follow your cursor\n"
-            "  /cost [days]      - Cross-session token & approx-cost totals from the usage log\n"
+            "  /cost [days]      - Cross-session token totals from the usage log (no price estimate)\n"
             "  /graph [entity]   - Memory graph overview, or one entity's facts and links\n"
             "  /skills [rollback|off|on <name>] - Skills Prometheus has taught itself (tested, sandboxed)\n"
             "  /stats            - How reliable each tool has been, and which are failing\n"
