@@ -1,8 +1,11 @@
 # Current state
 
-**Updated:** 2026-12-05 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
+**Updated:** 2026-12-13 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
 there is no `main`) · **Latest published:** [atlas-v1.1.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.1.0)
 (2026-12-05, setup SHA-256 `90fde5f6d8fd19021bdf6136d45d9c230136cb61c50d7de81cf7eb32bdfb8816`, release run 47555202019). Previous: 1.0.0 (2026-12-01, `4b4119e7…ad44d3`), 0.7.0 (2026-11-21). 0.6.0 was never published.
+
+**Next generation (2026-12-13):** baseline audit done, nothing implemented yet: `docs/NEXT_GENERATION_AUDIT.md` (awaiting
+the owner's review before any large-scale implementation).
 
 ## Neural Genesis (released in 1.1.0, 2026-12-05)
 New introduction (16.4 s story: synapses → neural core → ATLAS → "Created with love." → welcome), a 2.7 s everyday
