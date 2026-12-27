@@ -1352,6 +1352,188 @@ test("specialists: a mission runs in order, Atlas consults one in a conversation
   await waitText("Planner completed", 10000);
 });
 
+/** A small ASCII STL (a wedge), a real format the 3D preview supports. */
+const WEDGE_STL = `solid wedge
+${[
+  [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+  [[0, 0, 0], [0, 1, 0], [0, 0, 1]],
+  [[0, 0, 0], [0, 0, 1], [1, 0, 0]],
+  [[1, 0, 0], [0, 0, 1], [0, 1, 0]],
+]
+  .map((t) => `facet normal 0 0 0\n outer loop\n${t.map((v) => `  vertex ${v.join(" ")}`).join("\n")}\n endloop\nendfacet`)
+  .join("\n")}
+endsolid wedge
+`;
+// 16x16 PNG (solid cyan), a real image file for an image card.
+const TINY_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPQOPGMJMQwqmFUw/DVAAAfMdYQqavaOAAAAABJRU5ErkJggg==", "base64");
+
+/** The Workshop's rail entry (scrolled into view first: the rail scrolls on short windows). */
+async function openWorkshop() {
+  const b = await find(By.css('nav[aria-label="Main"] button[aria-label="Spatial Workshop"]'));
+  await driver.executeScript("arguments[0].scrollIntoView({ block: 'center' })", b);
+  await b.click();
+}
+
+test("Spatial Workshop: real project records and workspace files as cards, layouts that never move files, real activity states, 3D preview, the floating orb, and hand tracking that stays off until asked", async () => {
+  // Real data: a project with records, and files in the workspace.
+  const demo = path.join(workspaceDir(), "workshop-demo");
+  fs.mkdirSync(demo, { recursive: true });
+  fs.writeFileSync(path.join(demo, "bracket.stl"), WEDGE_STL);
+  fs.writeFileSync(path.join(demo, "notes.md"), "# Bracket\n\nPrint in PETG, 40% infill.\n");
+  fs.writeFileSync(path.join(demo, "sketch.png"), TINY_PNG);
+  const stlBefore = fs.statSync(path.join(demo, "bracket.stl"));
+  const project = await invoke("project_create", { name: "Bench bracket", description: "A printed bracket for the workbench", instructions: "" });
+  assert.ok(!project.__error, JSON.stringify(project));
+  for (const [kind, title] of [
+    ["goal", "Hold the soldering iron securely"],
+    ["requirement", "Fits a 20 mm rail"],
+    ["milestone", "First print tested"],
+    ["decision", "PETG rather than PLA"],
+  ]) {
+    const item = await invoke("project_item_add", { projectId: project.id, kind, title, body: null, dueDate: null });
+    assert.ok(!item.__error, JSON.stringify(item));
+  }
+
+  // Off by default: the orb, hand tracking and the camera.
+  const s0 = await invoke("settings_get");
+  assert.equal(s0.workshop.enabled, true);
+  assert.equal(s0.workshop.orb_enabled, false);
+  assert.equal(s0.workshop.hand_tracking.enabled, false);
+  await driver.executeScript("window.__cameraRequests = 0; const md = navigator.mediaDevices; if (md && md.getUserMedia) { const orig = md.getUserMedia.bind(md); md.getUserMedia = (c) => { window.__cameraRequests++; return orig(c); }; }");
+
+  await openWorkshop();
+  await find(By.css("[data-testid=workshop-visualizer]"));
+  // Earlier tests can leave a reply being read aloud: the state shows it (SPEAKING) until playback ends.
+  // Esc stops speech, as everywhere in the app; then nothing is happening.
+  if ((await textOf("[data-testid=workshop-state]")) === "SPEAKING") await driver.actions().sendKeys(Key.ESCAPE).perform();
+  await driver.wait(async () => (await textOf("[data-testid=workshop-state]")) === "IDLE", 30000).catch(async () => {
+    // Real activity left by an earlier test: say what it is (the chip's tooltip names the source).
+    const title = await driver.executeScript("return document.querySelector('[data-testid=workshop-state]')?.title");
+    throw new Error(`Workshop not idle: ${await textOf("[data-testid=workshop-state]")} (${title})`);
+  });
+  await waitText("Workspace folder");
+  await shot("40-workshop-idle");
+
+  // A project's records become cards around the core.
+  const scope = await find(By.id("workshop-scope"));
+  await driver.executeScript(`arguments[0].value = 'project:${project.id}'; arguments[0].dispatchEvent(new Event('change', { bubbles: true }));`, scope);
+  await waitText("Hold the soldering iron securely");
+  await waitText("PETG rather than PLA");
+
+  // Place workspace files on the project's canvas (they are not moved or copied).
+  await click("Add from workspace");
+  await click("workshop-demo");
+  for (const name of ["bracket.stl", "sketch.png", "notes.md"]) {
+    const row = await find(By.xpath(`//li[.//span[normalize-space()=${JSON.stringify(name)}]]//button[normalize-space()='Place']`));
+    await row.click();
+    await driver.sleep(150);
+  }
+  await driver.actions().sendKeys(Key.ESCAPE).perform();
+  await find(By.css('[data-card="file:workshop-demo/bracket.stl"]'));
+  await click("Fit");
+  await shot("41-workshop-project-cards");
+
+  // Moving a card changes only the layout: the file is untouched.
+  const card = await find(By.css('[data-card="file:workshop-demo/bracket.stl"]'));
+  await card.click();
+  const before = (await invoke("workshop_layout", { scope: `project:${project.id}` })).cards.find((c) => c.key === "file:workshop-demo/bracket.stl");
+  await card.sendKeys(Key.SHIFT, Key.ARROW_RIGHT, Key.ARROW_RIGHT, Key.NULL);
+  await driver.sleep(900); // the layout is saved after a short pause
+  const after = (await invoke("workshop_layout", { scope: `project:${project.id}` })).cards.find((c) => c.key === "file:workshop-demo/bracket.stl");
+  assert.ok(after && before && after.x > before.x, `card moved in the saved layout (${before?.x} -> ${after?.x})`);
+  const stlAfter = fs.statSync(path.join(demo, "bracket.stl"));
+  assert.equal(stlAfter.mtimeMs, stlBefore.mtimeMs, "the file itself was not changed");
+  assert.ok(fs.existsSync(path.join(demo, "bracket.stl")), "the file was not moved");
+
+  // Putting a card aside is undoable and never deletes anything.
+  const note = await find(By.css('[data-card="file:workshop-demo/notes.md"]'));
+  await note.sendKeys(Key.DELETE);
+  await waitText("Put aside: notes.md");
+  assert.ok(await gone('[data-card="file:workshop-demo/notes.md"]'));
+  assert.ok(fs.existsSync(path.join(demo, "notes.md")), "putting aside did not delete the file");
+  // The notice's Undo (sonner animates it in; press it once it is there).
+  const undo = await find(By.xpath("//li[@data-sonner-toast][contains(., 'Put aside: notes.md')]//button[normalize-space()='Undo']"));
+  await driver.executeScript("arguments[0].click()", undo);
+  await find(By.css('[data-card="file:workshop-demo/notes.md"]'));
+
+  // A real 3D preview of the STL (or an honest message where WebGL is unavailable).
+  await (await find(By.css('[data-card="file:workshop-demo/bracket.stl"]'))).sendKeys(Key.ENTER);
+  await find(By.css("[data-testid=model-viewer]"));
+  await driver.wait(async () => /triangles|needs WebGL/.test(await pageText()), 15000, "model parsed or WebGL reported");
+  await driver.actions().sendKeys("r").perform();
+  await shot("42-workshop-3d-preview");
+  await click("Close");
+
+  // Layouts survive leaving and coming back.
+  await go("1");
+  await openWorkshop();
+  await find(By.css('[data-card="file:workshop-demo/bracket.stl"]'));
+
+  // The floating orb: its own window, on only when asked, showing what the main window relays.
+  const main = await driver.getWindowHandle();
+  await click("Orb");
+  await driver.wait(async () => (await invoke("settings_get")).workshop.orb_enabled === true, 5000, "orb setting saved");
+  await driver.wait(async () => (await driver.getAllWindowHandles()).length > 1, 8000, "orb window opened");
+  const orb = (await driver.getAllWindowHandles()).find((h) => h !== main);
+  const orbLabel = async (text) => {
+    await driver.switchTo().window(orb);
+    try {
+      await driver.wait(async () => (await driver.executeScript("return document.getElementById('label')?.textContent")) === text, 10000, `orb shows ${text}`);
+    } finally {
+      await driver.switchTo().window(main);
+    }
+  };
+  await orbLabel("ATLAS");
+  await driver.switchTo().window(orb);
+  await shot("44-orb-at-rest");
+  await driver.switchTo().window(main);
+
+  // Real activity: a write waiting for approval shows WAITING FOR APPROVAL in the Workshop and on the
+  // orb; neither can decide it.
+  await go("2");
+  await driver.actions().keyDown(Key.CONTROL).sendKeys("n").keyUp(Key.CONTROL).perform();
+  await send("create a note again");
+  await waitText("Approval needed", 20000);
+  await openWorkshop();
+  await driver.wait(async () => (await textOf("[data-testid=workshop-state]")) === "WAITING FOR APPROVAL", 10000, "approval state");
+  await find(By.css("[data-testid=workshop-approval]"));
+  assert.equal(await driver.executeScript(`return [...document.querySelectorAll("[data-testid=workshop] button")].some((b) => /^(Approve|Allow)/.test(b.textContent.trim()))`), false, "the Workshop has no approve button of its own");
+  await shot("43-workshop-waiting-for-approval");
+  await orbLabel("WAITING FOR APPROVAL");
+  await driver.switchTo().window(orb);
+  assert.equal(await driver.executeScript("return [...document.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')).join(',')"), "Open ATLAS,Hide the orb", "the orb offers only open and hide");
+  await shot("45-orb-waiting-for-approval");
+  await driver.switchTo().window(main);
+  await click("Decline");
+  await driver.wait(async () => (await textOf("[data-testid=workshop-state]")) !== "WAITING FOR APPROVAL", 20000, "approval cleared");
+  await waitIdle();
+  await click("Orb");
+  await driver.wait(async () => (await driver.getAllWindowHandles()).length === 1, 8000, "orb window closed");
+
+  // Hand tracking: off until enabled, then still no camera until Start camera is pressed.
+  const hint = await find(xpText("button", "Hand tracking: off"));
+  assert.ok(hint);
+  const s1 = await invoke("settings_get");
+  await invoke("settings_update", { settings: { ...s1, workshop: { ...s1.workshop, hand_tracking: { ...s1.workshop.hand_tracking, enabled: true } } } });
+  // The enabled button (EXPERIMENTAL), once the setting has reached the page.
+  const start = await find(By.xpath("//header//button[@aria-pressed][contains(., 'Hand tracking')][contains(., 'EXPERIMENTAL')]"));
+  await start.click();
+  await find(By.css("[data-testid=hand-tracking]"));
+  await waitText("nothing is recorded or sent");
+  assert.ok(await gone("[data-testid=camera-on]"), "no camera indicator before consent");
+  assert.equal(await driver.executeScript("return window.__cameraRequests"), 0, "the camera was never requested");
+  await shot("46-workshop-hand-tracking-consent");
+  await click("Cancel");
+  assert.ok(await gone("[data-testid=hand-tracking]"));
+  await invoke("settings_update", { settings: { ...(await invoke("settings_get")), workshop: s0.workshop } });
+
+  // Deleting the project forgets its layout (presentation data only).
+  await invoke("project_delete", { id: project.id });
+  const forgotten = await invoke("workshop_layout", { scope: `project:${project.id}` });
+  assert.ok(forgotten.__error || forgotten.cards.length === 0, JSON.stringify(forgotten));
+  assert.ok(fs.existsSync(path.join(demo, "bracket.stl")), "deleting the project left the files alone");
+});
+
 // Must stay the last test: it leaves Atlas mid-work for the restart phase (tests/e2e/restart.e2e.mjs),
 // which relaunches the same app on the same data folder.
 test("before closing: a reply in progress and a Focus session on a task (checked after the restart)", async () => {
