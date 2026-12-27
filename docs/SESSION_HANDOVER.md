@@ -244,11 +244,14 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 ## ATLAS Spatial AI Workshop (2026-12-27) — implemented, nothing released, no version bump
 * Spec: the owner's "ATLAS CO-PILOT — SPATIAL AI WORKSHOP". `atlas/` only; Prometheus untouched.
 * Commits:
-  * `1701d51`: core `workshop.rs` (layouts in `atlas_meta`, contained previews, hash-pinned hand model);
-  * `54c4e14`: desktop commands, orb window, CSP;
-  * `7a603bc`: frontend page, visualiser, orb, hand tracking, settings, rail fix;
+  * `1701d51`: core `workshop.rs`;
+  * `54c4e14`: desktop commands, orb, CSP;
+  * `7a603bc`: frontend;
   * `e69875c`: tests;
-  * a docs commit follows.
+  * `86238c3`: docs;
+  * `438d610`: narrow windows;
+  * `e1100ee`: orb created off the command thread (it deadlocked on Windows);
+  * `9425467`: orb and main window share WebView2 options (0x8007139F on Windows).
 * Doc: `atlas/docs/workshop/README.md`. It covers:
   * the state-source table and architecture decisions;
   * the security and privacy review;
@@ -266,10 +269,8 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * Not verified:
   * a live webcam;
   * hand tracking inside the Tauri webview;
-  * the orb on Windows or macOS;
+  * the orb's look on Windows (CI checked that it opens, shows states and closes) and anything on macOS;
   * start-up and idle CPU on real hardware.
-* Open:
-  * check atlas.yml for the pushed head, especially the Windows e2e: the orb window handle through msedgedriver
-    is untested;
-  * the voice reduced-motion e2e test is intermittent (KNOWN_ISSUES).
+* CI: atlas.yml 52155883390 for `9425467`. All five jobs pass; Windows e2e 28 of 28 plus restart, orb included.
+* Open: the voice reduced-motion e2e test is intermittent (KNOWN_ISSUES).
 * Next action: report to the owner. Releasing needs separate authorisation.

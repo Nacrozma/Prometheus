@@ -13,7 +13,7 @@
 | Project records in context | Rule-based next step only; no model-written project summaries (by design) |
 | e2e test "specialists: a mission runs in order…" | **Unresolved, intermittent.** It sometimes times out waiting for "Planner finished its part." (10 s): Ubuntu push run 47560921780 (2026-12-05, a docs-only commit), and an earlier Windows e2e failure in run 47158163324. It passes on re-runs and in release runs. Cause not found; a deterministic replacement for the timing-sensitive wait is planned |
 | Spatial Workshop hand tracking | **Experimental.** Verified on a still photo through a fake camera in Chromium (real model, real component), never with a live webcam or inside the Tauri webview (WebKitGTK and WebView2 camera prompts untested). Gestures checked with synthetic landmarks only |
-| Floating orb | Verified on Linux under Xvfb (opens, shows real states, closes). Transparency, always-on-top across monitors and dragging not checked on Windows or macOS |
+| Floating orb | Opens, shows real states and closes: verified on Linux (Xvfb) and on Windows CI (WebView2). Transparency, always-on-top across monitors and dragging not checked by a person on Windows; nothing checked on macOS (builds only) |
 | Workshop bundle size | Lazy chunks: Workshop 43 kB, 3D viewer with three.js 664 kB, MediaPipe 165 kB JS + 13.8 MB WebAssembly (in the installer, loaded only when hand tracking starts) |
 | e2e "voice: settings persist… reduced motion stills the ring…" | Intermittent: failed once on 2026-12-27 (2 frames expected, 6 drawn under reduced motion) in a local full run, then passed in three runs. A failure leaves the voice engine in an error state, so the following Workshop test reports "not idle: ERROR"; that one is a consequence, not a separate bug |
 

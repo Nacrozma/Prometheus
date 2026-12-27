@@ -124,12 +124,16 @@ Voice not being set up is **not** OFFLINE.
 | Orb state validation | `cargo test -p atlas-desktop --lib orb` | pass |
 | Activity derivation, card layout, slot search, gesture mapping | `tests/unit/workshop.test.ts` (15) | pass |
 | Gesture classifier on synthetic hands (pinch, double pinch, drag, claw→fist, flick, tracking loss, closed event set) | `tests/unit/workshop-gestures.test.ts` (9) | pass |
-| Real app, end to end | `tests/e2e/app.e2e.mjs`, test *Spatial Workshop*: real project and files as cards; keyboard move updates the saved layout while the file's mtime is unchanged; put aside and undo; the file still exists; STL rendered by WebGL in WebKitGTK; layout kept across navigation; real pending approval shows WAITING FOR APPROVAL in the Workshop and on the orb, with no approve control in either; orb window opens and closes with the setting; hand tracking makes **zero** `getUserMedia` calls before consent; deleting the project forgets its layout and leaves the files | pass (Linux, local: full suite 28 of 28; the Workshop test also at a 1008×728 window). First Windows CI run (52145682242): failed because *Fit* was out of reach on the runner's smaller window; fixed by the narrow-window header |
+| Real app, end to end | `tests/e2e/app.e2e.mjs`, test *Spatial Workshop*: real project and files as cards; keyboard move updates the saved layout while the file's mtime is unchanged; put aside and undo; the file still exists; STL rendered by WebGL in WebKitGTK; layout kept across navigation; real pending approval shows WAITING FOR APPROVAL in the Workshop and on the orb, with no approve control in either; orb window opens and closes with the setting; hand tracking makes **zero** `getUserMedia` calls before consent; deleting the project forgets its layout and leaves the files | pass (Linux, local: full suite 28 of 28; the Workshop test also at a 1008×728 window). CI run 52155883390: all five atlas jobs pass, including e2e on Windows (28 of 28 plus restart) with the orb window opened, showing real states and closed through msedgedriver. Earlier Windows runs found three real problems, all fixed:
+  - *Fit* was out of reach on the runner's smaller window (52145682242), fixed by the narrow-window layout;
+  - turning the orb on froze ATLAS (52150426966), because a window was created inside a synchronous command, which deadlocks on Windows;
+  - WebView2 refused the orb with 0x8007139F (52153664401), because its environment options differed from the main window's.
+  |
 | Real MediaPipe inference | `tests/visual/workshop-hands-shots.mjs`: the real `HandTracking` component in Chromium, with a fake camera showing MediaPipe's own Apache-2.0 test photo `pointing_up.jpg` and the real pinned model. The hand was detected (landmarks drawn, gesture cursor on the index fingertip) about 4 s after the camera started, including model load. *Stop* closed the graph and released the track. | pass |
 
 **Not verified:**
 - live hand gestures with a real webcam;
-- the orb on Windows or macOS (transparency, always-on-top across monitors, dragging);
+- the orb on macOS, and its look on Windows (transparency, always-on-top across monitors, dragging). On Windows, CI verified that it opens, shows real states and closes;
 - hand tracking inside the Tauri webview (WebKitGTK and WebView2 camera permission prompts);
 - GLB files (STL and OBJ parsing go through the same viewer; only the STL path was rendered end to end).
 
