@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1440" />
+<title>ATLAS Spatial AI Workshop: design mockup</title>
+<link rel="stylesheet" href="../../../node_modules/@fontsource-variable/inter/index.css" />
+<link rel="stylesheet" href="../../../node_modules/@fontsource-variable/sora/index.css" />
+<link rel="stylesheet" href="../../../node_modules/@fontsource-variable/jetbrains-mono/index.css" />
+<link rel="stylesheet" href="../../../src/styles/tokens.css" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg-0); color: var(--text-1); font-family: var(--font-body); font-size: 14px; }
+  .app { display: flex; height: 900px; width: 1440px; overflow: hidden; }
+  /* Rail (the existing ATLAS navigation, unchanged) */
+  .rail { width: 76px; background: var(--bg-0); border-right: 1px solid var(--line-1); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; }
+  .rail .mark { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--accent); margin-bottom: 14px; position: relative; }
+  .rail .mark::after { content: ""; position: absolute; inset: 11px -6px; border: 1px solid var(--accent-strong); border-radius: 50%; transform: rotate(-18deg); }
+  .rail .ico { width: 44px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: var(--text-3); font-size: 10px; }
+  .rail .ico.on { background: var(--accent-soft); color: var(--accent-strong); box-shadow: inset 2px 0 0 var(--accent); }
+  .rail .ico i { width: 18px; height: 18px; border: 1.6px solid currentColor; border-radius: 5px; display: block; }
+  /* Workshop */
+  .ws { flex: 1; display: grid; grid-template-rows: 60px 1fr; min-width: 0; background: var(--bg-1); }
+  .bar { display: flex; align-items: center; gap: 14px; padding: 0 18px; border-bottom: 1px solid var(--line-1); background: linear-gradient(180deg, var(--bg-1), rgb(7 12 23 / 0.6)); }
+  .eyebrow { font: 600 10.5px/1 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+  .title { font: 600 17px/1.1 var(--font-display); }
+  .pick { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text-1); font-size: 13px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 999px; font: 600 10.5px/1 var(--font-mono); letter-spacing: 0.12em; }
+  .chip.live { background: rgb(60 207 230 / 0.10); color: var(--accent-strong); border: 1px solid rgb(60 207 230 / 0.35); }
+  .chip.live b { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-strong); box-shadow: 0 0 8px var(--accent); }
+  .spacer { flex: 1; }
+  .btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text-2); font-size: 12.5px; display: inline-flex; align-items: center; gap: 7px; }
+  .btn.primary { background: var(--accent); color: var(--text-inverse); border-color: transparent; font-weight: 600; }
+  .btn .exp { font: 600 9px/1 var(--font-mono); letter-spacing: 0.1em; color: var(--warn); border: 1px solid rgb(251 191 36 / 0.4); padding: 3px 5px; border-radius: 4px; }
+  .zoom { display: flex; align-items: center; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; height: 32px; }
+  .zoom span { padding: 0 10px; color: var(--text-2); font-size: 12px; font-family: var(--font-mono); }
+  .zoom span + span { border-left: 1px solid var(--line-1); }
+  .body { display: grid; grid-template-columns: 288px 1fr 336px; min-height: 0; }
+  /* Left: project navigation */
+  .left { border-right: 1px solid var(--line-1); padding: 16px; overflow: hidden; display: flex; flex-direction: column; gap: 16px; background: rgb(7 12 23 / 0.7); }
+  .sect { font: 600 10.5px/1 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); margin-bottom: 8px; }
+  .proj { padding: 10px 11px; border-radius: 10px; border: 1px solid transparent; }
+  .proj.on { background: var(--bg-3); border-color: var(--line-2); }
+  .proj .n { font-weight: 600; font-size: 13.5px; }
+  .proj .m { color: var(--text-3); font-size: 11.5px; margin-top: 4px; display: flex; gap: 8px; align-items: center; }
+  .bar2 { height: 3px; border-radius: 3px; background: var(--bg-4); flex: 1; overflow: hidden; }
+  .bar2 i { display: block; height: 100%; background: var(--accent-teal); }
+  .brief { font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+  .recs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .rec { padding: 8px 10px; border-radius: 8px; background: var(--bg-2); border: 1px solid var(--line-1); font-size: 12px; color: var(--text-2); display: flex; justify-content: space-between; }
+  .rec b { color: var(--text-1); font-family: var(--font-mono); font-weight: 600; }
+  .rec.warn b { color: var(--warn); }
+  .next { padding: 11px 12px; border-radius: 10px; border: 1px solid rgb(60 207 230 / 0.25); background: var(--accent-softer); font-size: 12.5px; line-height: 1.45; }
+  .next small { display: block; color: var(--text-3); margin-top: 6px; font-size: 11px; }
+  /* Centre: canvas */
+  .canvas { position: relative; overflow: hidden; background: radial-gradient(900px 600px at 50% 46%, rgb(20 40 80 / 0.35), transparent 70%), var(--bg-0); }
+  .canvas canvas.circuit { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .core-label { position: absolute; left: 50%; top: calc(50% + 74px); transform: translateX(-50%); text-align: center; pointer-events: none; }
+  .core-label .s { font: 600 12px/1 var(--font-mono); letter-spacing: 0.22em; color: var(--accent-strong); }
+  .core-label .d { margin-top: 6px; font-size: 12px; color: var(--text-2); max-width: 300px; }
+  .card { position: absolute; width: 196px; border-radius: 12px; background: rgb(11 19 35 / 0.88); border: 1px solid var(--line-2); box-shadow: var(--shadow-2); backdrop-filter: blur(6px); padding: 11px 12px; font-size: 12px; }
+  .card .k { display: flex; align-items: center; gap: 7px; font: 600 9.5px/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
+  .card .k i { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 4px; display: grid; place-items: center; font-style: normal; font-size: 8.5px; color: var(--bg-0); font-weight: 700; }
+  .card .t { margin-top: 8px; font-weight: 600; font-size: 13px; color: var(--text-1); line-height: 1.3; }
+  .card .x { margin-top: 5px; color: var(--text-3); font-size: 11.5px; line-height: 1.4; }
+  .card.sel { border-color: var(--accent); box-shadow: var(--glow-accent), var(--shadow-2); }
+  .card .thumb { margin-top: 8px; height: 86px; border-radius: 8px; background: linear-gradient(135deg, #10233f, #0a1426); border: 1px solid var(--line-1); position: relative; overflow: hidden; }
+  .card .badge { display: inline-flex; margin-top: 8px; padding: 3px 7px; border-radius: 5px; font: 600 10px/1 var(--font-mono); }
+  .group { position: absolute; border: 1px dashed rgb(125 211 252 / 0.22); border-radius: 16px; background: rgb(60 207 230 / 0.025); }
+  .group span { position: absolute; top: -10px; left: 14px; padding: 2px 8px; background: var(--bg-0); color: var(--text-3); font: 600 10px/1.4 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; border-radius: 4px; }
+  .legend { position: absolute; left: 16px; bottom: 14px; display: flex; gap: 14px; font-size: 11px; color: var(--text-3); align-items: center; padding: 7px 11px; border-radius: 8px; background: rgb(7 12 23 / 0.8); border: 1px solid var(--line-1); }
+  .legend b { display: inline-block; width: 18px; height: 2px; vertical-align: middle; margin-right: 6px; }
+  .hint { position: absolute; right: 16px; bottom: 14px; font-size: 11px; color: var(--text-3); padding: 7px 11px; border-radius: 8px; background: rgb(7 12 23 / 0.8); border: 1px solid var(--line-1); }
+  kbd { font-family: var(--font-mono); font-size: 10.5px; padding: 1px 5px; border: 1px solid var(--line-2); border-radius: 4px; color: var(--text-2); }
+  /* Right: activity */
+  .right { border-left: 1px solid var(--line-1); padding: 16px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; background: rgb(7 12 23 / 0.7); }
+  .now { border-radius: 12px; border: 1px solid var(--line-2); background: var(--bg-2); padding: 12px; }
+  .now .h { font-weight: 600; font-size: 13.5px; }
+  .now .sub { color: var(--text-3); font-size: 11.5px; margin-top: 3px; }
+  .steps { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; }
+  .steps li { display: flex; gap: 9px; align-items: center; font-size: 12.5px; color: var(--text-2); }
+  .steps li i { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 9px; flex-shrink: 0; }
+  .ok i { background: var(--ok-soft); color: var(--ok); }
+  .run i { border: 1.5px solid var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+  .wait i { background: var(--warn-soft); color: var(--warn); }
+  .pend i { border: 1.5px dashed var(--line-3); }
+  .appr { border-radius: 12px; border: 1px solid rgb(251 191 36 / 0.35); background: var(--warn-soft); padding: 12px; font-size: 12.5px; }
+  .appr .h { font-weight: 600; color: var(--warn); font-size: 12px; font-family: var(--font-mono); letter-spacing: 0.08em; }
+  .appr p { margin: 7px 0 10px; color: var(--text-1); line-height: 1.45; }
+  .uncert { border-radius: 12px; border: 1px solid rgb(251 191 36 / 0.25); padding: 10px 12px; font-size: 12px; color: var(--text-2); }
+  .uncert b { color: var(--warn); font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; }
+  .feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+  .feed li { display: grid; grid-template-columns: 8px 1fr auto; gap: 9px; align-items: baseline; font-size: 12px; color: var(--text-2); }
+  .feed li i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-3); transform: translateY(-1px); }
+  .feed li.okd i { background: var(--ok); }
+  .feed li.fail i { background: var(--err); }
+  .feed li time { color: var(--text-3); font-size: 11px; font-family: var(--font-mono); }
+  .cam { position: absolute; right: 16px; top: 14px; width: 196px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line-2); background: var(--bg-2); }
+  .cam .v { height: 110px; background: linear-gradient(160deg, #142036, #0a1220); position: relative; }
+  .cam .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px; font-size: 11px; color: var(--text-2); }
+  .cam .rec { display: inline-flex; gap: 6px; align-items: center; color: #fca5a5; font-weight: 600; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; background: none; border: none; padding: 0; }
+  .cam .rec::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--err); box-shadow: 0 0 6px var(--err); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Main navigation (existing)">
+    <div class="mark"></div>
+    <div class="ico"><i></i></div><div class="ico"><i></i></div><div class="ico"><i></i></div>
+    <div class="ico on"><i style="border-radius:50%"></i></div>
+    <div class="ico"><i></i></div><div class="ico"><i></i></div><div class="ico"><i></i></div><div class="ico"><i></i></div><div class="ico"><i></i></div>
+  </nav>
+  <div class="ws">
+    <header class="bar">
+      <div><div class="eyebrow">Spatial AI Workshop</div><div class="title">Workshop</div></div>
+      <div class="pick">▣ Rover Telemetry Rebuild <span style="color:var(--text-3)">▾</span></div>
+      <span class="chip live"><b></b>THINKING</span>
+      <div class="spacer"></div>
+      <button class="btn">＋ Add from workspace</button>
+      <button class="btn">⊞ Arrange</button>
+      <div class="zoom"><span>−</span><span>100%</span><span>＋</span><span>Fit</span></div>
+      <button class="btn">✋ Hand tracking <span class="exp">EXPERIMENTAL</span></button>
+      <button class="btn">◎ Orb</button>
+    </header>
+    <div class="body">
+      <aside class="left" aria-label="Projects">
+        <div>
+          <div class="sect">Projects</div>
+          <div class="proj on"><div class="n">Rover Telemetry Rebuild</div><div class="m"><span>Milestones 2/4</span><div class="bar2"><i style="width:50%"></i></div></div></div>
+          <div class="proj"><div class="n">Grant application 2027</div><div class="m"><span>Milestones 1/3</span><div class="bar2"><i style="width:33%"></i></div></div></div>
+          <div class="proj"><div class="n">Home lab migration</div><div class="m"><span>No milestones yet</span></div></div>
+        </div>
+        <div>
+          <div class="sect">Brief</div>
+          <div class="brief">Replace the rover's telemetry pipeline with a reliable, testable stack. Done when the field test logs 6 hours without a dropped packet.</div>
+        </div>
+        <div>
+          <div class="sect">Records</div>
+          <div class="recs">
+            <div class="rec">Goals <b>3</b></div><div class="rec">Requirements <b>6</b></div>
+            <div class="rec">Milestones <b>2/4</b></div><div class="rec">Decisions <b>4</b></div>
+            <div class="rec warn">Blockers <b>1</b></div><div class="rec">Tasks <b>5</b></div>
+          </div>
+        </div>
+        <div class="next">Resolve the blocker "Radio firmware licence unclear" before the field test.<small>Suggested from your records · open blocker</small></div>
+      </aside>
+      <main class="canvas" aria-label="Spatial canvas">
+        <canvas class="circuit" id="circuit"></canvas>
+        <div class="group" style="left:40px;top:44px;width:430px;height:196px"><span>Design references</span></div>
+        <div class="card" style="left:56px;top:66px"><div class="k"><i style="background:#60a5fa">MD</i>Document</div><div class="t">telemetry-spec.md</div><div class="x">docs/ · 14 KB · edited 2 h ago</div></div>
+        <div class="card" style="left:262px;top:66px;width:192px"><div class="k"><i style="background:#2dd4bf">IMG</i>Image</div><div class="thumb"><svg viewBox="0 0 190 86" width="100%" height="100%"><path d="M10 70 L50 40 L80 55 L120 20 L180 46" stroke="#3ccfe6" stroke-width="1.5" fill="none"/><path d="M10 76 L180 76" stroke="#7df3ff33"/></svg></div><div class="x">packet-loss.png · 220 KB</div></div>
+        <div class="card sel" style="left:64px;top:300px"><div class="k"><i style="background:#818cf8">3D</i>3D model</div><div class="thumb"><svg viewBox="0 0 190 86" width="100%" height="100%"><g stroke="#7df3ff" stroke-width="1" fill="rgb(60 207 230 / 0.12)"><path d="M70 22 L120 14 L150 34 L100 44 Z"/><path d="M70 22 L70 60 L100 76 L100 44 Z"/><path d="M100 44 L150 34 L150 66 L100 76 Z"/></g></svg></div><div class="x">antenna-mount.stl · rotate, zoom, reset</div></div>
+        <div class="card" style="left:66px;top:520px"><div class="k"><i style="background:#f87171">PDF</i>PDF</div><div class="t">radio-module-datasheet.pdf</div><div class="x">references/ · 38 pages</div></div>
+        <div class="card" style="right:40px;top:66px"><div class="k"><i style="background:#fbbf24">REQ</i>Requirement</div><div class="t">Log at 10 Hz with timestamps</div><div class="x">Open · from your records</div></div>
+        <div class="card" style="right:40px;top:206px"><div class="k"><i style="background:#34d399">MS</i>Milestone</div><div class="t">Bench test passes</div><div class="x">Due 12 Jan · 2 tasks open</div><span class="badge" style="background:var(--ok-soft);color:var(--ok)">ON TRACK</span></div>
+        <div class="card" style="right:40px;top:372px"><div class="k"><i style="background:#a8b7cf">DEC</i>Decision</div><div class="t">Use MessagePack over UDP</div><div class="x">Decided 3 Dec · supersedes JSON</div></div>
+        <div class="card" style="right:250px;top:560px"><div class="k"><i style="background:#3ccfe6">TSK</i>Task</div><div class="t">Draft the bench test plan</div><div class="x">Running · step 2 of 3</div><span class="badge" style="background:var(--warn-soft);color:var(--warn)">WAITING FOR APPROVAL</span></div>
+        <div class="card" style="right:40px;top:560px"><div class="k"><i style="background:#7df3ff">SPC</i>Specialist result</div><div class="t">Security review</div><div class="x">2 warnings · 1 uncertainty</div></div>
+        <div class="core-label"><div class="s">THINKING</div><div class="d">Working on "Draft the bench test plan"</div></div>
+        <div class="legend"><span><b style="background:#94a3b8"></b>Ambient (decoration)</span><span><b style="background:#3ccfe6"></b>Live activity</span></div>
+        <div class="hint">Drag to move · <kbd>Enter</kbd> open · <kbd>Del</kbd> put aside · cards never move files</div>
+      </main>
+      <aside class="right" aria-label="Activity">
+        <div>
+          <div class="sect">Now</div>
+          <div class="now">
+            <div class="h">Draft the bench test plan</div>
+            <div class="sub">Task · started 3 min ago · Planner → Writer</div>
+            <ul class="steps">
+              <li class="ok"><i>✓</i>Read telemetry-spec.md</li>
+              <li class="ok"><i>✓</i>Searched the Knowledge Vault</li>
+              <li class="wait"><i>!</i>Create bench-test-plan.md</li>
+              <li class="pend"><i></i>Verify against requirements</li>
+            </ul>
+          </div>
+        </div>
+        <div class="appr">
+          <div class="h">WAITING FOR YOUR APPROVAL</div>
+          <p>Create <b>docs/bench-test-plan.md</b> (4.2 KB) in your workspace.</p>
+          <button class="btn primary">Review in Approvals</button>
+        </div>
+        <div class="uncert"><b>NEEDS A CHECK</b><div style="margin-top:5px">1 step from before the restart has an unknown outcome. Check it in Mission Control.</div></div>
+        <div>
+          <div class="sect">Recent</div>
+          <ul class="feed">
+            <li class="okd"><i></i><span>Milestone "Wiring diagram" reached</span><time>10:42</time></li>
+            <li class="okd"><i></i><span>Security review finished (2 warnings)</span><time>10:31</time></li>
+            <li class="fail"><i></i><span>Web search failed: offline</span><time>10:12</time></li>
+            <li><i></i><span>Decision recorded: MessagePack over UDP</span><time>09:58</time></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+<script type="module">
+  import { CircuitRenderer } from "../../../src/features/workshop/circuit.ts";
+  const c = document.getElementById("circuit");
+  const r = new CircuitRenderer(c);
+  const fit = () => r.resize(c.clientWidth, c.clientHeight, 1);
+  fit();
+  const state = new URLSearchParams(location.search).get("state") || "thinking";
+  const since = performance.now() - 2000;
+  const tick = (t) => { r.render(t, { state, level: 0.35, since, planSteps: 5, reduced: false, intensity: "full" }); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+</script>
+</body>
+</html>

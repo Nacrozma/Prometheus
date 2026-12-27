@@ -240,3 +240,36 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   run 49142531558. The restart checks know only files.create and docs.draft; the step-up warning has no screenshot.
 * **Next action:** report to the owner and wait for review. The next milestones (P1 for Prometheus, A2 for ATLAS) need
   the owner's go-ahead.
+
+## ATLAS Spatial AI Workshop (2026-12-27) — implemented, nothing released, no version bump
+* Spec: the owner's "ATLAS CO-PILOT — SPATIAL AI WORKSHOP". `atlas/` only; Prometheus untouched.
+* Commits:
+  * `1701d51`: core `workshop.rs` (layouts in `atlas_meta`, contained previews, hash-pinned hand model);
+  * `54c4e14`: desktop commands, orb window, CSP;
+  * `7a603bc`: frontend page, visualiser, orb, hand tracking, settings, rail fix;
+  * `e69875c`: tests;
+  * a docs commit follows.
+* Doc: `atlas/docs/workshop/README.md`. It covers:
+  * the state-source table and architecture decisions;
+  * the security and privacy review;
+  * verification and measurements;
+  * the mockup-versus-production comparison and deferred items.
+
+  The mockup is in `atlas/docs/workshop/mockup/`; real-app screenshots are in `atlas/docs/screenshots/workshop/`.
+* Local results:
+  * cargo workspace 275 passed / 0 failed / 7 ignored;
+  * vitest 156;
+  * typecheck and lint clean;
+  * e2e 28 of 28 plus the restart phase (third full run);
+  * hand-tracking harness: the real model detected a hand in MediaPipe's still test photo through a fake camera
+    in Chromium.
+* Not verified:
+  * a live webcam;
+  * hand tracking inside the Tauri webview;
+  * the orb on Windows or macOS;
+  * start-up and idle CPU on real hardware.
+* Open:
+  * check atlas.yml for the pushed head, especially the Windows e2e: the orb window handle through msedgedriver
+    is untested;
+  * the voice reduced-motion e2e test is intermittent (KNOWN_ISSUES).
+* Next action: report to the owner. Releasing needs separate authorisation.

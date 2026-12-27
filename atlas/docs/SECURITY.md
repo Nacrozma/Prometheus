@@ -33,10 +33,25 @@ test-only tools (`test.send_message`, `test.destroy`).
 
 * **Capabilities:** the main window may only listen to events (`core:event:allow-listen/unlisten`). No fs,
   shell, http, or dialog plugin API is exposed to JavaScript; dialogs open from Rust.
-* **CSP:** `default-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:;
-  object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'`. `style-src` allows
-  `'unsafe-inline'` (and Tauri's nonce injection for styles is disabled) because the graph and toast
-  libraries set inline styles; scripts remain locked down.
+* **CSP:** `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src ipc: http://ipc.localhost 'self';
+  img-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'`.
+  `style-src` allows `'unsafe-inline'` (and Tauri's nonce injection for styles is disabled) because the graph
+  and toast libraries set inline styles; scripts remain locked down.
+  Three additions were made for the Spatial Workshop (see `docs/workshop/README.md`):
+  * `'wasm-unsafe-eval'` lets the bundled MediaPipe WebAssembly compile. It allows WebAssembly compilation only:
+    JavaScript `eval` and `new Function` stay blocked, and scripts still load only from the app.
+  * `connect-src 'self'` lets that runtime fetch its own `.wasm` file from the app bundle. Remote hosts are
+    still not reachable from the webview.
+  * `img-src blob:` shows workspace images read through the contained `workshop_asset` command as in-memory
+    blobs. Remote images are still never fetched, and SVG is not previewed as an image.
+* **Spatial Workshop and orb:**
+  * Workshop commands only read contained workspace files (≤25 MB images, ≤60 MB models, ≤40 MB documents;
+    symlinks refused), store layout data in `atlas_meta`, or manage the one hash-pinned hand-tracking model.
+    None of them writes, moves or deletes a workspace file, runs a tool or touches approvals.
+  * The orb window's capability allows only event listen/unlisten and window dragging; its state reaches it
+    through a validated Rust command.
+  * The camera is opened only after explicit consent, frames are processed locally and never stored or sent,
+    and gestures can only move, scale, rotate or put aside cards.
 * **`freezePrototype` is off.** Freezing `Object.prototype` broke the graph library (d3 assigns `constructor`
   on its own objects — the "override mistake"), crashing the Atlas Map. With script sources restricted to the
   bundled app, the prototype-pollution vector this guards against requires code execution we already block.

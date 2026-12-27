@@ -1,5 +1,24 @@
 # What's new, in pictures (0.3.0 → 1.1.0)
 
+## Unreleased — the Spatial AI Workshop
+
+Captured by the end-to-end suite from the real desktop app (Linux, automated-test build with the scripted model, the
+WebDriver window's 1320×860). The project and files were created by the test. The approval is a real pending
+`files.create`.
+
+| | |
+|---|---|
+| ![Workshop, idle](screenshots/workshop/40-workshop-idle.png) | ![Project cards](screenshots/workshop/41-workshop-project-cards.png) |
+| The workspace folder's real entries around the ATLAS core, fitted to the canvas on first visit | A project's goal, requirement, milestone and decision, with three workspace files placed beside them |
+| ![3D preview](screenshots/workshop/42-workshop-3d-preview.png) | ![Waiting for approval](screenshots/workshop/43-workshop-waiting-for-approval.png) |
+| An STL file from the workspace rendered with WebGL (rotate, zoom, reset); read-only | A real approval pending: the visualiser and panel say so and point to the existing approval card |
+| ![Orb at rest](screenshots/workshop/44-orb-at-rest.png) | ![Orb waiting for approval](screenshots/workshop/45-orb-waiting-for-approval.png) |
+| The floating orb at rest (its own transparent window; WebDriver captures it on black) | The orb during the same approval |
+| ![Hand tracking consent](screenshots/workshop/46-workshop-hand-tracking-consent.png) | ![Hand tracking active](screenshots/workshop/workshop-hand-tracking-active.png) |
+| Hand tracking enabled: the camera is still off until *Start camera*; model, source and licence are disclosed | Hand tracking running (Chromium harness, not the desktop app): a fake camera showing MediaPipe's test photo, landmarks from the real model, the gesture cursor on the fingertip |
+
+The mockup this was built from: `docs/workshop/mockup/` (comparison in `docs/workshop/README.md`).
+
 
 ## Unreleased (next-generation A1) — restart recovery
 

@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Spatial AI Workshop** (new page in the Projects group).
+  - Real project records, tasks, missions, ORBIT sessions and workspace files appear as cards around a live
+    neural visualiser.
+  - Cards can be dragged, zoomed, grouped and put aside (undoable). Layouts are saved per canvas, and files
+    never move.
+  - Read-only previews: text, PDF and DOCX text, images (not SVG), and STL/OBJ/GLB in 3D with rotate, zoom
+    and reset.
+  - An activity panel built from existing tasks and missions. Approvals stay in the existing approval card.
+  - Doc: `docs/workshop/README.md`.
+- **Floating orb** (off by default): a small always-on-top window showing ATLAS's real state, including the
+  live audio level. Click to open ATLAS, drag to move.
+- **Experimental webcam hand tracking** (off by default; asks before the camera turns on). Local MediaPipe
+  Hand Landmarker, a hash-pinned model downloaded on request, nothing recorded or sent. Gestures only move,
+  scale, rotate and put aside cards.
+- Settings → Workshop & orb.
+
+### Changed
+- CSP: `script-src` adds `'wasm-unsafe-eval'` (WebAssembly only), `connect-src` adds `'self'`, and `img-src`
+  adds `blob:`. Reasons are in `docs/SECURITY.md`.
+
+### Fixed
+- Linux: when the navigation rail overflowed (short windows), WebKitGTK's scrollbar took every click on the rail's
+  scrolling icons; the scroll area now spans the rail's full width.
+
 ## 1.1.0 — 2026-12-03
 
 Neural Genesis: a new introduction and a 2.7 s everyday start-up. Release notes: `docs/releases/ATLAS_1.1.0.md`.

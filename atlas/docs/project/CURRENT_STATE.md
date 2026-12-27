@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-12-13 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
+**Updated:** 2026-12-27 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
 there is no `main`) · **Latest published:** [atlas-v1.1.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.1.0)
 (2026-12-05, setup SHA-256 `90fde5f6d8fd19021bdf6136d45d9c230136cb61c50d7de81cf7eb32bdfb8816`, release run 47555202019). Previous: 1.0.0 (2026-12-01, `4b4119e7…ad44d3`), 0.7.0 (2026-11-21). 0.6.0 was never published.
 
@@ -14,6 +14,26 @@ refuses instead. After a restart, a step that was running is `uncertain` (never 
 `recoverable`; Mission Control offers a read-only check, stores the evidence and records the owner's decision; only
 read-only offline steps may be re-run by hand. Schema 12 (additive `task_steps.recovery`). No version bump, nothing
 published.
+
+**Spatial AI Workshop (2026-12-27, unreleased, no version bump):** the owner's "ATLAS Co-Pilot — Spatial AI Workshop"
+specification. A new page (rail → Projects group). Real project records, tasks, missions, ORBIT sessions and workspace
+files are shown as cards around a neural visualiser whose 13 states come from real events. The page also has:
+- read-only previews: text, PDF/DOCX, images and STL/OBJ/GLB 3D;
+- layouts per canvas in `atlas_meta` (no migration);
+- an activity panel built from existing data;
+- approvals still decided only in the existing approval card.
+
+Also added:
+- a floating orb window (off by default);
+- **experimental** webcam hand tracking: off by default, consent first, local MediaPipe, hash-pinned model
+  downloaded on request, gestures limited to spatial manipulation;
+- Settings → Workshop & orb.
+
+The CSP gained `'wasm-unsafe-eval'`, `connect-src 'self'` and `img-src blob:`, with reasons in `docs/SECURITY.md`.
+Fixed: the rail's scroll area swallowed clicks in WebKitGTK when it overflowed.
+
+Full description, verification, measurements, mockup comparison and deferred items: `docs/workshop/README.md`.
+Not verified: a live webcam, and the orb on Windows and macOS.
 
 ## Neural Genesis (released in 1.1.0, 2026-12-05)
 New introduction (16.4 s story: synapses → neural core → ATLAS → "Created with love." → welcome), a 2.7 s everyday
