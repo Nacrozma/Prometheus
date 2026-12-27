@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "orb-window",
+  "description": "The floating orb: receive its state event and let the owner drag the window. It runs only the bundled orb page; its commands can open the main window, hide the orb and remember its position. No filesystem, shell, HTTP or dialog plugin APIs.",
+  "windows": ["orb"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging"
+  ]
+}

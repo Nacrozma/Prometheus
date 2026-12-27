@@ -5,6 +5,7 @@ mod commands;
 mod selfcheck;
 #[cfg(feature = "e2e")]
 mod e2e;
+pub mod orb;
 pub mod presence;
 
 use atlas_core::events::{ChangeEvent, EventBus};
@@ -40,7 +41,7 @@ fn data_dir(app: &tauri::AppHandle) -> PathBuf {
 /// Only the bundled app (or the dev server) may load in the window. Everything else — such as
 /// a link inside a model response — is refused; external links open in the system browser
 /// through the `open_external` command after the user clicks them.
-fn navigation_allowed(url: &tauri::Url) -> bool {
+pub(crate) fn navigation_allowed(url: &tauri::Url) -> bool {
     match url.scheme() {
         "tauri" | "asset" => true,
         "http" | "https" => matches!(url.host_str(), Some("tauri.localhost") | Some("localhost") | Some("127.0.0.1"))
@@ -116,6 +117,7 @@ pub fn run() {
             });
             atlas.notifications.set_notifier(Arc::new(presence::ShellNotifier(handle.clone())));
             let desktop = atlas.settings().map(|s| s.desktop).unwrap_or_default();
+            let workshop = atlas.settings().map(|s| s.workshop).unwrap_or_default();
             app.manage(AppState { atlas, pending_restore: Mutex::new(None), vault_picked: Mutex::new(Default::default()) });
             let presence = presence::Presence::default();
             presence.build_tray(&handle);
@@ -144,6 +146,8 @@ pub fn run() {
                 .build()?;
             // Tray visibility and the global shortcut follow the saved settings.
             app.state::<presence::Presence>().apply(&handle, &desktop);
+            // The floating orb, when the owner turned it on.
+            orb::sync(&handle, &workshop);
             Ok(())
         })
         .on_window_event(|window, event| {

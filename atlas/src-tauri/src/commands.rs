@@ -54,6 +54,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         missions_list, mission_detail, mission_create, mission_update, mission_transition, mission_send,
         mission_message, mission_accept, mission_cancel, mission_sync, mission_note,
         voice_status, voice_install, voice_install_cancel, voice_remove, voice_verify,
+        workshop_layout, workshop_layout_save, workshop_asset, workshop_document, workshop_hand_model_status, workshop_hand_model_install, workshop_hand_model_remove, workshop_hand_model_bytes,
+        orb_set_state, orb_open_main, orb_hide, orb_drag_end,
         voice_synthesize, voice_stop_speech, voice_transcribe, voice_cancel_transcription, voice_benchmark,
         orbit_sessions, orbit_create, orbit_get, orbit_apply, orbit_propose, orbit_run_todo, orbit_delete,
     ]
@@ -192,6 +194,8 @@ fn settings_update(app: AppHandle, state: State<'_, AppState>, settings: Setting
     if let Some(p) = app.try_state::<crate::presence::Presence>() {
         p.apply(&app, &saved.desktop);
     }
+    // The floating orb follows its setting at once too.
+    crate::orb::sync(&app, &saved.workshop);
     Ok(saved)
 }
 
@@ -549,6 +553,95 @@ fn workspace_preview(state: State<'_, AppState>, path: String) -> R<Value> {
         Ok((content, bytes, truncated)) => Ok(json!({"path": path, "content": content, "bytes": bytes, "truncated": truncated})),
         Err(e) => Ok(json!({"path": path, "error": e.message, "code": e.code})),
     }
+}
+
+// ---------------- Spatial Workshop (read-only previews and presentation state) ----------------
+
+#[tauri::command]
+fn workshop_layout(state: State<'_, AppState>, scope: String) -> R<atlas_core::workshop::Layout> {
+    state.atlas.workshop_layout(&scope)
+}
+
+#[tauri::command]
+fn workshop_layout_save(state: State<'_, AppState>, layout: atlas_core::workshop::Layout) -> R<atlas_core::workshop::Layout> {
+    state.atlas.workshop_save_layout(layout)
+}
+
+/// An image or 3D model inside the workspace, as raw bytes (binary response). Read-only.
+#[tauri::command]
+fn workshop_asset(state: State<'_, AppState>, path: String) -> R<tauri::ipc::Response> {
+    let root = workspace_root(&state)?;
+    let (bytes, _mime) = atlas_core::workshop::read_asset(&root, &path)?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// The text of a PDF or Word document inside the workspace. Read-only.
+#[tauri::command]
+async fn workshop_document(state: State<'_, AppState>, path: String) -> R<atlas_core::workshop::DocumentPreview> {
+    let root = workspace_root(&state)?;
+    tauri::async_runtime::spawn_blocking(move || atlas_core::workshop::preview_document(&root, &path)).await.map_err(|e| AtlasError::Internal(e.to_string()))?
+}
+
+#[tauri::command]
+fn workshop_hand_model_status(state: State<'_, AppState>) -> R<atlas_core::workshop::HandModelStatus> {
+    state.atlas.workshop_hand_model_status()
+}
+
+#[tauri::command]
+async fn workshop_hand_model_install(state: State<'_, AppState>, on_progress: Channel<atlas_core::voice::download::Progress>) -> R<atlas_core::workshop::HandModelStatus> {
+    let atlas = state.atlas.clone();
+    atlas
+        .workshop_hand_model_install(&mut |p| {
+            let _ = on_progress.send(p);
+        })
+        .await
+}
+
+#[tauri::command]
+fn workshop_hand_model_remove(state: State<'_, AppState>) -> R<atlas_core::workshop::HandModelStatus> {
+    state.atlas.workshop_hand_model_remove()
+}
+
+/// The verified model bytes, for MediaPipe in the webview (binary response).
+#[tauri::command]
+fn workshop_hand_model_bytes(state: State<'_, AppState>) -> R<tauri::ipc::Response> {
+    Ok(tauri::ipc::Response::new(state.atlas.workshop_hand_model_bytes()?))
+}
+
+// ----- the floating orb: a view that can only open ATLAS, hide itself and remember its place -----
+
+#[tauri::command]
+fn orb_set_state(app: AppHandle, state: crate::orb::OrbState) -> R<()> {
+    crate::orb::relay(&app, state.validated()?);
+    Ok(())
+}
+
+#[tauri::command]
+fn orb_open_main(app: AppHandle) {
+    crate::presence::summon(&app, false);
+}
+
+/// Hide the orb and remember that choice (Settings → Workshop turns it back on).
+#[tauri::command]
+fn orb_hide(app: AppHandle, state: State<'_, AppState>) -> R<()> {
+    let mut s = state.atlas.settings()?;
+    s.workshop.orb_enabled = false;
+    let saved = state.atlas.update_settings(s)?;
+    crate::orb::sync(&app, &saved.workshop);
+    Ok(())
+}
+
+/// Remember where the owner dropped the orb.
+#[tauri::command]
+fn orb_drag_end(app: AppHandle, state: State<'_, AppState>) -> R<()> {
+    if let Some(p) = crate::orb::position(&app) {
+        let mut s = state.atlas.settings()?;
+        if s.workshop.orb_position != Some(p) {
+            s.workshop.orb_position = Some(p);
+            state.atlas.update_settings(s)?;
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]

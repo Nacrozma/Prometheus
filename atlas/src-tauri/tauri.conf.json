@@ -15,11 +15,11 @@
     "security": {
       "csp": {
         "default-src": "'self'",
-        "script-src": "'self'",
+        "script-src": "'self' 'wasm-unsafe-eval'",
         "style-src": "'self' 'unsafe-inline'",
-        "img-src": "'self' data:",
+        "img-src": "'self' data: blob:",
         "font-src": "'self' data:",
-        "connect-src": "ipc: http://ipc.localhost",
+        "connect-src": "ipc: http://ipc.localhost 'self'",
         "media-src": "'self'",
         "object-src": "'none'",
         "base-uri": "'none'",
@@ -38,7 +38,7 @@
     "category": "Productivity",
     "shortDescription": "A local-first AI desktop companion",
     "longDescription": "ATLAS Co-Pilot is a local-first AI companion and command center: conversations, memory under your control, approval-gated tools and a live map of its capabilities.",
-    "copyright": "\u00a9 2026 ATLAS Co-Pilot",
+    "copyright": "© 2026 ATLAS Co-Pilot",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
