@@ -40,5 +40,6 @@ pub mod todos;
 pub mod voice;
 pub mod when;
 pub mod workspace;
+pub mod workshop;
 
 pub use app::{Atlas, AtlasConfig};

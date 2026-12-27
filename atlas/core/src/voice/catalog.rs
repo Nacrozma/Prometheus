@@ -16,6 +16,8 @@ pub enum ArtifactKind {
     Voice,
     /// A Whisper model (ggml, run by whisper.cpp).
     SttModel,
+    /// A vision model run in the webview (the Workshop's hand tracking). Not in the voice catalog.
+    VisionModel,
 }
 
 impl ArtifactKind {
@@ -24,6 +26,7 @@ impl ArtifactKind {
             ArtifactKind::TtsEngine | ArtifactKind::SttEngine => "engines",
             ArtifactKind::Voice => "voices",
             ArtifactKind::SttModel => "models",
+            ArtifactKind::VisionModel => "vision",
         }
     }
 }

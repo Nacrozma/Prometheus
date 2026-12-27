@@ -1140,6 +1140,7 @@ impl Atlas {
     }
     pub fn delete_project(&self, id: &str) -> Result<()> {
         projects::delete(&self.db, id)?;
+        crate::workshop::forget_project(&self.db, id)?;
         let mut s = self.settings()?;
         if s.default_project_id.as_deref() == Some(id) {
             s.default_project_id = None;

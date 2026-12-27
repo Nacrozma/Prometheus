@@ -39,6 +39,8 @@ pub struct Settings {
     pub home: HomeSettings,
     pub default_project_id: Option<String>,
     pub forge: ForgeSettings,
+    /// The Spatial Workshop, the floating orb and the experimental hand tracking.
+    pub workshop: crate::workshop::WorkshopSettings,
     /// The one-time introduction. Owned by the core: `settings_update` cannot change it.
     pub first_launch: FirstLaunchState,
 }
@@ -621,6 +623,7 @@ impl Settings {
             }
         }
         self.desktop.validate()?;
+        self.workshop.validate()?;
         self.schedule.validate()?;
         self.briefing.validate()?;
         for (what, id) in [("microphone", &v.input_device), ("speaker", &v.output_device)] {
