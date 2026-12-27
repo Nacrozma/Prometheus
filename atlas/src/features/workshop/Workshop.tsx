@@ -178,7 +178,7 @@ export function WorkshopPage() {
     <div className="flex h-full min-h-0 flex-col" data-testid="workshop">
       <header className="flex h-[3.75rem] shrink-0 items-center gap-3 border-b border-line-1 px-4">
         <div className="shrink-0 whitespace-nowrap">
-          <p className="font-mono text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-accent">Spatial AI Workshop</p>
+          <p className="hidden font-mono text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-accent xl:block">Spatial AI Workshop</p>
           <h1 className="font-display text-[1.05rem] font-semibold leading-tight">Workshop</h1>
         </div>
         <label className="sr-only" htmlFor="workshop-scope">
@@ -188,7 +188,7 @@ export function WorkshopPage() {
           id="workshop-scope"
           value={scope}
           onChange={(e) => setScope(e.target.value)}
-          className="h-9 min-w-0 max-w-[13rem] rounded-md border border-line-2 bg-bg-2 px-3 text-sm text-text-1"
+          className="h-9 min-w-0 max-w-[10rem] rounded-md xl:max-w-[13rem] border border-line-2 bg-bg-2 px-3 text-sm text-text-1"
         >
           <option value="workspace">Workspace folder</option>
           {(projects.data ?? []).map((p) => (
@@ -198,18 +198,18 @@ export function WorkshopPage() {
           ))}
         </select>
         <span
-          className="inline-flex h-7 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 font-mono text-[0.68rem] font-semibold tracking-[0.12em]"
+          className="inline-flex h-7 min-w-0 shrink items-center gap-2 whitespace-nowrap rounded-full xl:shrink-0 border px-3 font-mono text-[0.68rem] font-semibold tracking-[0.12em]"
           style={{ color: colour, borderColor: `rgb(${c[0]} ${c[1]} ${c[2]} / 0.35)`, background: `rgb(${c[0]} ${c[1]} ${c[2]} / 0.08)` }}
           title={`From: ${activity.source}`}
           data-testid="workshop-state"
           aria-live="polite"
         >
-          <span className="size-1.5 rounded-full" style={{ background: colour }} aria-hidden />
-          {STATE_LABEL[activity.state]}
+          <span className="size-1.5 shrink-0 rounded-full" style={{ background: colour }} aria-hidden />
+          <span className="truncate">{STATE_LABEL[activity.state]}</span>
         </span>
-        <div className="flex-1" />
-        <Button size="sm" icon={<Plus className="size-3.5" aria-hidden />} onClick={() => setAdding(true)} disabled={!ws}>
-          Add from workspace
+        <div className="min-w-0 flex-1" />
+        <Button size="sm" icon={<Plus className="size-3.5" aria-hidden />} onClick={() => setAdding(true)} disabled={!ws} aria-label="Add from workspace" title="Place workspace files on this canvas">
+          <span className="hidden xl:inline">Add from workspace</span>
         </Button>
         <Button size="sm" icon={<LayoutGrid className="size-3.5" aria-hidden />} onClick={rearrange} aria-label={"Arrange"} title={"Arrange the cards again (groups and put-aside cards are kept)"}>
           <span className="hidden 2xl:inline">Arrange</span>
@@ -232,22 +232,22 @@ export function WorkshopPage() {
           </button>
         </div>
         {cfg?.hand_tracking.enabled ? (
-          <Button size="sm" variant={tracking ? "subtle" : "secondary"} icon={<Hand className="size-3.5" aria-hidden />} onClick={() => setTracking((t) => !t)} aria-pressed={tracking}>
-            {tracking ? "Stop hand tracking" : "Hand tracking"}
-            <span className="rounded-xs border border-[color:var(--warn)]/40 px-1 font-mono text-[0.55rem] tracking-wider text-warn">EXPERIMENTAL</span>
+          <Button size="sm" variant={tracking ? "subtle" : "secondary"} icon={<Hand className="size-3.5" aria-hidden />} onClick={() => setTracking((t) => !t)} aria-pressed={tracking} aria-label={tracking ? "Stop hand tracking (experimental)" : "Hand tracking (experimental)"} title={tracking ? "Stop hand tracking" : "Hand tracking (experimental)"}>
+            <span className="hidden xl:inline">{tracking ? "Stop hand tracking" : "Hand tracking"}</span>
+            <span className="hidden xl:inline rounded-xs border border-[color:var(--warn)]/40 px-1 font-mono text-[0.55rem] tracking-wider text-warn">EXPERIMENTAL</span>
           </Button>
         ) : (
-          <Button size="sm" variant="ghost" icon={<Hand className="size-3.5" aria-hidden />} onClick={() => openSettings("workshop")} title="Hand tracking is off. Turn it on in Settings → Workshop.">
-            Hand tracking: off
+          <Button size="sm" variant="ghost" icon={<Hand className="size-3.5" aria-hidden />} onClick={() => openSettings("workshop")} title="Hand tracking is off. Turn it on in Settings → Workshop." aria-label="Hand tracking: off">
+            <span className="hidden xl:inline">Hand tracking: off</span>
           </Button>
         )}
-        <Button size="sm" variant={cfg?.orb_enabled ? "subtle" : "secondary"} icon={<CircleDot className="size-3.5" aria-hidden />} onClick={() => void setOrb(!cfg?.orb_enabled)} aria-pressed={!!cfg?.orb_enabled}>
-          Orb
+        <Button size="sm" variant={cfg?.orb_enabled ? "subtle" : "secondary"} icon={<CircleDot className="size-3.5" aria-hidden />} onClick={() => void setOrb(!cfg?.orb_enabled)} aria-pressed={!!cfg?.orb_enabled} aria-label="Orb" title="Floating orb">
+          <span className="hidden lg:inline">Orb</span>
         </Button>
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-72 shrink-0 flex-col gap-5 overflow-y-auto border-r border-line-1 bg-[rgb(7_12_23/0.7)] p-4" aria-label="Projects">
+        <aside className="hidden w-72 shrink-0 flex-col gap-5 overflow-y-auto border-r xl:flex border-line-1 bg-[rgb(7_12_23/0.7)] p-4" aria-label="Projects">
           <section>
             <h2 className="mb-2 font-mono text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-text-3">Projects</h2>
             {projects.data === undefined ? (
@@ -355,6 +355,14 @@ export function WorkshopPage() {
               Drag to move · Enter opens · Delete puts aside · cards never move files
             </p>
           </div>
+          {hiddenCount > 0 && placed && (
+            <button
+              className="absolute left-4 top-3.5 z-[3] flex items-center gap-1.5 rounded-md border border-line-2 bg-bg-2 px-2.5 py-1.5 text-xs text-text-2 hover:text-text-1 xl:hidden"
+              onClick={() => update({ ...placed, cards: placed.cards.map((p) => ({ ...p, hidden: false })) })}
+            >
+              <Undo2 className="size-3.5" aria-hidden /> Bring back {hiddenCount} put aside
+            </button>
+          )}
           {tracking && cfg && (
             <Suspense fallback={null}>
               <HandTracking settings={cfg.hand_tracking} canvas={canvas} model={model} previewOpen={preview?.kind === "model"} onHover={setHover} onStop={() => setTracking(false)} />

@@ -62,7 +62,7 @@ export function ActivityPanel({ tasks, missions, overview }: { tasks: Task[] | u
   feed.sort((a, b) => b.at.localeCompare(a.at));
 
   return (
-    <aside className="flex w-[21rem] shrink-0 flex-col gap-5 overflow-y-auto border-l border-line-1 bg-[rgb(7_12_23/0.7)] p-4" aria-label="Activity">
+    <aside className="hidden w-72 shrink-0 flex-col xl:w-[21rem] lg:flex gap-5 overflow-y-auto border-l border-line-1 bg-[rgb(7_12_23/0.7)] p-4" aria-label="Activity">
       <Section title="Now">
         {tasks === undefined ? (
           <Skeleton className="h-28" />

@@ -16,6 +16,8 @@ WebDriver window's 1320×860). The project and files were created by the test. T
 | The floating orb at rest (its own transparent window; WebDriver captures it on black) | The orb during the same approval |
 | ![Hand tracking consent](screenshots/workshop/46-workshop-hand-tracking-consent.png) | ![Hand tracking active](screenshots/workshop/workshop-hand-tracking-active.png) |
 | Hand tracking enabled: the camera is still off until *Start camera*; model, source and licence are disclosed | Hand tracking running (Chromium harness, not the desktop app): a fake camera showing MediaPipe's test photo, landmarks from the real model, the gesture cursor on the fingertip |
+| ![Narrow window](screenshots/workshop/47-workshop-narrow-window.png) | |
+| A 1008×728 window (about the Windows test runner's size): side panels fold away, header controls become icons with labels for assistive technology, and the state chip truncates | |
 
 The mockup this was built from: `docs/workshop/mockup/` (comparison in `docs/workshop/README.md`).
 

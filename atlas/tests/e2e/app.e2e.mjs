@@ -1411,7 +1411,8 @@ test("Spatial Workshop: real project records and workspace files as cards, layou
     const title = await driver.executeScript("return document.querySelector('[data-testid=workshop-state]')?.title");
     throw new Error(`Workshop not idle: ${await textOf("[data-testid=workshop-state]")} (${title})`);
   });
-  await waitText("Workspace folder");
+  // The canvas starts on the workspace folder (the projects panel is hidden on narrow windows; the picker is not).
+  await driver.wait(async () => (await driver.executeScript("return document.getElementById('workshop-scope')?.value")) === "workspace", 10000, "workspace canvas");
   await shot("40-workshop-idle");
 
   // A project's records become cards around the core.
@@ -1436,11 +1437,16 @@ test("Spatial Workshop: real project records and workspace files as cards, layou
   // Moving a card changes only the layout: the file is untouched.
   const card = await find(By.css('[data-card="file:workshop-demo/bracket.stl"]'));
   await card.click();
-  const before = (await invoke("workshop_layout", { scope: `project:${project.id}` })).cards.find((c) => c.key === "file:workshop-demo/bracket.stl");
+  // The layout is saved shortly after the last change: wait for the placed card to be in it, then move it.
+  const savedCard = async () => (await invoke("workshop_layout", { scope: `project:${project.id}` })).cards.find((c) => c.key === "file:workshop-demo/bracket.stl");
+  let before;
+  await driver.wait(async () => (before = await savedCard()) !== undefined, 10000, "placed card saved");
+  await driver.sleep(700); // let any pending save (Fit) land before taking the reference position
+  before = await savedCard();
   await card.sendKeys(Key.SHIFT, Key.ARROW_RIGHT, Key.ARROW_RIGHT, Key.NULL);
-  await driver.sleep(900); // the layout is saved after a short pause
-  const after = (await invoke("workshop_layout", { scope: `project:${project.id}` })).cards.find((c) => c.key === "file:workshop-demo/bracket.stl");
-  assert.ok(after && before && after.x > before.x, `card moved in the saved layout (${before?.x} -> ${after?.x})`);
+  let after;
+  await driver.wait(async () => (after = await savedCard()) !== undefined && after.x > before.x, 10000).catch(() => {});
+  assert.ok(after && after.x > before.x, `card moved in the saved layout (${before.x} -> ${after?.x})`);
   const stlAfter = fs.statSync(path.join(demo, "bracket.stl"));
   assert.equal(stlAfter.mtimeMs, stlBefore.mtimeMs, "the file itself was not changed");
   assert.ok(fs.existsSync(path.join(demo, "bracket.stl")), "the file was not moved");
