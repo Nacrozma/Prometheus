@@ -38,10 +38,26 @@ fn data_dir(app: &tauri::AppHandle) -> PathBuf {
     app.path().app_data_dir().unwrap_or_else(|_| PathBuf::from("atlas-data"))
 }
 
-/// WebView2 arguments for every window (Windows release builds). Webviews that share a data folder must be created
-/// with the same environment options, so the orb uses these too.
+/// WebView2 arguments (Windows release builds): Tauri's defaults, plus autoplay, because Atlas speaks replies that
+/// arrive after the click that asked for them.
 #[cfg(all(windows, not(feature = "e2e")))]
-pub(crate) const WEBVIEW2_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+const WEBVIEW2_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
+/// The WebView2 set-up every window gets. Webviews that share a data folder must be created with the same
+/// environment options, or WebView2 refuses the second one (0x8007139F), so the main window and the orb both
+/// come through here. Under test, the options are the ones msedgedriver asked for.
+#[allow(unused_mut)]
+pub(crate) fn webview2_options<'a, R: tauri::Runtime, M: Manager<R>>(mut b: WebviewWindowBuilder<'a, R, M>) -> WebviewWindowBuilder<'a, R, M> {
+    #[cfg(all(windows, feature = "e2e"))]
+    {
+        b = e2e::webview2_automation(b);
+    }
+    #[cfg(all(windows, not(feature = "e2e")))]
+    {
+        b = b.additional_browser_args(WEBVIEW2_ARGS);
+    }
+    b
+}
 
 /// Only the bundled app (or the dev server) may load in the window. Everything else — such as
 /// a link inside a model response — is refused; external links open in the system browser
@@ -128,18 +144,7 @@ pub fn run() {
             presence.build_tray(&handle);
             app.manage(presence);
 
-            #[allow(unused_mut)]
-            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()));
-            #[cfg(all(windows, feature = "e2e"))]
-            {
-                window = e2e::webview2_automation(window);
-            }
-            // Atlas speaks replies that arrive after the click that asked for them; allow its own
-            // audio to start without a fresh gesture (Tauri's default arguments are kept).
-            #[cfg(all(windows, not(feature = "e2e")))]
-            {
-                window = window.additional_browser_args(WEBVIEW2_ARGS);
-            }
+            let window = webview2_options(WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into())));
             window
                 .title("ATLAS Co-Pilot")
                 .inner_size(1320.0, 860.0)

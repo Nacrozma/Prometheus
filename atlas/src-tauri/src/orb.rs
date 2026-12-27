@@ -106,10 +106,7 @@ pub fn sync(app: &AppHandle, s: &WorkshopSettings) {
         .on_navigation(crate::navigation_allowed);
     let pos = s.orb_position.filter(|p| on_a_monitor(app, *p, edge)).map(|p| PhysicalPosition::new(p.x, p.y)).or_else(|| default_position(app, edge));
     b = b.visible(false);
-    #[cfg(all(windows, not(feature = "e2e")))]
-    {
-        b = b.additional_browser_args(crate::WEBVIEW2_ARGS);
-    }
+    b = crate::webview2_options(b);
     match b.build() {
         Ok(w) => {
             if let Some(p) = pos {
