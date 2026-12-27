@@ -4,7 +4,10 @@ import { VaultPage } from "@/features/vault/Vault";
 import { TrustPage } from "@/features/trust/Trust";
 import { SpecialistsPage } from "@/features/specialists/Specialists";
 import { ForgePage } from "@/features/forge/Forge";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
+import { OrbRelay } from "@/features/workshop/OrbRelay";
+import { api } from "@/lib/bridge";
+import { useAtlasQuery } from "@/lib/query";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Spinner } from "@/components/ui/primitives";
 import { CompanionPage } from "@/features/companion/Companion";
@@ -26,7 +29,22 @@ import { CommandPalette, newConversation } from "./CommandPalette";
 import { NAV, Rail } from "./Rail";
 
 // The map pulls in the graph library; load it on first visit.
+// The Workshop (canvas visualizer, 3D and hand tracking) loads on first visit.
+const WorkshopPage = lazy(() => import("@/features/workshop/Workshop").then((m) => ({ default: m.WorkshopPage })));
 const AtlasMapPage = lazy(() => import("@/features/atlas-map/AtlasMap").then((m) => ({ default: m.AtlasMapPage })));
+
+/** The floating orb's state relay (only while the orb is on) and "open the Workshop on start". */
+function WorkshopPresence() {
+  const settings = useAtlasQuery("settings", api.settings, ["settings"]);
+  const w = settings.data?.workshop;
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!w || opened.current) return;
+    opened.current = true;
+    if (w.enabled && w.open_on_start && useUi.getState().route === "home") useUi.getState().navigate("workshop");
+  }, [w]);
+  return w?.orb_enabled ? <OrbRelay calm={w.intensity === "calm"} offlineMode={settings.data?.network.offline_mode ?? false} /> : null;
+}
 
 function useShortcuts() {
   useEffect(() => {
@@ -88,6 +106,11 @@ export function Shell() {
           {route === "projects" && <ProjectsPage />}
           {route === "memory" && <MemoryPage />}
           {route === "files" && <FilesPage />}
+          {route === "workshop" && (
+            <Suspense fallback={<div className="grid h-full place-items-center"><Spinner /></div>}>
+              <WorkshopPage />
+            </Suspense>
+          )}
           {route === "vault" && <VaultPage />}
           {route === "trust" && <TrustPage />}
           {route === "specialists" && <SpecialistsPage />}
@@ -101,6 +124,7 @@ export function Shell() {
       <CommandPalette />
       <VoiceProvider />
       <PresenceProvider />
+      <WorkshopPresence />
       <FocusDialog />
     </div>
   );

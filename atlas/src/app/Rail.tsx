@@ -1,4 +1,4 @@
-import { Activity, Satellite, Brain, ListTodo, Cable, Hammer, FolderKanban, FolderOpen, Home, Library, MessageSquareText, Mic, Octagon, Orbit, Plug, Settings2, ShieldCheck, Users } from "lucide-react";
+import { Activity, Satellite, Brain, ListTodo, Cable, Hammer, FolderKanban, FolderOpen, Home, Library, MessageSquareText, Mic, Octagon, Orbit, Plug, Settings2, ShieldCheck, Users, Boxes } from "lucide-react";
 import { toast } from "sonner";
 import { Emblem } from "@/components/Emblem";
 import { NotificationBell } from "@/features/desktop/NotificationBell";
@@ -32,6 +32,7 @@ export const NAV: { route: Route; label: string; icon: typeof Home; shortcut: st
   { route: "siblings", label: "Siblings", icon: Cable, shortcut: "", section: "intelligence" },
   { route: "orbit", label: "ORBIT", icon: Satellite, shortcut: "", section: "orbit" },
   { route: "projects", label: "Projects", icon: FolderKanban, shortcut: "6", section: "projects" },
+  { route: "workshop", label: "Spatial Workshop", icon: Boxes, shortcut: "", section: "projects" },
   { route: "tasks", label: "Tasks", icon: ListTodo, shortcut: "", section: "tasks" },
   { route: "forge", label: "Atlas Forge", icon: Hammer, shortcut: "4", section: "forge" },
   { route: "vault", label: "Knowledge Vault", icon: Library, shortcut: "", section: "research" },
@@ -61,6 +62,8 @@ export function Rail() {
   const running = useTurns((s) => Object.values(s.byConversation).some((t) => t.running));
   const approvals = useAtlasQuery("approvals", api.pendingApprovals, ["approvals"]);
   const pending = approvals.data?.length ?? 0;
+  const settings = useAtlasQuery("settings", api.settings, ["settings"]);
+  const workshopOn = settings.data?.workshop.enabled ?? true;
 
   const item = (r: Route, label: string, Icon: typeof Home, shortcut?: string, badge?: number, section?: string) => {
     const active = route === r;
@@ -92,9 +95,9 @@ export function Rail() {
       <button aria-label="ATLAS home" onClick={() => navigate("home")} className="mb-1.5 rounded-md p-0.5">
         <Emblem size={30} animated={running} glow={running} />
       </button>
-      <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overflow-x-hidden [scrollbar-width:none]">
         {SECTIONS.map(([key, name], i) => {
-          const pages = NAV.filter((n) => n.section === key);
+          const pages = NAV.filter((n) => n.section === key && (n.route !== "workshop" || workshopOn));
           if (!pages.length) return null;
           return (
             <div key={key} role="group" aria-label={name} className={cn("flex flex-col items-center gap-0.5", i > 0 && "mt-1 border-t border-line-1/70 pt-1")}>

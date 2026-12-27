@@ -43,6 +43,16 @@ async function call<T extends z.ZodType>(cmd: string, args: Record<string, unkno
 }
 
 const Void = z.null();
+
+/** A command whose response is raw bytes (tauri::ipc::Response), not JSON. */
+async function binary(cmd: string, args: Record<string, unknown>): Promise<ArrayBuffer> {
+  try {
+    const out = await invoke<ArrayBuffer | number[]>(cmd, args);
+    return out instanceof ArrayBuffer ? out : new Uint8Array(out).buffer;
+  } catch (e) {
+    throw toAtlasError(e);
+  }
+}
 const Opt = <T extends z.ZodType>(t: T) => t.nullable();
 
 export const api = {
@@ -100,6 +110,28 @@ export const api = {
     };
     return call("voice_install", { id, onProgress: channel }, S.VoiceStatusSchema);
   },
+  // ---- Spatial Workshop: presentation state and read-only previews ----
+  workshopLayout: (scope: string) => call("workshop_layout", { scope }, S.WorkshopLayoutSchema),
+  workshopSaveLayout: (layout: S.WorkshopLayout) => call("workshop_layout_save", { layout }, S.WorkshopLayoutSchema),
+  workshopAsset: async (path: string): Promise<ArrayBuffer> => binary("workshop_asset", { path }),
+  workshopDocument: (path: string) => call("workshop_document", { path }, S.DocumentPreviewSchema),
+  handModelStatus: () => call("workshop_hand_model_status", {}, S.HandModelStatusSchema),
+  handModelInstall: (onProgress: (p: S.DownloadProgress) => void) => {
+    const channel = new Channel<unknown>();
+    channel.onmessage = (raw) => {
+      const parsed = S.DownloadProgressSchema.safeParse(raw);
+      if (parsed.success) onProgress(parsed.data);
+    };
+    return call("workshop_hand_model_install", { onProgress: channel }, S.HandModelStatusSchema);
+  },
+  handModelRemove: () => call("workshop_hand_model_remove", {}, S.HandModelStatusSchema),
+  handModelBytes: async (): Promise<ArrayBuffer> => binary("workshop_hand_model_bytes", {}),
+  // ---- the floating orb (a view; it relays state and can only open ATLAS or hide itself) ----
+  orbSetState: (state: { phase: "idle" | "listening" | "thinking" | "speaking" | "approval" | "offline"; level: number; reduced_motion: boolean; calm: boolean }) =>
+    call("orb_set_state", { state }, Void),
+  orbOpenMain: () => call("orb_open_main", {}, Void),
+  orbHide: () => call("orb_hide", {}, Void),
+  orbDragEnd: () => call("orb_drag_end", {}, Void),
   voiceInstallCancel: (id: string) => call("voice_install_cancel", { id }, z.boolean()),
   voiceRemove: (id: string) => call("voice_remove", { id }, S.VoiceStatusSchema),
   voiceVerify: (id: string) => call("voice_verify", { id }, z.array(z.string())),

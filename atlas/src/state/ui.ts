@@ -17,6 +17,7 @@ export type Route =
   | "specialists"
   | "integrations"
   | "voice"
+  | "workshop"
   | "settings";
 
 export type SettingsSection =
@@ -37,6 +38,7 @@ export type SettingsSection =
   | "data"
   | "diagnostics"
   | "shortcuts"
+  | "workshop"
   | "about";
 
 interface UiState {

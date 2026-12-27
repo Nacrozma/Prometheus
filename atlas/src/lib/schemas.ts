@@ -17,6 +17,29 @@ export const TierModelSchema = z.object({ provider_id: z.string(), model: z.stri
 export type TierModel = z.infer<typeof TierModelSchema>;
 export const PriceOverrideSchema = z.object({ model: z.string(), input_per_mtok: z.number(), output_per_mtok: z.number() });
 export type PriceOverride = z.infer<typeof PriceOverrideSchema>;
+// The Spatial Workshop's settings (presentation only; the camera is off unless the owner starts it).
+export const WorkshopSettingsSchema = z.object({
+  enabled: z.boolean().default(true),
+  orb_enabled: z.boolean().default(false),
+  orb_size: z.enum(["small", "medium", "large"]).default("medium"),
+  orb_position: z.object({ x: z.number(), y: z.number() }).nullable().default(null),
+  intensity: z.enum(["full", "calm"]).default("full"),
+  open_on_start: z.boolean().default(false),
+  remember_layouts: z.boolean().default(true),
+  hand_tracking: z
+    .object({
+      enabled: z.boolean().default(false),
+      sensitivity: z.number().default(5),
+      pinch_threshold: z.number().nullable().default(null),
+      show_hints: z.boolean().default(true),
+    })
+    .default({ enabled: false, sensitivity: 5, pinch_threshold: null, show_hints: true }),
+});
+export type WorkshopSettings = z.infer<typeof WorkshopSettingsSchema>;
+function WorkshopSettingsSchemaRef() {
+  return WorkshopSettingsSchema.default(WorkshopSettingsSchema.parse({}));
+}
+
 export const SettingsSchema = z.object({
   onboarding_completed: z.boolean(),
   companion: z.object({
@@ -116,6 +139,7 @@ export const SettingsSchema = z.object({
     .default({ show_briefing: true, show_missions: true, show_conversations: true, show_accomplished: true, show_status: true, show_projects: true }),
   default_project_id: z.string().nullable(),
   forge: z.object({ command_timeout_secs: z.number(), max_output_kb: z.number() }),
+  workshop: WorkshopSettingsSchemaRef(),
   first_launch: z.object({ completed_at: z.string().nullable() }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
@@ -1250,3 +1274,35 @@ export type OrbitPlan = z.infer<typeof OrbitPlanSchema>;
 export type OrbitSession = z.infer<typeof OrbitSessionSchema>;
 export type OrbitNode = z.infer<typeof OrbitNodeSchema>;
 export type OrbitRow = z.infer<typeof OrbitRowSchema>;
+
+// ---------------- Spatial Workshop ----------------
+export const CardPlacementSchema = z.object({
+  key: z.string(),
+  x: z.number(),
+  y: z.number(),
+  scale: z.number().default(1),
+  group: z.string().nullable().default(null),
+  hidden: z.boolean().default(false),
+  pinned: z.boolean().default(false),
+});
+export type CardPlacement = z.infer<typeof CardPlacementSchema>;
+export const WorkshopLayoutSchema = z.object({
+  scope: z.string(),
+  cards: z.array(CardPlacementSchema),
+  viewport: z.object({ x: z.number(), y: z.number(), zoom: z.number() }).default({ x: 0, y: 0, zoom: 1 }),
+  updated_at: z.string().nullable().default(null),
+});
+export type WorkshopLayout = z.infer<typeof WorkshopLayoutSchema>;
+export const DocumentPreviewSchema = z.object({ path: z.string(), text: z.string(), pages: z.number().nullable(), truncated: z.boolean(), bytes: z.number() });
+export type DocumentPreview = z.infer<typeof DocumentPreviewSchema>;
+export const HandModelStatusSchema = z.object({
+  installed: z.boolean(),
+  damaged: z.boolean(),
+  name: z.string(),
+  bytes: z.number(),
+  license: z.string(),
+  source: z.string(),
+  url: z.string(),
+  sha256: z.string(),
+});
+export type HandModelStatus = z.infer<typeof HandModelStatusSchema>;

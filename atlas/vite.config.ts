@@ -13,6 +13,8 @@ export default defineConfig({
     target: "es2022",
     sourcemap: false,
     chunkSizeWarningLimit: 1200,
+    // The main window and the floating orb's own small page.
+    rollupOptions: { input: { main: "index.html", orb: "orb.html" } },
   },
   test: {
     environment: "jsdom",
