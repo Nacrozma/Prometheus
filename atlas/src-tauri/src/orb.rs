@@ -64,8 +64,20 @@ fn default_position(app: &AppHandle, edge: f64) -> Option<PhysicalPosition<i32>>
     Some(PhysicalPosition::new(m.position().x + m.size().width as i32 - e - margin, m.position().y + m.size().height as i32 - e - (96.0 * s) as i32))
 }
 
+/// Serialises orb changes, so two quick toggles cannot both try to create the window.
+static SYNC: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// `sync` for use inside a command. Creating a window from a synchronous command deadlocks on Windows
+/// (WebView2; documented on `WebviewWindowBuilder::new`), so the change runs on its own thread and the command
+/// returns at once.
+pub fn sync_detached(app: &AppHandle, s: &WorkshopSettings) {
+    let (app, s) = (app.clone(), s.clone());
+    std::thread::spawn(move || sync(&app, &s));
+}
+
 /// Show, resize or close the orb so it matches the settings.
 pub fn sync(app: &AppHandle, s: &WorkshopSettings) {
+    let _one_at_a_time = SYNC.lock().unwrap_or_else(|e| e.into_inner());
     let edge = s.orb_size.px();
     let existing = app.get_webview_window(LABEL);
     if !s.orb_enabled {
@@ -94,6 +106,10 @@ pub fn sync(app: &AppHandle, s: &WorkshopSettings) {
         .on_navigation(crate::navigation_allowed);
     let pos = s.orb_position.filter(|p| on_a_monitor(app, *p, edge)).map(|p| PhysicalPosition::new(p.x, p.y)).or_else(|| default_position(app, edge));
     b = b.visible(false);
+    #[cfg(all(windows, not(feature = "e2e")))]
+    {
+        b = b.additional_browser_args(crate::WEBVIEW2_ARGS);
+    }
     match b.build() {
         Ok(w) => {
             if let Some(p) = pos {

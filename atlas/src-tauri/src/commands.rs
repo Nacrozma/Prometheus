@@ -195,7 +195,7 @@ fn settings_update(app: AppHandle, state: State<'_, AppState>, settings: Setting
         p.apply(&app, &saved.desktop);
     }
     // The floating orb follows its setting at once too.
-    crate::orb::sync(&app, &saved.workshop);
+    crate::orb::sync_detached(&app, &saved.workshop);
     Ok(saved)
 }
 
@@ -627,7 +627,7 @@ fn orb_hide(app: AppHandle, state: State<'_, AppState>) -> R<()> {
     let mut s = state.atlas.settings()?;
     s.workshop.orb_enabled = false;
     let saved = state.atlas.update_settings(s)?;
-    crate::orb::sync(&app, &saved.workshop);
+    crate::orb::sync_detached(&app, &saved.workshop);
     Ok(())
 }
 

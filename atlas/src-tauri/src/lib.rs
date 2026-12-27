@@ -38,6 +38,11 @@ fn data_dir(app: &tauri::AppHandle) -> PathBuf {
     app.path().app_data_dir().unwrap_or_else(|_| PathBuf::from("atlas-data"))
 }
 
+/// WebView2 arguments for every window (Windows release builds). Webviews that share a data folder must be created
+/// with the same environment options, so the orb uses these too.
+#[cfg(all(windows, not(feature = "e2e")))]
+pub(crate) const WEBVIEW2_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
 /// Only the bundled app (or the dev server) may load in the window. Everything else — such as
 /// a link inside a model response — is refused; external links open in the system browser
 /// through the `open_external` command after the user clicks them.
@@ -133,7 +138,7 @@ pub fn run() {
             // audio to start without a fresh gesture (Tauri's default arguments are kept).
             #[cfg(all(windows, not(feature = "e2e")))]
             {
-                window = window.additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required");
+                window = window.additional_browser_args(WEBVIEW2_ARGS);
             }
             window
                 .title("ATLAS Co-Pilot")
