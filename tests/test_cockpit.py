@@ -594,15 +594,25 @@ class DropZoneWidget(unittest.TestCase):
     def test_text_fits_narrow_zone_and_tooltip_keeps_everything(self):
         from app.ui.pages.cockpit import DropZone
 
-        d = DropZone()
+        from PyQt6.QtWidgets import QHBoxLayout, QWidget
+
+        host = QWidget()                                   # as in the dock: a child, never a top-level window
+        QHBoxLayout(host).setContentsMargins(0, 0, 0, 0)
+        d = DropZone(host)
+        host.layout().addWidget(d)
         d.setFixedWidth(d.compact_width())
-        d.show()
+        host.show()
+        QApplication = type(qapp())
+        QApplication.processEvents()
         fm = d.note.fontMetrics()
-        room = d.width() - 22
+        room = d.width() - d._chrome()
+        why = (f"zone {d.width()} px, room {room}, note label {d.note.width()} px, font {d.note.font().family()} "
+               f"{d.note.font().pixelSize()} px, short {fm.horizontalAdvance(DropZone.EMPTY_NOTE_SHORT)}, "
+               f"full {fm.horizontalAdvance(DropZone.EMPTY_NOTE)}")
         # the full note does not fit a compact zone in any common font; the short one always does
-        self.assertGreater(fm.horizontalAdvance(DropZone.EMPTY_NOTE), room)
-        self.assertEqual(d.note.text(), DropZone.EMPTY_NOTE_SHORT)
-        self.assertLessEqual(fm.horizontalAdvance(d.note.text()), room)
+        self.assertGreater(fm.horizontalAdvance(DropZone.EMPTY_NOTE), room, why)
+        self.assertEqual(d.note.text(), DropZone.EMPTY_NOTE_SHORT, why)
+        self.assertLessEqual(fm.horizontalAdvance(d.note.text()), room, why)
         p = os.path.join(tempfile.mkdtemp(), "a_very_long_file_name_for_the_bracket_revision_three.step")
         open(p, "w").write("x")
         d.show_ref(C.reference_for(p))

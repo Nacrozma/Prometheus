@@ -490,6 +490,9 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * CI for `517c82d`: `prometheus-tests` 52320486193 passed; Windows 52320494333 build/install passed but `tests-windows`
   failed 2 tests: `time.localtime` raises OSError on Windows for a negative timestamp (the event feed now shows "--:--"
   for any timestamp the platform cannot format), and the wider Windows font elided the compact drop-zone note (the compact
-  width now follows the font). Fixed in the next commit; Windows re-dispatched.
+  width now follows the font). Fixed in `17b99b4`: Windows run 52321972498 then had one failure left (the drop-zone note
+  still elided; the test showed the zone as a top-level window and the fit assumed 22 px of chrome). The next commit
+  measures margins and frame, polishes the labels first, and tests the zone inside a parent as in the dock; the
+  test message now records the measurements.
 * Next action: check `prometheus-tests` and the Windows dispatch for the fix commit; then the owner's review of
   the Cockpit on a real Windows desktop. No release or version bump without the owner.

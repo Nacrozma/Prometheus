@@ -739,13 +739,20 @@ class DropZone(QFrame):
         self._fit()
         self._style(False)
 
+    def _chrome(self) -> int:
+        m = self.layout().contentsMargins()
+        return m.left() + m.right() + 2 * self.frameWidth() + 2      # margins, frame, the dashed border
+
     def compact_width(self) -> int:
         """At least 150 px, and wide enough for the short note in this platform's font (Windows' is wider)."""
-        return max(150, min(200, self.note.fontMetrics().horizontalAdvance(self.EMPTY_NOTE_SHORT) + 24))
+        self.note.ensurePolished()
+        return max(150, min(220, self.note.fontMetrics().horizontalAdvance(self.EMPTY_NOTE_SHORT) + self._chrome() + 2))
 
     def _fit(self) -> None:
         """Fit both lines to the zone's width (it narrows in compact windows); the tooltip keeps the full text."""
-        room = max(40, self.width() - 22)
+        self.title.ensurePolished()
+        self.note.ensurePolished()
+        room = max(40, self.width() - self._chrome())
         title, note = self._texts
         if note == self.EMPTY_NOTE and self.note.fontMetrics().horizontalAdvance(note) > room:
             note = self.EMPTY_NOTE_SHORT
