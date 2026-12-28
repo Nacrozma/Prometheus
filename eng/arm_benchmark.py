@@ -183,9 +183,12 @@ def execute(bridge, trials: List[Trial], confirm: Callable[[Trial], bool], sleep
             arm: arm_sim.ArmSpec = arm_sim.DEFAULT_ARM, gripper_deg: float = 40.0, dt: float = 0.05) -> List[str]:
     """Step through the trials at their (low) speed. Before EVERY move `confirm(trial)` must return True (a person
     looked and pressed a key); False stops the run. The bridge must already be armed by that person: this function
-    never arms. Heartbeats are sent throughout; the arm is e-stopped at the end and on any error."""
+    never arms. The whole run is planned under the bridge's current safety epoch: after any fault, disarm or re-arm
+    the remaining moves are refused. Keepalives (heartbeat + status) run throughout; the arm is e-stopped at the end
+    and on any error, and a safety refusal is raised (arm_bridge.ArmSafetyError), never swallowed."""
     done: List[str] = []
     current = None
+    epoch = bridge.epoch
     try:
         for t in trials:
             if not confirm(t):
@@ -197,16 +200,20 @@ def execute(bridge, trials: List[Trial], confirm: Callable[[Trial], bool], sleep
                 path = arm_sim.plan_move(current, q_goal, arm, max_speed_dps=t.speed_dps, dt=dt)
             prev_t = 0.0
             for tt, q in path:
-                bridge.send_angles(arm_sim.to_servo_angles(q, arm) + (gripper_deg,))
+                bridge.send_angles(arm_sim.to_servo_angles(q, arm) + (gripper_deg,), epoch=epoch)
                 sleep(max(0.0, tt - prev_t) or dt)
+                bridge.keepalive(epoch)
                 prev_t = tt
             for _ in range(int(1.0 / dt)):                    # settle 1 s, keep the watchdog fed
-                bridge.heartbeat()
+                bridge.keepalive(epoch)
                 sleep(dt)
             current = q_goal
             done.append(t.trial_id)
     finally:
-        bridge.estop()
+        try:
+            bridge.estop()
+        except Exception:
+            pass
     return done
 
 

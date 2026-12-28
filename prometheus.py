@@ -2179,7 +2179,20 @@ def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optio
             import arm_bridge
             from eng import hil
             rep = hil.run_bench(arm_bridge.SimTransport())
-            return {"status": "success", "simulation_only": True, **rep.to_dict()}
+            out = {"status": "success", "simulation_only": True, **rep.to_dict(),
+                   "note": "No hardware was touched. This is evidence about the firmware's rules, not about the physical arm, "
+                           "its servo power or its e-stop wiring. The assistant cannot arm, connect to or move real hardware."}
+            try:
+                from eng import firmware_native
+                if firmware_native.available():
+                    nat = hil.run_bench(arm_bridge.SimTransport(firmware_native.NativeFirmware()))
+                    out["firmware_logic"] = {"evidence_class": nat.evidence_class, "passed": nat.passed, "counts": nat.counts()}
+                else:
+                    out["firmware_logic"] = {"available": False, "reason": "needs a C++ compiler and the sketch sources (a source "
+                                                                             "checkout); the installed app has neither"}
+            except Exception as e:                       # no compiler, or the sketch failed to build: say so
+                out["firmware_logic"] = {"available": False, "reason": str(e)[:300]}
+            return out
         if act == "arm_benchmark_sheet":
             from eng import arm_benchmark
             trials = arm_benchmark.make_plan(**{k: v for k, v in (params or {}).items() if k in ("n_points", "payloads", "speeds", "repeats", "seed")})

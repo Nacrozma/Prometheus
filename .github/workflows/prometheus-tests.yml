@@ -34,7 +34,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libportaudio2 libsndfile1
       - name: Install dependencies (the Windows job's set; no Whisper/PyTorch)
-        run: pip install openai python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pytest
+        run: pip install openai python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pyserial pytest
       - name: Test suite
         env:
           QT_QPA_PLATFORM: offscreen
@@ -59,3 +59,26 @@ jobs:
           python packaging/upgrade_gate.py seed "$RUNNER_TEMP/gate.json" "$RUNNER_TEMP/gate-seed.json"
           python packaging/upgrade_gate.py files "$RUNNER_TEMP/gate.json" "$RUNNER_TEMP/gate-files.json"
           python packaging/upgrade_gate.py verify "$RUNNER_TEMP/gate.json" "$RUNNER_TEMP/gate-verify.json"
+
+  # The arm firmware compiled for the real targets (P5). The tests compile the same sketch for the host against a
+  # stubbed Arduino API (tests/test_arm_firmware_native.py); this job proves it also builds with the AVR core,
+  # where the AVR-only parts (reset-cause register, hardware watchdog) are compiled in. Compiling is not running:
+  # nothing here touches a board.
+  firmware-avr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install the Arduino AVR core and the Servo library
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+          arduino-cli lib install Servo
+      - name: Compile for Uno and Nano (warnings shown, sizes reported)
+        run: |
+          for fqbn in arduino:avr:uno arduino:avr:nano; do
+            echo "::group::$fqbn"
+            arduino-cli compile --fqbn "$fqbn" --warnings all arduino/arm_controller
+            echo "::endgroup::"
+          done

@@ -1,4 +1,5 @@
-"""Tests for arm_bridge.py: framing, the firmware model's safety rules, and parity with the Arduino sketch."""
+"""Tests for arm_bridge.py: framing, the firmware model's safety rules (shared scenarios in tests/arm_scenarios.py), the host's
+enforcement, and parity of every protocol constant with the Arduino sketch."""
 import os
 import random
 import re
@@ -9,6 +10,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import arm_bridge as b  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from arm_scenarios import OP, ForceStateMixin, SafetyScenarios  # noqa: E402
+
 INO = os.path.join(ROOT, "arduino", "arm_controller", "arm_controller.ino")
 REST = b.REST_DEG
 
@@ -17,8 +21,9 @@ def link(armed: bool = True):
     """A simulated firmware + host. The firmware boots DISARMED; most tests start from a deliberate arm."""
     t = b.SimTransport()
     host = b.ArmBridge(t)
+    host.connect()
     if armed:
-        host.arm()
+        host.arm(operator=OP)
     return t, host
 
 
@@ -87,179 +92,134 @@ class Framing(unittest.TestCase):
             b.encode_frame(1, bytes(17))
 
 
-class FirmwareRules(unittest.TestCase):
-    def test_boots_disarmed_holding_rest(self):
-        t, host = link(armed=False)
-        t.advance(2.0)
-        self.assertEqual(t.firmware.state, b.STATE_DISARMED)
-        self.assertEqual(tuple(t.firmware.current), tuple(float(v) for v in REST))
-        host.heartbeat()                                          # a live link alone does not arm it
-        host.send_angles((120, 90, 90, 90, 40))
-        t.advance(1.0)
-        self.assertEqual(t.firmware.state, b.STATE_DISARMED)
-        self.assertEqual(tuple(t.firmware.current), tuple(float(v) for v in REST))
-        self.assertGreaterEqual(t.firmware.rejected_commands, 1)
+class ModelScenarios(ForceStateMixin, SafetyScenarios, unittest.TestCase):
+    """Every shared safety scenario against the Python model of the firmware."""
 
-    def test_a_board_reset_never_resumes_motion_by_itself(self):
-        t, host = link()
-        host.send_angles((150, 90, 90, 90, 40))
-        t.advance(0.2)
-        t.firmware = b.FirmwareSim(now=t.now)                     # brown-out: the board restarts with RAM cleared
-        for _ in range(20):                                       # the host keeps streaming as if nothing happened
-            host.send_angles((150, 90, 90, 90, 40))
-            t.advance(0.05)
-        self.assertEqual(t.firmware.state, b.STATE_DISARMED)
-        self.assertEqual(t.firmware.current[0], float(REST[0]))
+    def make_fw(self, **kw):
+        return b.FirmwareSim(**kw)
 
-    def test_hardware_estop_loop_latches_and_blocks_rearming(self):
-        t, host = link()
-        host.send_angles((170, 90, 90, 90, 40))
-        t.advance(0.2)
-        t.firmware.set_estop_loop(False, t.now)                   # button pressed or wire broken
-        held = t.firmware.current[0]
-        self.assertEqual(t.firmware.state, b.STATE_ESTOP)
-        host.arm()                                                # refused while the loop is open
-        host.send_angles((10, 90, 90, 90, 40))
-        t.advance(0.5)
-        self.assertEqual(t.firmware.state, b.STATE_ESTOP)
-        self.assertEqual(t.firmware.current[0], held)
-        t.firmware.set_estop_loop(True, t.now)                    # button released: still latched
-        t.advance(0.5)
-        self.assertEqual(t.firmware.state, b.STATE_ESTOP)
-        host.arm()                                                # only a deliberate re-arm clears it
-        self.assertEqual(t.firmware.state, b.STATE_OK)
-        self.assertEqual(t.firmware.target[0], held)
 
-    def test_open_estop_loop_at_boot_prevents_arming(self):
-        t = b.SimTransport(b.FirmwareSim(estop_loop_closed=False))
-        host = b.ArmBridge(t)
-        t.advance(0.1)
-        host.arm()
-        self.assertEqual(t.firmware.state, b.STATE_ESTOP)
+class ModelOnly(unittest.TestCase):
+    """Behaviour the host-compiled sketch cannot show (AVR-only code is compiled out there)."""
 
-    def test_first_valid_frame_establishes_the_link_and_motion_is_slew_limited(self):
-        t, host = link()
-        host.send_angles((120, 90, 90, 90, 40))
-        self.assertEqual(t.firmware.state, b.STATE_OK)
-        t.advance(0.2)
-        self.assertAlmostEqual(t.firmware.current[0], 90 + b.MAX_SLEW_DPS * 0.2, places=3)       # 30 deg in 0.2 s at most 90 deg/s... capped by distance
-        host.heartbeat()
-        t.advance(0.4)
-        host.heartbeat()
-        t.advance(0.4)
-        self.assertAlmostEqual(t.firmware.current[0], 120.0, places=6)
-
-    def test_no_joint_ever_exceeds_the_slew_limit(self):
-        t, host = link()
-        host.send_angles((0, 180, 0, 180, 100))
-        prev = list(t.firmware.current)
-        for _ in range(100):
-            t.advance(0.01)
-            host.heartbeat()
-            for a, c in zip(prev, t.firmware.current):
-                self.assertLessEqual(abs(c - a), b.MAX_SLEW_DPS * 0.01 + 1e-9)
-            prev = list(t.firmware.current)
-
-    def test_firmware_clamps_even_if_the_host_does_not(self):
-        t = b.SimTransport()
-        t.write(b.encode_frame(b.CMD_CLEAR_ESTOP))                                                    # arm
-        t.write(b.encode_frame(b.CMD_SET_ANGLES, b.encode_angles((90, 90, 90, 90, 150))))          # gripper limit is 100
-        self.assertEqual(t.firmware.target[4], 100.0)
-        self.assertEqual(t.firmware.clamped_commands, 1)
-
-    def test_host_refuses_out_of_limit_angles(self):
-        _, host = link()
-        with self.assertRaises(ValueError):
-            host.send_angles((90, 90, 90, 90, 150))
-        with self.assertRaises(ValueError):
-            host.send_angles((90, 90, 90, 90, 5))
-
-    def test_watchdog_holds_position_when_the_host_goes_quiet(self):
-        t, host = link()
-        host.send_angles((180, 90, 90, 90, 40))
-        t.advance(0.3)
-        mid = t.firmware.current[0]
-        self.assertLess(mid, 180)
-        t.advance(2.0)                                           # no more frames
-        self.assertEqual(t.firmware.state, b.STATE_LINK_LOST)
-        frozen = t.firmware.current[0]
-        self.assertLess(frozen, 180)                              # it stopped where it was at the watchdog, not at the target
-        self.assertLess(frozen, mid + b.MAX_SLEW_DPS * (b.WATCHDOG_S + 0.05))
-        t.advance(2.0)
-        self.assertEqual(t.firmware.current[0], frozen)
-
-    def test_heartbeats_keep_the_link_alive(self):
-        t, host = link()
-        host.send_angles((100, 90, 90, 90, 40))
-        for _ in range(100):
+    def test_a_brownout_or_watchdog_reset_boots_into_a_hardware_fault(self):
+        for cause, fault in ((b.RESET_BROWNOUT, b.FAULT_BROWNOUT_RESET), (b.RESET_WATCHDOG, b.FAULT_WATCHDOG_RESET)):
+            t = b.SimTransport(b.FirmwareSim(reset_cause=cause))
+            h = b.ArmBridge(t)
+            h.connect()
+            self.assertEqual(h.hello["reset_cause"], cause)
+            self.assertEqual(t.firmware.state, b.STATE_HW_FAULT)
+            self.assertEqual(t.firmware.last_fault, fault)
+            self.assertEqual(h.display_state()["key"], "hw_fault")
+            with self.assertRaises(b.ArmSafetyError):
+                h.arm(operator=OP)
+            with self.assertRaises(b.ArmSafetyError):
+                h.ack_fault(operator=OP)                           # the e-stop loop has not been seen closed for 0.1 s yet
             t.advance(0.2)
-            host.heartbeat()
-        self.assertEqual(t.firmware.state, b.STATE_OK)
+            h.ack_fault(operator=OP)
+            self.assertEqual(t.firmware.state, b.STATE_DISARMED)
 
-    def test_link_recovers_after_a_watchdog_stop(self):
-        t, host = link()
-        host.send_angles((100, 90, 90, 90, 40))
-        t.advance(1.0)
-        self.assertEqual(t.firmware.state, b.STATE_LINK_LOST)
-        host.send_angles((110, 90, 90, 90, 40))
-        self.assertEqual(t.firmware.state, b.STATE_OK)
+    def test_a_power_on_reset_boots_disarmed(self):
+        t = b.SimTransport(b.FirmwareSim(reset_cause=b.RESET_POWER_ON | b.RESET_EXTERNAL))
+        self.assertEqual(t.firmware.state, b.STATE_DISARMED)
 
-    def test_estop_freezes_and_blocks_motion_until_cleared(self):
-        t, host = link()
-        host.send_angles((180, 90, 90, 90, 40))
+
+class Host(unittest.TestCase):
+    def test_a_fresh_host_is_never_armed(self):
+        t, h = link()
+        h2 = b.ArmBridge(t)                                       # the application restarted
+        self.assertFalse(h2.armed)
+        with self.assertRaises(b.ArmSafetyError):
+            h2.send_angles(REST)
+        with self.assertRaises(b.ArmSafetyError):
+            h2.heartbeat()
+
+    def test_host_validation(self):
+        _, h = link()
+        for bad in ((90, 90, 90, 90), (90, 90, 90, 90, float("nan")), (90, 90, 90, 90, float("inf")), (90, 90, 90, 90, True),
+                    (90, 90, 90, 90, "40"), (90, 90, 90, 90, 150), (90, 90, 90, 90, 5), "90,90,90,90,40"):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                h.send_angles(bad)
+        with self.assertRaises(ValueError):
+            h.move_joints({"elbo": 80})                            # invalid joint identifier
+        h.move_joints({"elbow": 80})
+        self.assertEqual(h.commanded[2], 80.0)
+
+    def test_host_rate_limit(self):
+        t, h = link()
+        h.send_angles((100, 90, 90, 90, 40))
+        with self.assertRaises(b.ArmSafetyError) as e:
+            h.send_angles((101, 90, 90, 90, 40))
+        self.assertEqual(e.exception.reason, "rate")
+
+    def test_the_host_latches_when_the_controller_goes_quiet(self):
+        t, h = link()
+        h.keepalive()
+        t.advance(0.6)                                             # nothing sent, nothing received
+        with self.assertRaises(b.ArmSafetyError):
+            h.send_angles((100, 90, 90, 90, 40))
+        self.assertIn("watchdog", h.host_fault)
+        self.assertFalse(h.armed)
+
+    def test_retired_clear_estop_raises(self):
+        _, h = link()
+        with self.assertRaises(b.ArmSafetyError):
+            h.clear_estop()
+
+    def test_protocol_mismatch_is_refused(self):
+        class Old(b.FirmwareSim):
+            def _frame(self, cmd, payload, now):
+                if cmd == b.CMD_HELLO:
+                    return self._send(b.RSP_HELLO, bytes([1]) + b.u16(7) + b"\x00" + b.u16(100))
+                return super()._frame(cmd, payload, now)
+        h = b.ArmBridge(b.SimTransport(Old()))
+        with self.assertRaises(b.ArmSafetyError) as e:
+            h.connect()
+        self.assertEqual(e.exception.reason, "protocol")
+        self.assertEqual(h.link, "disconnected")
+
+    def test_no_answer_to_hello(self):
+        class Silent:
+            now = 0.0
+
+            def advance(self, s, step=0.01):
+                self.now += s
+
+            def write(self, data):
+                pass
+
+            def read(self):
+                return b""
+        h = b.ArmBridge(Silent())
+        with self.assertRaises(b.ArmSafetyError):
+            h.connect(timeout=0.2)
+        self.assertEqual(h.display_state()["key"], "disconnected")
+
+    def test_events_record_every_safety_transition(self):
+        t, h = link()
         t.advance(0.2)
-        host.estop()
-        held = t.firmware.current[0]
-        host.send_angles((0, 90, 90, 90, 40))                    # ignored
-        t.advance(0.5)
-        host.heartbeat()                                          # a heartbeat must NOT clear an e-stop
-        t.advance(0.3)
-        self.assertEqual(t.firmware.state, b.STATE_ESTOP)
-        self.assertEqual(t.firmware.current[0], held)
-        self.assertGreaterEqual(t.firmware.rejected_commands, 1)
-        host.clear_estop()
-        self.assertEqual(t.firmware.state, b.STATE_OK)
-        self.assertEqual(t.firmware.target[0], held)             # clearing does not resume the old target
-        host.send_angles((60, 90, 90, 90, 40))
-        t.advance(1.0)
-        host.heartbeat()
-        self.assertLess(t.firmware.current[0], held)
+        h.keepalive()
+        h.estop()
+        h.ack_fault(operator="Ada")
+        h.arm(operator="Ada")
+        names = [e["event"] for e in h.events]
+        for ev in ("connected", "arming", "armed", "e-stop sent"):
+            self.assertIn(ev, names)
+        self.assertTrue(any(e["event"] == "armed" and "Ada" in e["detail"] for e in h.events))
 
-    def test_estop_survives_the_watchdog(self):
-        t, host = link()
-        host.estop()
-        t.advance(5.0)
-        self.assertEqual(t.firmware.state, b.STATE_ESTOP)
+    def test_listing_ports_never_opens_one(self):
+        ports, why = b.list_serial_ports()
+        self.assertTrue(ports is not None or "pyserial" in why or "cannot list" in why)
 
-    def test_corrupted_and_dropped_frames_do_not_move_the_arm(self):
-        t, host = link()
-        host.heartbeat()
-        t.corrupt_next_writes = 1
-        host.send_angles((170, 90, 90, 90, 40))
-        t.advance(1.0)
-        self.assertEqual(t.firmware.current[0], 90.0)
-        t.drop_next_writes = 1
-        host.send_angles((170, 90, 90, 90, 40))
-        t.advance(0.1)
-        self.assertEqual(t.firmware.current[0], 90.0)
-
-    def test_status_reports_state_and_pose(self):
-        t, host = link()
-        host.send_angles((100, 90, 90, 90, 40))
-        t.advance(0.05)
-        st = host.request_status()
-        self.assertEqual(st["state"], b.STATE_OK)
-        self.assertAlmostEqual(st["angles_deg"][0], t.firmware.current[0], places=1)
-
-    def test_wrong_length_set_angles_is_rejected(self):
-        t = b.SimTransport()
-        t.write(b.encode_frame(b.CMD_SET_ANGLES, b"\x01\x02\x03"))
-        self.assertEqual(t.firmware.rejected_commands, 1)
-        self.assertEqual(list(t.firmware.target), list(map(float, REST)))
+    def test_states_without_a_link_are_unknown_not_safe(self):
+        d = b.describe_state(None)
+        self.assertEqual(d["key"], "disconnected")
+        self.assertIn("unknown", d["explanation"])
+        self.assertFalse(d["can_arm"])
 
 
 class SketchParity(unittest.TestCase):
-    """The Arduino sketch cannot be compiled here, but its protocol constants must at least match the model."""
+    """The protocol constants, states, faults, reasons, limits and timings of the sketch equal the Python side."""
 
     @classmethod
     def setUpClass(cls):
@@ -276,16 +236,22 @@ class SketchParity(unittest.TestCase):
         return [float(x) for x in m.group(1).split(",")]
 
     def test_protocol_constants_match(self):
-        for name in ("SOF", "MAX_PAYLOAD", "CMD_SET_ANGLES", "CMD_HEARTBEAT", "CMD_ESTOP", "CMD_CLEAR_ESTOP", "CMD_GET_STATUS",
-                     "RSP_STATUS", "CRC_POLY", "NUM_JOINTS"):
+        names = [n for n in dir(b) if re.fullmatch(r"(CMD|RSP)_[A-Z_]+", n) and n != "CMD_NAMES"] + ["SOF", "MAX_PAYLOAD", "CRC_POLY", "NUM_JOINTS",
+                                                                                 "PROTOCOL_VERSION", "FIRMWARE_BUILD"]
+        for name in names:
             self.assertEqual(self.const(name), float(getattr(b, name)), name)
-        self.assertEqual(self.const("WATCHDOG_MS") / 1000, b.WATCHDOG_S)
+        for py, c in (("WATCHDOG_S", "WATCHDOG_MS"), ("ARM_WINDOW_S", "ARM_WINDOW_MS"), ("MIN_CMD_INTERVAL_S", "MIN_CMD_INTERVAL_MS"),
+                      ("ESTOP_CLEAR_STABLE_S", "ESTOP_CLEAR_STABLE_MS"), ("LOOP_STALL_S", "LOOP_STALL_MS")):
+            self.assertAlmostEqual(self.const(c) / 1000, getattr(b, py), msg=c)
         self.assertEqual(self.const("MAX_SLEW_DPS"), b.MAX_SLEW_DPS)
 
-    def test_states_match(self):
-        for name, value in (("STATE_OK", b.STATE_OK), ("STATE_LINK_LOST", b.STATE_LINK_LOST), ("STATE_ESTOP", b.STATE_ESTOP),
-                            ("STATE_DISARMED", b.STATE_DISARMED)):
-            self.assertIn(f"{name} = {value}", self.src)
+    def test_states_faults_reasons_and_flags_match(self):
+        for prefix in ("STATE_", "FAULT_", "R_", "FLAG_"):
+            names = [n for n in dir(b) if n.startswith(prefix) and isinstance(getattr(b, n), int) and n not in ("STATE_OK", "STATE_LINK_LOST")
+                     and not n.startswith("STATE_NAMES")]
+            self.assertTrue(names, prefix)
+            for n in names:
+                self.assertEqual(self.const(n), float(getattr(b, n)), n)
 
     def test_limits_and_rest_pose_match(self):
         self.assertEqual(self.array("LIMIT_MIN"), [float(lo) for lo, _ in b.LIMITS_DEG])
@@ -293,20 +259,38 @@ class SketchParity(unittest.TestCase):
         self.assertEqual(self.array("REST_DEG"), [float(v) for v in b.REST_DEG])
 
     def test_sketch_states_its_status_honestly_and_has_balanced_braces(self):
-        self.assertIn("NOT COMPILED OR RUN", self.src)
+        self.assertIn("NOT COMPILED OR RUN ON A BOARD", self.src)
         self.assertEqual(self.src.count("{"), self.src.count("}"))
         self.assertEqual(self.src.count("("), self.src.count(")"))
 
     def test_sketch_keeps_the_safety_rules(self):
-        for needle in ("WATCHDOG_MS", "LIMIT_MIN", "LIMIT_MAX", "MAX_SLEW_DPS", "STATE_ESTOP", "does not trust the host"):
-            self.assertIn(needle, self.src)
-
-    def test_sketch_boots_disarmed_and_has_the_estop_input(self):
         self.assertIn("State state = STATE_DISARMED", self.src)
-        self.assertIn("state == STATE_OK) {", self.src)                   # motion only when armed and linked
         self.assertIn("#define USE_ESTOP_INPUT 1", self.src)               # fail-safe default
         self.assertIn("INPUT_PULLUP", self.src)
-        self.assertIn("!estopInputOpen()", self.src)                       # re-arm refused while the loop is open
+        self.assertIn("does not trust the host", self.src)
+        self.assertNotIn("state = STATE_ARMED;\n  switch", self.src)
+        setup = self.src[self.src.index("void setup()"):self.src.index("void loop()")]
+        self.assertNotIn(".attach(", setup)                                 # no servo is driven at boot
+        self.assertNotIn("writeServo", setup)
+        handle = self.src[self.src.index("void handleFrame"):self.src.index("void shift")]
+        self.assertEqual(handle.count("state = STATE_ARMED"), 1)            # exactly one way in: ARM_CONFIRM
+        self.assertLess(handle.index("case CMD_ARM_CONFIRM"), handle.index("state = STATE_ARMED"))
+
+
+class SafetyDocs(unittest.TestCase):
+    """docs/hardware/ARM_SAFETY.md carries the transition and refusal tables generated from the code."""
+
+    def test_tables_are_current(self):
+        doc = open(os.path.join(ROOT, "docs", "hardware", "ARM_SAFETY.md"), encoding="utf-8").read()
+        for block in (b.transition_table_markdown(), b.reason_table_markdown()):
+            self.assertIn(block, doc, "regenerate the table in docs/hardware/ARM_SAFETY.md from arm_bridge")
+        self.assertEqual(doc.count(b.TABLE_BEGIN), 1)
+
+    def test_every_row_has_a_known_state(self):
+        known = set(b.FW_STATE_KEYS.values()) | {"boot", b.ANY, "unchanged"}
+        for row in b.TRANSITIONS:
+            self.assertIn(row[0], known, row)
+            self.assertIn(row[2], known, row)
 
 
 if __name__ == "__main__":

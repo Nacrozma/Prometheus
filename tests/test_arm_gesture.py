@@ -167,7 +167,8 @@ class WholeChain(unittest.TestCase):
     def test_the_simulated_arm_follows_the_hand_and_stays_safe(self):
         t = br.SimTransport()
         host = br.ArmBridge(t)
-        host.arm()                                                 # the firmware boots disarmed
+        host.connect()
+        host.arm(operator="test")                                  # the firmware boots disarmed; a person arms
         ctrl = g.GestureController(arm_after=4)
         max_step = 0.0
         prev = list(t.firmware.current)
@@ -175,15 +176,17 @@ class WholeChain(unittest.TestCase):
             phase = i / 240
             hand = g.synthetic_hand(0.35 + 0.3 * phase, 0.45, 0.12 + 0.04 * math.sin(6 * phase), pinch=1.0 if phase < 0.7 else 0.2)
             cmd = ctrl.step(hand)
-            host.heartbeat()
+            host.keepalive()
             if cmd.send:
                 host.send_angles(cmd.servo_deg)
             t.advance(1 / 30)
             max_step = max(max_step, max(abs(a - b) for a, b in zip(prev, t.firmware.current)))
             prev = list(t.firmware.current)
-        self.assertEqual(t.firmware.state, br.STATE_OK)
-        self.assertLessEqual(max_step, br.MAX_SLEW_DPS / 30 + 1e-6)
-        self.assertEqual(t.firmware.clamped_commands, 0)           # the host never asked for something illegal
+        self.assertEqual(t.firmware.state, br.STATE_ARMED)
+        # motion happens in 10 ms ticks, each limited to MAX_SLEW_DPS x its elapsed time; a 1/30 s sample window can
+        # straddle one extra tick, so the bound is the rate x (window + one tick period)
+        self.assertLessEqual(max_step, br.MAX_SLEW_DPS * (1 / 30 + 0.010) + 1e-3)
+        self.assertEqual(t.firmware.rejected_commands, 0)          # the host never asked for something illegal
         self.assertLess(t.firmware.current[4], 60)                 # the pinch closed the gripper toward the end
         tip = arm_sim.forward(arm_sim.from_servo_angles(t.firmware.current[:4]))["tip"]
         self.assertGreater(tip[0], 0.05)
@@ -191,16 +194,17 @@ class WholeChain(unittest.TestCase):
     def test_if_the_pipeline_dies_the_arm_stops(self):
         t = br.SimTransport()
         host = br.ArmBridge(t)
-        host.arm()
+        host.connect()
+        host.arm(operator="test")
         ctrl = g.GestureController(arm_after=3)
         for _ in range(30):
             cmd = ctrl.step(g.synthetic_hand(0.3, 0.5, 0.15))
-            host.heartbeat()
+            host.keepalive()
             if cmd.send:
                 host.send_angles(cmd.servo_deg)
             t.advance(1 / 30)
         t.advance(2.0)                                             # the host program crashed: no more frames
-        self.assertEqual(t.firmware.state, br.STATE_LINK_LOST)
+        self.assertEqual(t.firmware.state, br.STATE_COMM_FAULT)    # latched: coming back would not resume it
         frozen = list(t.firmware.current)
         self.assertEqual(list(t.firmware.target), frozen)          # the unfinished move was abandoned, not just paused
         t.advance(3.0)

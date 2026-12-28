@@ -160,15 +160,44 @@ class Benchmark(unittest.TestCase):
         # repeatability of x offsets -0.5, 0, +0.5 mm: l = 0.5,0,0.5 -> mean 1/3 mm, std 0.2887 mm
         self.assertAlmostEqual(s["per_waypoint"][0]["repeatability_RP_m"], (1 / 3 + 3 * 0.2886751) * 1e-3, places=7)
 
-    def test_execute_needs_a_person_for_every_move_and_never_arms(self):
+    def test_execute_never_arms_and_refuses_on_an_unarmed_bridge(self):
         t = br.SimTransport()
         host = br.ArmBridge(t)
+        host.connect()
+        trials = bm.make_plan(n_points=3, repeats=1, payloads=(0.0,))
+        with self.assertRaises(br.ArmSafetyError):                         # refused loudly, not silently ignored
+            bm.execute(host, trials, lambda tr: True, lambda s: t.advance(s))
+        self.assertEqual(t.firmware.state, br.STATE_ESTOP)                 # stopped at the end
+        self.assertFalse(t.firmware.attached)                              # never armed: no servo was ever driven
+
+    def test_execute_asks_before_every_move_and_stops_on_no(self):
+        t = br.SimTransport()
+        host = br.ArmBridge(t)
+        host.connect()
+        host.arm(operator="test")
         trials = bm.make_plan(n_points=3, repeats=1, payloads=(0.0,))
         asked = []
         done = bm.execute(host, trials, lambda tr: asked.append(tr.trial_id) or len(asked) < 3, lambda s: t.advance(s))
         self.assertEqual(len(done), 2)                                     # the third confirmation said no
-        self.assertEqual(t.firmware.state, br.STATE_ESTOP)                 # stopped at the end
-        self.assertEqual(t.firmware.current[0], float(br.REST_DEG[0]))     # never armed: nothing moved
+        self.assertEqual(t.firmware.state, br.STATE_ESTOP)
+
+    def test_execute_stops_for_good_after_a_fault(self):
+        t = br.SimTransport()
+        host = br.ArmBridge(t)
+        host.connect()
+        host.arm(operator="test")
+        trials = bm.make_plan(n_points=3, repeats=1, payloads=(0.0,))
+        n = {"moves": 0}
+
+        def confirm(tr):
+            n["moves"] += 1
+            if n["moves"] == 2:
+                t.firmware.set_estop_loop(False, t.now)                    # someone presses the e-stop mid-run
+            return True
+        with self.assertRaises(br.ArmSafetyError):
+            bm.execute(host, trials, confirm, lambda s: t.advance(s))
+        self.assertEqual(t.firmware.state, br.STATE_ESTOP)
+        self.assertFalse(host.armed)
 
 
 class GestureLab(unittest.TestCase):

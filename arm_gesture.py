@@ -9,12 +9,14 @@ The mapping (selfie view by default, so moving your hand to YOUR right moves the
 
 What stands between a noisy webcam and a servo:
   * validation   - wrong shape, NaN, off-screen, or a degenerate/too-small hand is rejected
-  * arming       - the arm only starts following after the hand has been stable for several frames
+  * engaging     - the arm only starts following after the hand has been stable for several frames.
+                   (This is NOT arming the controller: a gesture can never arm, re-arm or clear a fault. Only a
+                   person can, through arm_bridge.ArmBridge.arm(operator=...) at an interactive prompt.)
   * outlier gate - a one-frame jump (tracker glitch) is ignored unless it persists
   * smoothing    - exponential filter + dead-band so sensor jitter doesn't reach the servos
   * workspace    - a target outside what the arm can reach is pulled back to the reachable boundary
   * hand lost    - the arm holds its last pose, then stops following (it never "returns" by itself)
-  * downstream   - arm_bridge adds slew limits, limits, a watchdog and an e-stop
+  * downstream   - arm_bridge adds the safety state machine: limits, slew limit, a latched watchdog, e-stop
 
 The pure-Python pipeline is tested with synthetic hands (tests/test_arm_gesture.py). Whether the real
 MediaPipe tracker gives landmarks good enough for this has NOT been tested by the author: that needs a
@@ -172,14 +174,14 @@ class GestureController:
         center = (feats.center_x, feats.center_y)
         raw, openness = features_to_target(feats, self.calib)
 
-        if self.state in ("idle", "arming"):
+        if self.state in ("idle", "engaging"):
             # arming: the hand must hold roughly still for several frames before the arm follows it
             steady = self._last_center is not None and math.dist(center, self._last_center) < 0.05
             self._stable = self._stable + 1 if (steady or self.state == "idle") else 1
             self._last_center = center
-            self.state = "arming"
+            self.state = "engaging"
             if self._stable < self.arm_after:
-                return Command("arming", False, reason=f"hold still ({self._stable}/{self.arm_after})")
+                return Command("engaging", False, reason=f"hold still ({self._stable}/{self.arm_after})")
             self.state = "tracking"
             self._filtered = list(raw)
             self._open = openness
