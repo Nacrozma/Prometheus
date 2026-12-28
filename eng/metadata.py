@@ -677,6 +677,76 @@ _CLOSED_FORM = (
 SPECS.update({s.id: s for s in _CLOSED_FORM})
 
 
+# ------------------------------------------------------------------ studies over any registered model (eng/studies.py), P4
+# A study only runs registered models and arranges their results; the numbers it reports carry the validation class of
+# the model it ran (results.model_validation). The class below is that of the study method itself.
+STUDY_TESTS = "tests/test_eng_studies.py"
+_STUDY_COMMON = (T("model", "the registered model to study", required=True),
+                 S("base", "the model's inputs, as for a normal run ({\"value\", \"unit\"} allowed); defaults otherwise"))
+_STUDY_OUT = (O("model", None, "the model that was run"), O("model_version", None, "its version"),
+              O("model_validation", None, "validation class of the model that produced every number"))
+_STUDY_LIMITS = ("only as good as the model it runs; its assumptions and limitations apply",
+                 "inputs that are not numbers cannot be varied")
+_STUDIES = (
+    ModelSpec(
+        "parameter_sweep", "Parameter sweep with Pareto front", "method", "1.0.0",
+        _STUDY_COMMON + (
+            T("parameter", "numeric input to vary", required=True),
+            P("values", "-", "values to run, in the parameter's declared unit", kind="number_list"),
+            P("start", "-", "first value (with stop and points), in the parameter's declared unit"),
+            P("stop", "-", "last value, in the parameter's declared unit"),
+            Param("points", "number of values between start and stop", "-", "integer", False, 11, (2, 200)),
+            T("scale", "spacing between start and stop", ("linear", "log"), "linear"),
+            S("outputs", "output names to keep (default: every numeric output, up to 12)"),
+            S("pareto", "objectives for a Pareto front {output: 'min' | 'max'} (two or more)")),
+        _STUDY_OUT + (
+            O("parameter", None, "the varied input"), O("parameter_unit", None, "its unit"),
+            O("points", "-", "values requested"), O("evaluated", "-", "values the model ran"),
+            O("outputs", None, "the outputs kept, with their units"),
+            O("table", None, "one row per value: the value and each chosen output (units: parameter_unit, outputs)"),
+            O("failed", None, "values the model refused, with its reason"),
+            O("pareto_objectives", None, "the Pareto objectives (output, min | max)"),
+            O("pareto_front", None, "values on the Pareto front of the chosen objectives")),
+        ("only the swept parameter changes; every other input is held",),
+        _STUDY_LIMITS + ("a sweep samples the values given; it does not find an optimum between them",),
+        "analytically verified", (STUDY_TESTS,), "sweep of a closed-form model against its formula; Pareto front against a hand-worked set",
+        open_params=True),
+    ModelSpec(
+        "sensitivity", "Local sensitivity (one at a time)", "method", "1.0.0",
+        _STUDY_COMMON + (
+            S("parameters", "numeric inputs to perturb (default: every numeric input with a value)"),
+            S("outputs", "output names (default: every numeric output, up to 12)"),
+            P("rel_step", "-", "relative step for the central difference", default=1e-3, range=(1e-8, 0.1))),
+        _STUDY_OUT + (
+            O("sensitivities", None, "per input and output: derivative (output unit per input unit) and normalised sensitivity (-), ranked"),
+            O("base_outputs", None, "the outputs at the base point"), O("rel_step", "-", "relative step used"),
+            O("method", None, "how the derivatives were taken"), O("runs", "-", "model runs made")),
+        ("local, linear behaviour around the base point",),
+        _STUDY_LIMITS + ("interactions between inputs are not captured (one input at a time)",),
+        "analytically verified", (STUDY_TESTS,), "power-law model: normalised sensitivities equal the exponents",
+        open_params=True),
+    ModelSpec(
+        "model_uncertainty", "Uncertainty through a registered model (GUM and Monte Carlo)", "method", "1.0.0",
+        _STUDY_COMMON + (
+            T("output", "output whose uncertainty is wanted", required=True),
+            S("uncertainties", "standard uncertainty per input {input: u}, in the input's declared unit", required=True),
+            Param("samples", "Monte Carlo samples", "-", "integer", False, 2000, (100, 5000)),
+            Param("seed", "random seed (same seed, same result)", "-", "integer", False, 0),
+            S("distribution", "per input 'normal' (default) or 'uniform'")),
+        _STUDY_OUT + (
+            O("output", None, "the output studied"), O("output_unit", None, "its unit"),
+            O("inputs", None, "each uncertain input: value, standard uncertainty, unit"),
+            O("linear", None, "GUM first order: value, standard uncertainty, sensitivities, contributions (unit: output_unit)"),
+            O("monte_carlo", None, "Monte Carlo mean, standard deviation and 95 % interval (unit: output_unit)"),
+            O("agreement", "-", "relative difference between the two standard uncertainties")),
+        ("uncorrelated inputs", "normal input distributions unless stated"),
+        _STUDY_LIMITS + ("model-form error is not estimated; only the stated input uncertainties are propagated",),
+        "analytically verified", (STUDY_TESTS,), "linear model: both methods against the closed-form standard uncertainty",
+        open_params=True),
+)
+SPECS.update({s.id: s for s in _STUDIES})
+
+
 def check(spec: ModelSpec) -> list:
     """Completeness problems of one spec (empty when complete). Used by the tests and the doc generator."""
     probs = []

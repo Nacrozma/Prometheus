@@ -280,6 +280,26 @@ EXAMPLES.update({
                   supports={"A": "pin", "B": "roller"}, loads={"C": [0, -10000]}),
 })
 
+def _study(name: str) -> Callable[..., dict]:
+    def run(**p) -> dict:
+        from . import studies
+
+        return getattr(studies, name)(**p)
+    run.__name__ = name
+    return run
+
+
+MODELS.update({n: (_study(n), "method", "") for n in ("parameter_sweep", "sensitivity", "model_uncertainty")})
+EXAMPLES.update({
+    "parameter_sweep": dict(model="isentropic", parameter="M", start=0.5, stop=3.0, points=11,
+                            outputs=["p0_over_p", "T0_over_T", "A_over_Astar"]),
+    "sensitivity": dict(model="beam", base=dict(support="cantilever", load="point", length=1.0, magnitude=1000,
+                                                E=200e9, I=8e-9), parameters=["length", "magnitude", "E", "I"]),
+    "model_uncertainty": dict(model="beam", output="max_deflection_m",
+                              base=dict(support="cantilever", load="point", length=1.0, magnitude=1000, E=200e9, I=8e-9),
+                              uncertainties={"length": 0.002, "magnitude": 20, "E": 4e9, "I": 2e-10}, samples=2000),
+})
+
 SPECS = metadata.SPECS
 assert set(SPECS) == set(MODELS), "every registered model needs metadata (eng/metadata.py)"
 # MODELS keeps its historical shape (function, category, usage text); the text now comes from the metadata.

@@ -81,6 +81,9 @@ they are out of date.
 | `safety_factor` | 1.0.0 | machine | analytically verified (known-answer tests against textbook formulas worked by hand) | `tests/test_engineering.py` |
 | `shaft` | 1.0.0 | machine | analytically verified | `tests/test_eng_structures_machine.py`, `docs/VALIDATION.md` |
 | `torsion_shear` | 1.0.0 | machine | analytically verified (known-answer tests against textbook formulas worked by hand) | `tests/test_engineering.py` |
+| `model_uncertainty` | 1.0.0 | method | analytically verified (linear model: both methods against the closed-form standard uncertainty) | `tests/test_eng_studies.py` |
+| `parameter_sweep` | 1.0.0 | method | analytically verified (sweep of a closed-form model against its formula; Pareto front against a hand-worked set) | `tests/test_eng_studies.py` |
+| `sensitivity` | 1.0.0 | method | analytically verified (power-law model: normalised sensitivities equal the exponents) | `tests/test_eng_studies.py` |
 | `uncertainty` | 1.0.0 | method | analytically verified (power-law propagation; Monte Carlo against linear (numerically verified)) | `tests/test_eng_lab.py`, `docs/VALIDATION.md` |
 | `beam` | 1.0.0 | structures | analytically verified (known-answer tests against textbook formulas worked by hand; cross-checked against frame) | `tests/test_engineering.py`, `tests/test_eng_structures_machine.py` |
 | `bending_stress` | 1.0.0 | structures | analytically verified (known-answer tests against textbook formulas worked by hand) | `tests/test_engineering.py` |

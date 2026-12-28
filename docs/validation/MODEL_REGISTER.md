@@ -4,7 +4,7 @@ Generated from `eng/metadata.py` by `python tools/gen_model_register.py`; do not
 
 Inputs: a number is read in the unit shown (SI unless the name says otherwise); `{"value": x, "unit": "..."}` is converted and checked (incompatible dimensions and unknown units are refused). Ranges are the model's stated validity: a value outside gives an `outside_valid_range` warning. Validation classes are defined in [`docs/VALIDATION.md`](../VALIDATION.md); no model is hardware tested.
 
-41 models.
+44 models.
 
 ## `circular_orbit` — Circular orbit
 
@@ -928,6 +928,108 @@ Assumptions: circular shaft; linear elastic.
 Limitations: no stress concentration at keyways or shoulders.
 
 Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
+## `model_uncertainty` — Uncertainty through a registered model (GUM and Monte Carlo)
+
+* Version **1.0.0** · category method · validation **analytically verified** (linear model: both methods against the closed-form standard uncertainty)
+* Evidence: `tests/test_eng_studies.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `model` | — | yes |  |  | the registered model to study (text) |
+| `base` | — |  |  |  | the model's inputs, as for a normal run ({"value", "unit"} allowed); defaults otherwise (structure) |
+| `output` | — | yes |  |  | output whose uncertainty is wanted (text) |
+| `uncertainties` | — | yes |  |  | standard uncertainty per input {input: u}, in the input's declared unit (structure) |
+| `samples` | - |  | 2000 | 100 … 5000 | Monte Carlo samples (integer) |
+| `seed` | - |  | 0 |  | random seed (same seed, same result) (integer) |
+| `distribution` | — |  |  |  | per input 'normal' (default) or 'uniform' (structure) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `model` | — | the model that was run |
+| `model_version` | — | its version |
+| `model_validation` | — | validation class of the model that produced every number |
+| `output` | — | the output studied |
+| `output_unit` | — | its unit |
+| `inputs` | — | each uncertain input: value, standard uncertainty, unit |
+| `linear` | — | GUM first order: value, standard uncertainty, sensitivities, contributions (unit: output_unit) |
+| `monte_carlo` | — | Monte Carlo mean, standard deviation and 95 % interval (unit: output_unit) |
+| `agreement` | - | relative difference between the two standard uncertainties |
+
+Assumptions: uncorrelated inputs; normal input distributions unless stated.
+
+Limitations: only as good as the model it runs; its assumptions and limitations apply; inputs that are not numbers cannot be varied; model-form error is not estimated; only the stated input uncertainties are propagated.
+
+Versions: 1.0.0 first registered version.
+
+## `parameter_sweep` — Parameter sweep with Pareto front
+
+* Version **1.0.0** · category method · validation **analytically verified** (sweep of a closed-form model against its formula; Pareto front against a hand-worked set)
+* Evidence: `tests/test_eng_studies.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `model` | — | yes |  |  | the registered model to study (text) |
+| `base` | — |  |  |  | the model's inputs, as for a normal run ({"value", "unit"} allowed); defaults otherwise (structure) |
+| `parameter` | — | yes |  |  | numeric input to vary (text) |
+| `values` | - |  |  |  | values to run, in the parameter's declared unit (number_list) |
+| `start` | - |  |  |  | first value (with stop and points), in the parameter's declared unit (number) |
+| `stop` | - |  |  |  | last value, in the parameter's declared unit (number) |
+| `points` | - |  | 11 | 2 … 200 | number of values between start and stop (integer) |
+| `scale` | — |  | "linear" | linear, log | spacing between start and stop (text) |
+| `outputs` | — |  |  |  | output names to keep (default: every numeric output, up to 12) (structure) |
+| `pareto` | — |  |  |  | objectives for a Pareto front {output: 'min' \| 'max'} (two or more) (structure) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `model` | — | the model that was run |
+| `model_version` | — | its version |
+| `model_validation` | — | validation class of the model that produced every number |
+| `parameter` | — | the varied input |
+| `parameter_unit` | — | its unit |
+| `points` | - | values requested |
+| `evaluated` | - | values the model ran |
+| `outputs` | — | the outputs kept, with their units |
+| `table` | — | one row per value: the value and each chosen output (units: parameter_unit, outputs) |
+| `failed` | — | values the model refused, with its reason |
+| `pareto_objectives` | — | the Pareto objectives (output, min \| max) |
+| `pareto_front` | — | values on the Pareto front of the chosen objectives |
+
+Assumptions: only the swept parameter changes; every other input is held.
+
+Limitations: only as good as the model it runs; its assumptions and limitations apply; inputs that are not numbers cannot be varied; a sweep samples the values given; it does not find an optimum between them.
+
+Versions: 1.0.0 first registered version.
+
+## `sensitivity` — Local sensitivity (one at a time)
+
+* Version **1.0.0** · category method · validation **analytically verified** (power-law model: normalised sensitivities equal the exponents)
+* Evidence: `tests/test_eng_studies.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `model` | — | yes |  |  | the registered model to study (text) |
+| `base` | — |  |  |  | the model's inputs, as for a normal run ({"value", "unit"} allowed); defaults otherwise (structure) |
+| `parameters` | — |  |  |  | numeric inputs to perturb (default: every numeric input with a value) (structure) |
+| `outputs` | — |  |  |  | output names (default: every numeric output, up to 12) (structure) |
+| `rel_step` | - |  | 0.001 | 1e-08 … 0.1 | relative step for the central difference (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `model` | — | the model that was run |
+| `model_version` | — | its version |
+| `model_validation` | — | validation class of the model that produced every number |
+| `sensitivities` | — | per input and output: derivative (output unit per input unit) and normalised sensitivity (-), ranked |
+| `base_outputs` | — | the outputs at the base point |
+| `rel_step` | - | relative step used |
+| `method` | — | how the derivatives were taken |
+| `runs` | - | model runs made |
+
+Assumptions: local, linear behaviour around the base point.
+
+Limitations: only as good as the model it runs; its assumptions and limitations apply; inputs that are not numbers cannot be varied; interactions between inputs are not captured (one input at a time).
+
+Versions: 1.0.0 first registered version.
 
 ## `uncertainty` — Uncertainty propagation (GUM and Monte Carlo)
 

@@ -156,6 +156,7 @@ class Registry(unittest.TestCase):
         # the engineering_calc calculators registered in P3 use the registry's own reference inputs (their known-answer
         # tests are in tests/test_engineering.py and tests/test_units_registry.py)
         cases.update({n: R.EXAMPLES[n] for n in R.MODELS if n not in cases and R.SPECS[n].evidence[0] == "tests/test_engineering.py"})
+        cases.update({n: R.EXAMPLES[n] for n in ("parameter_sweep", "sensitivity", "model_uncertainty")})   # P4 studies
         self.assertEqual(set(cases), set(R.MODELS))
         for name, params in cases.items():
             r = R.run(name, **params)

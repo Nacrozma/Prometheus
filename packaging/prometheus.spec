@@ -14,7 +14,7 @@ CORE_MODULES = [
     # the engineering laboratory (imported lazily by the engineering_lab tool and the desktop lab)
     "eng", "eng._util", "eng.calibration", "eng.hil", "eng.arm_dynamics", "eng.arm_benchmark", "eng.gesture_lab", "eng.structures",
     "eng.machine", "eng.optimize", "eng.atmosphere", "eng.compressible", "eng.propulsion", "eng.trajectory", "eng.control",
-    "eng.uncertainty", "eng.experiments", "eng.plots", "eng.report", "eng.registry", "eng.metadata", "eng.units", "eng.projects", "eng.compare",
+    "eng.uncertainty", "eng.experiments", "eng.plots", "eng.report", "eng.registry", "eng.metadata", "eng.units", "eng.projects", "eng.compare", "eng.studies", "eng.advisor",
     "PyQt6.QtSvg", "PyQt6.QtSvgWidgets",
 ]
 
