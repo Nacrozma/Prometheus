@@ -266,7 +266,7 @@ class EngineeringPage(Page):
         self.fields.clear()
         self.current_calc = name
         self.calc_title.setText(name.replace("_", " ").capitalize())
-        self.doc.setText(self.core.engineering_doc(name) or "")
+        self.doc.setText(" ".join((self.core.engineering_doc(name) or "").split()))   # docstring line breaks are not layout
         for pname, p in self.sigs[name].parameters.items():
             if p.kind in (p.VAR_POSITIONAL,):
                 continue

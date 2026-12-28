@@ -13,6 +13,11 @@ Problems:
 
 Output: every candidate with its constraint violations, the feasible ones, the best (lightest feasible), and the
 Pareto front on (mass, safety factor): no other candidate is both lighter and safer.
+
+Provenance (since cantilever_optimisation 1.1.0 / truss_sizing 1.2.0): `solver` (method, objective, grid, evaluator,
+counts), `constraints` (each with its comparator, limit and unit) and `infeasible` (every rejected candidate with the
+reasons, including grid points that are not a valid geometry) are part of the results, so an experiment record keeps
+how the answer was found and what was ruled out, not only the winner.
 """
 import itertools
 import math
@@ -43,6 +48,14 @@ def pareto_front(rows: List[dict], minimise: str = "mass_kg", maximise: str = "s
     return sorted(front, key=lambda r: r[minimise])
 
 
+def _solver(method: str, grid: Any, evaluator: str, rows: List[dict], invalid: List[dict]) -> Dict[str, Any]:
+    """What was searched and how: enough to repeat the search and to see that nothing was sampled at random."""
+    return {"method": method, "objective": "minimise mass_kg subject to the constraints",
+            "pareto": "non-dominated on (mass_kg minimised, safety_factor maximised), over all evaluated candidates",
+            "grid": grid, "evaluator": evaluator, "deterministic": True, "candidates_in_grid": len(rows) + len(invalid),
+            "evaluated": len(rows), "invalid_geometry": len(invalid), "feasible": sum(1 for r in rows if r["feasible"])}
+
+
 def _material(material: str):
     if material not in MATERIALS:
         raise EngError(f"material must be one of {', '.join(MATERIALS)}")
@@ -66,11 +79,12 @@ def cantilever_section(length: float, load: float, material: str = "aluminium_60
     for k in keys:
         if k not in grid or not grid[k]:
             raise EngError(f"sizes needs a list for '{k}'")
-    rows = []
+    rows, invalid = [], []
     for combo in itertools.product(*(grid[k] for k in keys)):
         dims = dict(zip(keys, (num(k, v, positive=True) for k, v in zip(keys, combo))))
         if shape == "tube":
             if 2 * dims["wall"] >= dims["d_outer"]:
+                invalid.append({**dims, "feasible": False, "violations": ["not a valid tube: 2 x wall >= outer diameter"], "evaluated": False})
                 continue
             sec = engineering.section_properties("hollow_circle", d_outer=dims["d_outer"], d_inner=dims["d_outer"] - 2 * dims["wall"])["results"]
         else:
@@ -90,8 +104,14 @@ def cantilever_section(length: float, load: float, material: str = "aluminium_60
     if not rows:
         raise EngError("no valid candidate in the size grid")
     feasible = [r for r in rows if r["feasible"]]
+    constraints = [{"name": "safety_factor", "comparator": ">=", "limit": nmin, "unit": "-", "basis": "yield on max bending stress"}]
+    if dmax is not None:
+        constraints.append({"name": "tip_deflection_m", "comparator": "<=", "limit": dmax, "unit": "m"})
     return {"problem": "cantilever_section", "inputs": {"length_m": L, "load_N": P, "material": material, "shape": shape, "sizes": grid,
                                                         "min_safety_factor": nmin, "max_deflection_m": dmax},
+            "solver": _solver("exhaustive grid search over every combination of the candidate dimensions", {k: list(grid[k]) for k in keys},
+                              "engineering.section_properties + engineering.beam (cantilever, tip point load)", rows, invalid),
+            "constraints": constraints, "infeasible": [r for r in rows if not r["feasible"]] + invalid,
             "material_properties": {"density_kg_m3": rho, "E_Pa": E, "yield_Pa": sy, "source": "typical handbook values"},
             "candidates": rows, "feasible": feasible, "best": min(feasible, key=lambda r: r["mass_kg"]) if feasible else None,
             "pareto_front": pareto_front(rows),
@@ -105,6 +125,7 @@ def truss_sizing(nodes, members, supports, loads, areas: Iterable[float], materi
     nmin = num("min_safety_factor", min_safety_factor, positive=True)
     dmax = None if max_displacement is None else num("max_displacement", max_displacement, positive=True)
     rows = []
+    areas = list(areas)
     for A in areas:
         A = num("area", A, positive=True)
         sol = structures.truss_stiffness(nodes, members, supports, loads, E=E, A=A)["results"]
@@ -135,7 +156,14 @@ def truss_sizing(nodes, members, supports, loads, areas: Iterable[float], materi
     if not rows:
         raise EngError("give at least one area")
     feasible = [r for r in rows if r["feasible"]]
+    constraints = [{"name": "safety_factor", "comparator": ">=", "limit": nmin, "unit": "-",
+                    "basis": "min(yield, Euler buckling of a solid round bar) per candidate"}]
+    if dmax is not None:
+        constraints.append({"name": "max_displacement_m", "comparator": "<=", "limit": dmax, "unit": "m"})
     return {"problem": "truss_sizing", "candidates": rows, "feasible": feasible,
+            "solver": _solver("exhaustive sweep of the candidate areas (one area for every member)", {"area_m2": [r["area_m2"] for r in rows]},
+                              "eng.structures.truss_stiffness (direct stiffness)", rows, []),
+            "constraints": constraints, "infeasible": [r for r in rows if not r["feasible"]],
             "best": min(feasible, key=lambda r: r["mass_kg"]) if feasible else None, "pareto_front": pareto_front(rows),
             "material_properties": {"density_kg_m3": rho, "E_Pa": E, "yield_Pa": sy, "source": "typical handbook values"},
             "assumptions": ["one area for every member", "pin-jointed, linear elastic", "Euler buckling of a pinned solid round bar for compression members"]}

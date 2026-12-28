@@ -104,7 +104,9 @@ def _legacy_key(text: str):
 
 
 def convert_units(value: float, from_unit: str, to_unit: str) -> Dict[str, Any]:
-    """Convert a value between units of the same quantity (adapter over eng.units; see the comment above)."""
+    """Convert a value between units of the same quantity. Units are case-sensitive symbols: kN (kilonewton) and kn (knot),
+    MPa, mm, degC, deg; compound units such as N/mm^2 or km/h work too. Older lower-case spellings (kpa, nm, c) still
+    work, with a warning saying how they were read. The full list is in docs/validation/UNITS.md."""
     from eng import units as U
 
     v = _num("value", value)

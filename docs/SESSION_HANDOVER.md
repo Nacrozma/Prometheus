@@ -3,7 +3,7 @@
 ## Run and test
 * Run: `pip install -r requirements.txt` then `python -m app` (set `PROMETHEUS_HOME`/`PROMETHEUS_WORKSPACE`
   to throwaway folders when testing).
-* Tests: `python -m pytest tests -q` (719 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
+* Tests: `python -m pytest tests -q` (765 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
 * Screenshots: `xvfb-run -s "-screen 0 1600x1000x24" python tools/renaissance_screens.py docs/screenshots/renaissance [names]`.
 
 ## Done (Renaissance)
@@ -366,5 +366,38 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * CI for `a3caa75`: prometheus-tests 52257880857 pass; prometheus-desktop 52257893719 (dispatched, publish off:
   Windows build, install, upgrade from the previous release, self-test, tests-windows) pass, publish skipped; atlas
   52257880811 all jobs pass (no atlas files changed).
-* Next action: report to the owner and wait for review before P3.
+* Next action (superseded): the owner asked for P3 and P4 on 2026-12-28; see below.
 
+
+## Prometheus P3: one unit registry, one catalogue, revision comparisons (2026-12-28) — implemented, no version bump, nothing published
+* Scope (original programme text): catalogue unification and revision intelligence. Audit the overlap between
+  `engineering.py` and `eng/`; register, migrate or retire the native calculators; keep tool names through adapters;
+  no duplicate numerics; reproducible revision comparisons; record optimisation solver settings, constraints and
+  infeasible candidates. The owner's P3 brief added the unified unit-conversion requirements (one canonical registry,
+  case-sensitive symbols, kn ≠ kN, affine temperatures, explicit diagnostics, legacy compatibility, generated docs).
+* Commits: `dbd0ac5` (units), `a5ba0df` (catalogue), then comparisons/provenance and docs (see git log).
+* Changes:
+  * `eng/units.py`: `UNIT_INFO` (symbol → name, unit), `ALIASES`, `CASE_DISTINCT`, `case_mismatch` / `ambiguous_unit` /
+    `incompatible_quantity` (energy vs torque by spelling) / `overflow`, `is_affine`, `symbols_table`, `units_markdown`;
+    new symbols BTU, ozf, rpm (+ km/h, ft/s, ft lbf, kgf cm, lbf in, ozf in as compounds);
+  * `engineering.py`: `convert_units` adapter (canonical first; legacy spellings only when a unit is not canonical,
+    with `interpreted_as` and warnings; `kg cm` servo shorthand kept); `isa_atmosphere` and `truss` delegate to eng
+    (method-of-joints `_solve` removed); `CalcError` subclasses `EngError`; `legacy_units_markdown`;
+  * `eng/metadata.py`: 17 specs for the engineering_calc calculators (2 deprecated adapters), `Param.difference`,
+    optimisation provenance outputs; `eng/registry.py`: registers them (`_closed_form`), refuses affine units for
+    temperature differences (`temperature_difference`);
+  * `eng/optimize.py`: `solver`, `constraints`, `infeasible` (cantilever_optimisation 1.1.0, truss_sizing 1.2.0);
+  * `eng/compare.py` (new): `compare_records|experiments|revisions`, `verify`, `markdown`;
+  * `prometheus.py`: `engineering_lab` action `compare` (`experiment_ids`, `revisions`, `baseline`);
+  * desktop: Lab result shows "5 kN = 5,000 N" and plain-language unit errors; studio shows "Read as …"; Revisions →
+    Compare with a stacked comparison in the inspector;
+  * `app/application.py` self-test `comparison_reproduced`; `packaging/upgrade_gate.py` check "old records compare with
+    the new code"; `packaging/prometheus.spec` adds `eng.compare`;
+  * docs: `validation/UNITS.md` (generated), `validation/UNIT_MIGRATION.md`, `validation/CATALOGUE.md`,
+    `ENGINEERING_PROJECTS.md` (Comparing revisions), audit status, register regenerated; screenshots 15-19 (01-14 retaken).
+* Deliberate behaviour changes (UNIT_MIGRATION.md): kN↔speed refused (was a number); `kn`↔canonical force refused
+  with a hint; wrong-case units refused with a suggestion; isa_atmosphere agrees with its old code to 1.2e-6 relative.
+* Verified locally: suite 765 passed, 2 skipped; self-test ok; upgrade gate same code ok (28 checks) and seeded by
+  `d2d9c8b` ok (28 checks); `gen_model_register.py --check` ok; pyflakes: no new warnings; screenshots inspected at
+  1440×900 and 1280×800.
+* Known issues: the studio's "Ask Prometheus to check this" button text is clipped at 1440 wide (pre-existing).

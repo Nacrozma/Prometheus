@@ -591,7 +591,7 @@ Versions: 1.0.0 first registered version.
 
 ## `cantilever_optimisation` — Cantilever section sweep with Pareto front
 
-* Version **1.0.0** · category design · validation **numerically verified** (non-domination of the Pareto front and monotonicity checks)
+* Version **1.1.0** · category design · validation **numerically verified** (non-domination of the Pareto front and monotonicity checks)
 * Evidence: `tests/test_eng_structures_machine.py`, `docs/VALIDATION.md`
 
 | Parameter | Unit | Required | Default | Valid range / choices | Description |
@@ -613,16 +613,19 @@ Versions: 1.0.0 first registered version.
 | `best` | — | lightest feasible candidate |
 | `pareto_front` | — | mass / safety-factor Pareto front |
 | `assumptions` | — | assumptions of the evaluator |
+| `solver` | — | how the search was done: method, objective, grid, evaluator, candidate counts |
+| `constraints` | — | each constraint: name, comparator, limit, unit |
+| `infeasible` | — | every rejected candidate with the reasons (invalid geometry included) |
 
 Assumptions: each candidate evaluated with the cantilever beam formulas (small deflection, linear elastic).
 
-Limitations: material properties are typical handbook values, not certificates.
+Limitations: material properties are typical handbook values, not certificates; only the candidates in the grid are searched.
 
-Versions: 1.0.0 first registered version.
+Versions: 1.0.0 first registered version; 1.1.0 results record the solver settings, the constraints and every infeasible candidate, including invalid tube geometries that were skipped silently before (P3); numbers unchanged.
 
 ## `truss_sizing` — Truss member-area sweep
 
-* Version **1.1.0** · category design · validation **numerically verified** (non-domination of the Pareto front)
+* Version **1.2.0** · category design · validation **numerically verified** (non-domination of the Pareto front)
 * Evidence: `tests/test_eng_structures_machine.py`, `docs/VALIDATION.md`
 
 | Parameter | Unit | Required | Default | Valid range / choices | Description |
@@ -643,12 +646,15 @@ Versions: 1.0.0 first registered version.
 | `best` | — | lightest feasible candidate |
 | `pareto_front` | — | mass / safety-factor Pareto front |
 | `material_properties` | — | density (kg/m^3), E (Pa), yield (Pa) |
+| `solver` | — | how the search was done: method, objective, grid, evaluator, candidate counts |
+| `constraints` | — | each constraint: name, comparator, limit, unit |
+| `infeasible` | — | every rejected candidate with the reasons (invalid geometry included) |
 
 Assumptions: each candidate evaluated with truss_stiffness; Euler buckling of a solid round bar of the same area for compressed members.
 
-Limitations: one area per member group.
+Limitations: one area per member group; only the listed areas are searched.
 
-Versions: 1.0.0 first registered version; 1.1.0 results now hold the sweep (before, they were returned beside an empty results object, so experiment records stored no outputs); numbers unchanged.
+Versions: 1.0.0 first registered version; 1.1.0 results now hold the sweep (before, they were returned beside an empty results object, so experiment records stored no outputs); numbers unchanged; 1.2.0 results record the solver settings, the constraints and every infeasible candidate (P3); numbers unchanged.
 
 ## `bolted_joint` — Bolted tension joint
 

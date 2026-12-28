@@ -97,8 +97,12 @@ def _self_test_projects(core) -> dict:
             verdict = projects.assess(projects.ProjectStore(os.path.join(tmp, "projects")).get(p["id"]), exps)[0]["verdict"]
             files = projects.export(p, exps, os.path.join(tmp, "export"), tmp)
             exported = os.path.isfile(files["json"]) and os.path.isfile(files["md"])
-        return {"ok": verdict == "met" and exported, "user_projects": len(listing["projects"]), "unreadable": len(listing["unreadable"]),
-                "round_trip_verdict": verdict}
+            from eng import compare   # P3: a comparison of stored runs, recomputed and verified
+            other = exps.run("isentropic", {"M": 2.5}, title="self-test 2")
+            cmp = compare.compare_experiments(exps, [rec["id"], other["id"]])
+            compared = cmp["changed_inputs"] == ["M"] and compare.verify(cmp, exps)["reproduced"] is True
+        return {"ok": verdict == "met" and exported and compared, "user_projects": len(listing["projects"]), "unreadable": len(listing["unreadable"]),
+                "round_trip_verdict": verdict, "comparison_reproduced": compared}
     except Exception as e:  # reported, not hidden
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 

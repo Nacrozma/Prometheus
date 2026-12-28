@@ -146,7 +146,57 @@ def run(win):
         select("trajectory")
     steps.append(("13-lab-project-picker", lab_picker))
 
+    def unit_error():                    # P3: a unit of the wrong quantity is refused in plain words
+        import json
+        page.mode.button(1).setChecked(True)
+        page._mode(1)
+        lab.project_pick.setCurrentIndex(0)
+        select("bolted_joint")
+        params = dict(lab.registry.EXAMPLES["bolted_joint"], load_per_bolt={"value": 5, "unit": "kn"})
+        lab.params.setPlainText(json.dumps(params, indent=2))
+        lab._done(lab.registry.run("bolted_joint", **params))
+
+    def unit_converted():                # P3: the value as given and as the model used it
+        import json
+        page.mode.button(1).setChecked(True)
+        page._mode(1)
+        lab.project_pick.setCurrentIndex(0)
+        select("bolted_joint")
+        params = dict(lab.registry.EXAMPLES["bolted_joint"], load_per_bolt={"value": 5, "unit": "kN"}, d={"value": 12, "unit": "mm"})
+        lab.params.setPlainText(json.dumps(params, indent=2))
+        lab._done(lab.registry.run("bolted_joint", **params))
+
+    def studio_legacy():                 # P3: engineering_calc convert_units on the one unit registry, legacy spelling shown
+        from app.ui.pages.engineering import result_html
+        page.mode.button(0).setChecked(True)
+        page._mode(0)
+        page._build("convert_units")
+        for k, v in {"value": "12", "from_unit": "kn", "to_unit": "n"}.items():
+            page.fields[k].setText(v)
+        page.calculate()
+        assert result_html   # the page renders through this function
+    steps.append(("17-studio-legacy-unit", studio_legacy))
+
+    def projects_compare():              # P3: two revisions compared from their stored runs
+        st, exps = projects.store, projects.exps
+        pid = projects.projects_for_picker()[0]["id"]
+        longer = dict(lab.registry.EXAMPLES["trajectory"], propellant_kg=28, thrust_vac_N=3600)
+        st.add(pid, "revision", {"name": "Longer burn", "description": "28 kg propellant at 3.6 kN", "parameters": longer, "parent": "V1"})
+        res = lab.core.engineering_lab("run", model="trajectory", params=longer, record=True, title="Longer burn", project_id=pid, revision="V2")
+        st.link_experiment(pid, exps, res["experiment_id"], revision="V2", requirements=["R1", "R2", "R3"])
+        page.mode.button(2).setChecked(True)
+        page._mode(2)
+        projects.refresh()
+        projects._select(pid)
+        projects.tabs.setCurrentIndex(2)
+        projects.lists["revision"].setCurrentRow(1)
+        projects.compare_revisions()
+    steps.append(("18-projects-compare", projects_compare))
+
     def at_1280():
+        page.mode.button(1).setChecked(True)
+        page._mode(1)
+        select("trajectory")
         win.resize(1280, 800)
     steps.append(("07-lab-1280x800", at_1280))
 
@@ -156,6 +206,14 @@ def run(win):
         projects.tabs.setCurrentIndex(0)
         projects.lists["requirement"].setCurrentRow(0)
     steps.append(("14-projects-1280x800", projects_1280))
+
+    def compare_1280():
+        projects.tabs.setCurrentIndex(2)
+        projects.lists["revision"].setCurrentRow(1)
+        projects.compare_revisions()
+    steps.append(("19-projects-compare-1280x800", compare_1280))
+    steps.append(("16-lab-unit-converted", unit_converted))   # last: the error toast of 15 would cover later shots
+    steps.append(("15-lab-unit-error", unit_error))
 
     def step(i=0):
         if i >= len(steps):

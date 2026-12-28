@@ -272,6 +272,15 @@ def verify(manifest_path: str) -> dict:
             check(f"experiment table {e['table']}", os.path.exists(path) and e["table"] in rec.get("data_files", [])
                   and _sha256(path) == m["hashes"].get(os.path.relpath(path, paths.data_dir)))
 
+    try:   # P3: records written by the previous release can be compared by the new code, reproducibly and without a model run
+        from eng import compare as eng_cmp
+        ids = [e["id"] for e in m["experiments"]][:2]
+        cmp = eng_cmp.compare_experiments(store, ids)
+        check("old records compare with the new code", eng_cmp.verify(cmp, store)["reproduced"] is True
+              and all(r["model_version"] for r in cmp["runs"]) and len(cmp["outputs"]) > 0, cmp["comparison_id"][:12])
+    except ImportError:
+        pass
+
     from eng import projects as eng_prj
     prj_root = os.path.join(p.ENG_DIR, "projects")
     existed = os.path.isdir(prj_root)

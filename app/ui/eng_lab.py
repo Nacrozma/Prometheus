@@ -446,7 +446,8 @@ class EngineeringLab(QWidget):
             self.link_btn.setEnabled(bool(self.project_pick.currentData()))
             notify(self, "Experiment recorded", "ok", out["experiment_id"] + (f" · added to {self.project_pick.currentText()}" if out.get("project_id") else ""))
         elif out.get("status") != "success":
-            notify(self, "Could not run the model", "err", str(out.get("message", ""))[:160])
+            title = UNIT_ERRORS.get(str(out.get("code") or ""), ("Could not run the model", ""))[0]   # the result pane has the detail
+            notify(self, title.rstrip("."), "err", str(out.get("message", "")).split(". Usage: ")[0][:160])
 
     def _load_plots(self, out: dict) -> None:
         self.series = out.get("series") or {}

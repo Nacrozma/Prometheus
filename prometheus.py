@@ -2047,7 +2047,8 @@ def _eng_brief(out: dict) -> dict:
 
 def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optional[dict] = None, title: str = "", objective: str = "",
                          record: bool = False, experiment_id: str = "", formats: Optional[list] = None, remember: bool = False,
-                         project_id: str = "", revision: str = "", requirements: Optional[list] = None) -> dict:
+                         project_id: str = "", revision: str = "", requirements: Optional[list] = None,
+                         experiment_ids: Optional[list] = None, revisions: Optional[list] = None, baseline: int = 0) -> dict:
     """The engineering laboratory (eng/): verified solvers, experiment records, reports, engineering projects. Software
     only: no action here can power or move hardware (physical tests follow docs/hardware/ARM_BRINGUP.md with a person present).
 
@@ -2100,6 +2101,21 @@ def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optio
             return {"status": "success", "experiment": _eng_brief(store.get(str(experiment_id)))}
         if act == "rerun":
             return {"status": "success", **store.rerun(str(experiment_id))}
+        if act == "compare":   # computed from stored runs only; no model is run
+            from eng import compare as eng_cmp
+            if isinstance(baseline, bool) or not isinstance(baseline, int):
+                return {"status": "error", "message": "baseline must be a run number (0 for the first)"}
+            if pid:
+                if revisions is not None and not (isinstance(revisions, list) and all(isinstance(r, str) for r in revisions)):
+                    return {"status": "error", "message": "revisions must be a list of revision ids (V1, V2, ...)"}
+                cmp = eng_cmp.compare_revisions(projects.get(pid), store, revisions or None, baseline, include_same=False)
+            else:
+                if not (isinstance(experiment_ids, list) and all(isinstance(i, str) for i in experiment_ids)):
+                    return {"status": "error", "message": "give experiment_ids (a list of two or more experiment ids), or a project_id"}
+                cmp = eng_cmp.compare_experiments(store, experiment_ids, baseline, include_same=False)
+            return {"status": "success", "comparison": cmp, "markdown": eng_cmp.markdown(cmp),
+                    "note": "Every number comes from a stored experiment record. Say which runs are not like for like "
+                            "(see notes) before drawing a conclusion."}
         if act == "report":
             rec = store.get(str(experiment_id))
             fmts = [str(f).lower() for f in (formats or ["md", "html"])]
@@ -2146,7 +2162,7 @@ def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optio
             return {"status": "success", "sheet": path, "trials": len(trials),
                     "next": "measure the tip at each trial with a calibrated instrument and fill the meas_* columns; nothing has been measured"}
         return {"status": "error", "message": "action must be catalog, describe, run, list, get, rerun, report, project_list, project_get, "
-                                              "project_assess, project_export, project_link, validation_status, hil_simulation or arm_benchmark_sheet"}
+                                              "project_assess, project_export, project_link, compare, validation_status, hil_simulation or arm_benchmark_sheet"}
     except EngError as e:
         return {"status": "error", "message": str(e)}
 
@@ -3978,7 +3994,8 @@ _RAW_TOOL_SPECS: List[Dict[str, Any]] = [
                         "linked experiments). action: catalog | describe (model) | run (model, params, record, title, objective, remember; "
                         "project_id, revision, requirements to add the run to a project) | list | get | rerun | report (experiment_id, formats, "
                         "project_id) | project_list | project_get | project_assess | project_export (project_id) | project_link (project_id, "
-                        "experiment_id, revision, requirements) | validation_status | "
+                        "experiment_id, revision, requirements) | compare (experiment_ids, or project_id with optional revisions; "
+                        "baseline; computed from stored runs, no model is run) | validation_status | "
                         "hil_simulation | arm_benchmark_sheet. Software only: it never powers or moves hardware. Report results with their "
                         "assumptions and validation status; never call a simulation a measurement.",
         "parameters": {"type": "object", "properties": {
@@ -3990,7 +4007,10 @@ _RAW_TOOL_SPECS: List[Dict[str, Any]] = [
             "remember": {"type": "boolean", "description": "also add a memory note pointing to the experiment (only when the user wants it)"},
             "project_id": {"type": "string", "description": "engineering project id (PRJ-...)"},
             "revision": {"type": "string", "description": "project revision id (V1, V2, ...)"},
-            "requirements": {"type": "array", "items": {"type": "string"}, "description": "requirement ids (R1, ...) the run is evidence for"}}}
+            "requirements": {"type": "array", "items": {"type": "string"}, "description": "requirement ids (R1, ...) the run is evidence for"},
+            "experiment_ids": {"type": "array", "items": {"type": "string"}, "description": "experiments to compare (action compare)"},
+            "revisions": {"type": "array", "items": {"type": "string"}, "description": "revision ids to compare (action compare with project_id)"},
+            "baseline": {"type": "integer", "description": "index of the run the others are compared with (default 0)"}}}
     },
     {
         "name": "arm_plan",
@@ -4355,7 +4375,8 @@ def _dispatch_tool_inner(name: str, arguments: Union[Dict[str, Any], str]) -> Di
             return tool_engineering_lab(arguments.get("action", "catalog"), arguments.get("model", ""), arguments.get("params"),
                                         arguments.get("title", ""), arguments.get("objective", ""), bool(arguments.get("record", False)),
                                         arguments.get("experiment_id", ""), arguments.get("formats"), bool(arguments.get("remember", False)),
-                                        arguments.get("project_id", ""), arguments.get("revision", ""), arguments.get("requirements"))
+                                        arguments.get("project_id", ""), arguments.get("revision", ""), arguments.get("requirements"),
+                                        arguments.get("experiment_ids"), arguments.get("revisions"), arguments.get("baseline", 0))
 
         elif name == "arm_plan":
             return tool_arm_plan(arguments.get("x"), arguments.get("y"), arguments.get("z"), arguments.get("pitch_deg"),

@@ -69,8 +69,8 @@ they are out of date.
 | `vis_viva` | 1.0.0 | aerospace | analytically verified (known-answer tests against textbook formulas worked by hand) | `tests/test_engineering.py` |
 | `arm_trajectory` | 1.0.0 | arm | analytically verified (static case and pendulum; energy balance (numerically verified); physical validation awaiting) | `tests/test_eng_arm_dynamics.py`, `docs/VALIDATION.md` |
 | `control` | 1.0.0 | control | analytically verified (second-order overshoot; discrete eigenvalues against Routh-Hurwitz (numerically verified)) | `tests/test_eng_aerospace.py`, `docs/VALIDATION.md` |
-| `cantilever_optimisation` | 1.0.0 | design | numerically verified (non-domination of the Pareto front and monotonicity checks) | `tests/test_eng_structures_machine.py`, `docs/VALIDATION.md` |
-| `truss_sizing` | 1.1.0 | design | numerically verified (non-domination of the Pareto front) | `tests/test_eng_structures_machine.py`, `docs/VALIDATION.md` |
+| `cantilever_optimisation` | 1.1.0 | design | numerically verified (non-domination of the Pareto front and monotonicity checks) | `tests/test_eng_structures_machine.py`, `docs/VALIDATION.md` |
+| `truss_sizing` | 1.2.0 | design | numerically verified (non-domination of the Pareto front) | `tests/test_eng_structures_machine.py`, `docs/VALIDATION.md` |
 | `bolted_joint` | 1.0.0 | machine | analytically verified | `tests/test_eng_structures_machine.py`, `docs/VALIDATION.md` |
 | `fatigue` | 1.0.0 | machine | analytically verified | `tests/test_eng_structures_machine.py`, `docs/VALIDATION.md` |
 | `fatigue_kf` | 1.0.0 | machine | analytically verified | `tests/test_eng_structures_machine.py`, `docs/VALIDATION.md` |

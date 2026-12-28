@@ -552,6 +552,35 @@ class DesktopView(unittest.TestCase):
         self.assertEqual(self.view.project["experiments"], [])
         self.assertTrue(os.path.exists(self.view.exps._path(rec["id"])))
 
+    def test_compare_revisions_from_the_revisions_tab(self):
+        from eng import compare
+        p = self.view.store.create("Joint")
+        bolt = dict(d=0.012, pitch=0.00175, grip=0.03, load_per_bolt=5000)
+        self.view.store.add(p["id"], "revision", {"name": "Short grip", "parameters": bolt})
+        self.view.store.add(p["id"], "revision", {"name": "Long grip", "parameters": dict(bolt, grip=0.05), "parent": "V1"})
+        self.view.refresh()
+        self.view.open(p["id"])
+        calls = []
+
+        def lab(action, project_id, revisions):   # what the desktop core does: the audited tool, from stored runs
+            calls.append((action, project_id, revisions))
+            return {"status": "success", "comparison": compare.compare_revisions(self.view.store.get(project_id), self.view.exps, revisions)}
+        self.view.core = type("Core", (), {"engineering_lab": staticmethod(lab)})()
+        self.view.compare_revisions()
+        self.assertEqual(self.notes[-1][0], "Nothing to compare yet")                  # no runs linked yet
+        for rev, params in (("V1", bolt), ("V2", dict(bolt, grip=0.05))):
+            rec = self.view.exps.run("bolted_joint", params, project=p["id"], revision=rev)
+            self.view.store.link_experiment(p["id"], self.view.exps, rec["id"], revision=rev)
+        self.view.open(p["id"])
+        self.view.lists["revision"].setCurrentRow(1)                                  # V2 compares with its parent V1
+        self.view.compare_revisions()
+        self.assertEqual(calls[-1], ("compare", p["id"], ["V1", "V2"]))
+        text = self.view.detail.toPlainText()
+        self.assertIn("Like for like", text)
+        self.assertIn("Inputs that differ", text)
+        self.assertIn("grip", text)
+        self.assertIn("no model was run", text)
+
     def test_unreadable_files_are_reported(self):
         os.makedirs(os.path.join(self.tmp.name, "projects"))
         with open(os.path.join(self.tmp.name, "projects", "PRJ-20260101-000000-abcd.json"), "w") as f:

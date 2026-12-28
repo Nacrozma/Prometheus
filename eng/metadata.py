@@ -124,6 +124,11 @@ _COMP_ASSUME = ("steady, adiabatic, inviscid", "calorically perfect gas (constan
 _COMP_LIMITS = ("no real-gas effects: results in air become unreliable above about Mach 5",)
 _SHAFT_SURF = ("ground", "machined", "cold_drawn", "hot_rolled", "as_forged")
 _RELIABILITY = (50, 90, 95, 99, 99.9, 99.99, 99.999, 99.9999)
+_OPT_PROVENANCE = (
+    O("solver", None, "how the search was done: method, objective, grid, evaluator, candidate counts"),
+    O("constraints", None, "each constraint: name, comparator, limit, unit"),
+    O("infeasible", None, "every rejected candidate with the reasons (invalid geometry included)"),
+)
 _MATERIALS = ("steel_s275", "aluminium_6061_t6", "pla_printed", "petg_printed")
 
 _VEHICLE = (
@@ -286,7 +291,7 @@ SPECS: Dict[str, ModelSpec] = {s.id: s for s in (
         "analytically verified", (STRUCT_TESTS, VAL)),
     # ------------------------------------------------------------------ design optimisation
     ModelSpec(
-        "cantilever_optimisation", "Cantilever section sweep with Pareto front", "design", "1.0.0",
+        "cantilever_optimisation", "Cantilever section sweep with Pareto front", "design", "1.1.0",
         (P("length", "m", "cantilever length", required=True, range=(0, None)),
          P("load", "N", "tip load", required=True, range=(0, None)),
          T("material", "material", _MATERIALS, "aluminium_6061_t6"),
@@ -297,12 +302,16 @@ SPECS: Dict[str, ModelSpec] = {s.id: s for s in (
         (O("problem", None, "problem statement"), O("inputs", None, "inputs used (SI)"),
          O("material_properties", None, "density (kg/m^3), E (Pa), yield (Pa)"), O("feasible", None, "candidates meeting the constraints"),
          O("best", None, "lightest feasible candidate"), O("pareto_front", None, "mass / safety-factor Pareto front"),
-         O("assumptions", None, "assumptions of the evaluator")),
+         O("assumptions", None, "assumptions of the evaluator")) + _OPT_PROVENANCE,
         ("each candidate evaluated with the cantilever beam formulas (small deflection, linear elastic)",),
-        ("material properties are typical handbook values, not certificates",),
-        "numerically verified", (STRUCT_TESTS, VAL), "non-domination of the Pareto front and monotonicity checks", open_params=True),
+        ("material properties are typical handbook values, not certificates", "only the candidates in the grid are searched"),
+        "numerically verified", (STRUCT_TESTS, VAL), "non-domination of the Pareto front and monotonicity checks",
+        changes=(("1.0.0", "first registered version"),
+                 ("1.1.0", "results record the solver settings, the constraints and every infeasible candidate, including "
+                           "invalid tube geometries that were skipped silently before (P3); numbers unchanged")),
+        open_params=True),
     ModelSpec(
-        "truss_sizing", "Truss member-area sweep", "design", "1.1.0",
+        "truss_sizing", "Truss member-area sweep", "design", "1.2.0",
         _TRUSS_PARAMS + (
             S("loads", "nodal loads {node: [Fx, Fy]} in N", required=True),
             P("areas", "m^2", "candidate member areas", kind="number_list", required=True, range=(0, None)),
@@ -311,13 +320,14 @@ SPECS: Dict[str, ModelSpec] = {s.id: s for s in (
             P("max_displacement", "m", "maximum nodal displacement", range=(0, None))),
         (O("problem", None, "problem statement"), O("feasible", None, "candidates meeting the constraints"),
          O("best", None, "lightest feasible candidate"), O("pareto_front", None, "mass / safety-factor Pareto front"),
-         O("material_properties", None, "density (kg/m^3), E (Pa), yield (Pa)")),
+         O("material_properties", None, "density (kg/m^3), E (Pa), yield (Pa)")) + _OPT_PROVENANCE,
         ("each candidate evaluated with truss_stiffness", "Euler buckling of a solid round bar of the same area for compressed members"),
-        ("one area per member group",),
+        ("one area per member group", "only the listed areas are searched"),
         "numerically verified", (STRUCT_TESTS, VAL), "non-domination of the Pareto front",
         changes=(("1.0.0", "first registered version"),
                  ("1.1.0", "results now hold the sweep (before, they were returned beside an empty results object, so "
-                           "experiment records stored no outputs); numbers unchanged")),
+                           "experiment records stored no outputs); numbers unchanged"),
+                 ("1.2.0", "results record the solver settings, the constraints and every infeasible candidate (P3); numbers unchanged")),
         open_params=True),
     # ------------------------------------------------------------------ aerospace
     ModelSpec(

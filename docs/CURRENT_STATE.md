@@ -48,6 +48,24 @@ version bump and nothing published:
   project. `packaging/prometheus.spec` now lists every `eng` module (P1 had omitted `eng.units` and `eng.metadata`;
   they were bundled only through imports), and a test keeps it complete.
 
+**P3 — one unit registry, one catalogue, revision comparisons (2026-12-28), implemented**, no version bump and nothing
+published (`validation/UNITS.md`, `validation/UNIT_MIGRATION.md`, `validation/CATALOGUE.md`):
+* **Units:** `eng/units.py` is the only conversion table (named, case-sensitive symbols, explicit aliases; `KN` is refused
+  as ambiguous, `MPA` as a case mismatch, energy and torque kept apart, overflow refused). `engineering_calc`
+  `convert_units` is an adapter over it: old lower-case spellings still work with `interpreted_as` and a warning; the old
+  force-to-speed defect (`kN` → `m/s`) is fixed. Temperature differences (`difference=True`) refuse degC/degF.
+  `docs/validation/UNITS.md` is generated (staleness test); NIST SP 811 reference tests; every old unit pair regression-tested.
+* **Catalogue (audit T-2 resolved):** the 15 closed-form engineering_calc calculators are registered models (41 in all);
+  `isa_atmosphere` and `truss` are deprecated adapters over `standard_atmosphere_1976` and `truss_stiffness` (their
+  second implementations were removed). Same tool names and result shapes.
+* **Comparisons:** `eng/compare.py` compares stored runs only (no model run), naming model version, units and
+  assumptions per run and flagging runs that are not like for like; `comparison_id` + `verify` make it reproducible.
+  `engineering_lab` action `compare`; Engineering projects → Revisions → **Compare**.
+* **Optimisation provenance:** cantilever_optimisation 1.1.0 / truss_sizing 1.2.0 record `solver`, `constraints` and
+  every `infeasible` candidate (invalid tube geometries were skipped silently before).
+* Tests: `test_units_registry.py`, `test_eng_catalogue.py`, `test_eng_compare.py`; suite 765 passed, 2 skipped; self-test
+  ok (comparison round trip); upgrade gate 28 checks, same-code and seeded by `d2d9c8b`.
+
 **2.7.0 (2026-12-03), [published](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0)** on the
 owner's instruction ("Release them ALL") after every Windows check passed (run 47165206049, commit `06bc587`): Stellar
 Genesis start-up sequence with the launch sun ported from the approved mockup (`app/ui/launch.py`,

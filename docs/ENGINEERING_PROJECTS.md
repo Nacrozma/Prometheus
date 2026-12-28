@@ -95,13 +95,29 @@ Comparators: `<=`, `<`, `>=`, `>`, `==` (relative 1e-9), `within` (|value − ta
   validation class, input hash, Prometheus version and git commit, warning count).
 * `<id>-data/`: copies of the experiments' attached data tables.
 
+## Comparing revisions (P3)
+
+Revisions tab → **Compare**: the selected revision against the one it came from (or, with no parent, every revision
+that has a run). The `engineering_lab` tool does the same (`action: "compare"` with `project_id` and optional
+`revisions`, or with `experiment_ids`). Implementation: `eng/compare.py`.
+
+* Computed from stored experiment records only: **no model is run**. Each revision is represented by its latest linked
+  run; older runs of the same revision are listed.
+* Every run is named with its model, model version, validation class and assumptions; inputs (in SI, with the units
+  the model used) and outputs (with their units from the record, or from the model metadata when an old record has
+  none, said so) are shown side by side with the difference from the baseline.
+* Not like for like is said plainly: different models, different model versions, different assumptions, or units that
+  cannot be converted (`unit_problem`).
+* Reproducible: `basis` lists each record's input hash and a hash of its stored outputs; `comparison_id` hashes the
+  basis; `verify(comparison, store)` recomputes it and names any record that changed.
+* Screenshots: `docs/screenshots/engineering/18-19`.
+
 ## Boundaries (deliberately not in P2)
 
 * The assistant can read, assess, export and link through `engineering_lab`, but does **not** create requirements,
   decisions or other project facts. Under the programme, AI suggestions need confirmation before becoming project
   facts (P4). Every history entry records its source.
-* No revision comparison or parameter diffing (P3). A revision stores a parameter snapshot and its linked runs only.
-* No catalogue unification (`engineering.py` vs `eng/`, P3).
+* Revision comparison and catalogue unification were added in P3 (above, and `validation/CATALOGUE.md`).
 * Nothing here powers or moves hardware, and no verdict here is a physical validation.
 
 ## Validation evidence

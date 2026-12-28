@@ -59,6 +59,20 @@ Details in `docs/ENGINEERING_PROJECTS.md`.
   folders); the Lab records runs into a project and links existing experiments.
 Plan item 4 of §12 is done. Revision comparison (§11 item 5) is P3; AI-proposed project facts with confirmation are P4.
 
+
+**Status update (2026-12-28, P3 implemented: catalogue unification and revision intelligence):** no version bump,
+nothing published. Details in `docs/validation/UNIT_MIGRATION.md`, `docs/validation/CATALOGUE.md`, `docs/validation/UNITS.md`.
+* T-2 / N-4 / Gap 4 resolved: one catalogue (`eng/registry.py`, 41 models). The 15 closed-form `engineering_calc`
+  calculators are registered with metadata and validation entries; `isa_atmosphere` and `truss` are deprecated adapters
+  over `standard_atmosphere_1976` and `truss_stiffness`, and their second implementations are gone. Tool names and
+  result shapes are unchanged.
+* §11 item 2: units convert through one table. `engineering.convert_units` is an adapter over `eng.units` with an
+  explicit legacy-spelling map; the old table's case folding and its `kN` → `m/s` defect are gone; deliberate changes
+  are listed in UNIT_MIGRATION.md.
+* §11 item 5: `eng/compare.py` compares revisions and experiments from stored runs (no model run), naming model version,
+  units and assumptions, with a reproducible `comparison_id` and `verify`.
+* §11 item 6: the optimisation models record solver settings, constraints and every infeasible candidate.
+Plan item 5 of §12 is done. P4 (engineering intelligence) builds on this.
 Results are recorded in `CURRENT_STATE.md` and `SESSION_HANDOVER.md`. The rest of this report is the original baseline,
 unchanged.
 
@@ -279,7 +293,7 @@ design software", `eng/__init__.py:19`).
 | ID | Debt | Effort | Class |
 |---|---|---|---|
 | T-1 | `prometheus.py` is a 4 898-line module mixing terminal art, core, router, tools and REPL | L | Verified |
-| T-2 | Two engineering catalogues with overlapping models and different conventions (N-4) | M | Verified |
+| T-2 | Two engineering catalogues with overlapping models and different conventions (N-4) | M | Verified; resolved in P3 |
 | T-3 | `gui_orb.py` hosts `PrometheusWorker`, which the desktop app depends on; the HUD and the app share it through import | M | Verified |
 | T-4 | One global `MODEL_VERSION`; no per-model metadata | S | Verified |
 | T-5 | Undated, unsourced provider prices — **resolved in P0: removed** | S | Verified |

@@ -108,6 +108,46 @@ class FormDialog(QDialog):
         self.accept()
 
 
+def comparison_html(cmp: dict) -> str:
+    """A revision comparison for the inspector: which runs, whether they are like for like, then what changed."""
+    e = html.escape
+
+    def fmt(v) -> str:
+        return f"{v:,.6g}" if isinstance(v, (int, float)) and not isinstance(v, bool) else e(str(v if v is not None else "—"))
+    revs = cmp.get("revisions") or [{"name": r.get("id")} for r in cmp["runs"]]
+    head = " → ".join(e(f"{r.get('id', '')} {r.get('name', '')}".strip()) for r in revs)
+    parts = [f"<p style='color:{T.TEXT_FAINT}; margin:0;'>Comparison {e(cmp['comparison_id'][:12])} · from stored runs; no model was run</p>",
+             f"<p style='font-size:11pt;'><b>{head}</b></p>"]
+    runs = "".join(f"<li>{e(str(r['id']))} · {e(str(r['model']))} v{e(str(r['model_version']))} · {e(str(r.get('validation_status') or ''))}</li>"
+                   for r in cmp["runs"])
+    parts.append(f"<ul style='margin:0;'>{runs}</ul>")
+    tone = T.OK if cmp.get("comparable") else T.WARN
+    parts.append(f"<p style='color:{tone};'>{'Like for like: same model, version and assumptions.' if cmp.get('comparable') else 'Not like for like:'}</p>")
+    for n in cmp.get("notes", []):
+        parts.append(f"<p style='color:{T.WARN}; margin:2px 0;'>⚠ {e(n)}</p>")
+    params = [p for p in cmp.get("revision_parameters", []) if len({json.dumps(v, sort_keys=True) for v in p["values"]}) > 1]
+    labels = [str(r.get("id") or f"run {i + 1}") for i, r in enumerate(revs)]
+    for title, rows in (("Revision parameters that differ", [(p["name"], "", [{"value": v} for v in p["values"]]) for p in params]),
+                        ("Inputs that differ", [(r["name"], r["unit"] or "", r["runs"]) for r in cmp["inputs"] if not r["same"]]),
+                        ("Outputs that differ", [(r["name"], r["unit"] or "", r["runs"]) for r in cmp["outputs"] if not r["same"]])):
+        if not rows:
+            continue
+        body = ""   # one block per quantity: the inspector is narrow, so values stack instead of squeezing columns
+        for name, unit, cells in rows[:40]:
+            u = "" if unit in ("", "-", "1") else f" [{e(unit)}]"
+            vals = []
+            for lab, c in zip(labels, cells):
+                v = c.get("value_in_baseline_unit", c.get("value"))
+                d = f" <span style='color:{T.TEXT_FAINT};'>{c['relative_difference'] * 100:+.1f} %</span>" if "relative_difference" in c else ""
+                vals.append(f"<span style='color:{T.TEXT_FAINT};'>{e(lab)}</span> <b>{fmt(v)}</b>{d}")
+            body += (f"<p style='margin:6px 0 0 0; color:{T.TEXT_SECONDARY};'>{e(name.replace('_', ' '))}{u}</p>"
+                     f"<p style='margin:0;'>{' &nbsp;→&nbsp; '.join(vals)}</p>")
+        parts.append(f"<p style='color:{T.HIGHLIGHT}; margin-top:10px; font-weight:600;'>{title}</p>{body}")
+    if not cmp.get("changed_outputs") and not cmp.get("changed_inputs"):
+        parts.append(f"<p style='color:{T.TEXT_FAINT};'>The runs have the same inputs and outputs.</p>")
+    return "".join(parts)
+
+
 def _ids(text: object) -> List[str]:
     return [x.strip() for x in str(text or "").replace(";", ",").split(",") if x.strip()]
 
@@ -228,7 +268,8 @@ class EngineeringProjects(QWidget):
             ("Decisions", "Engineering decisions and their rationale",
              [("decision", "Decisions", [("Record", lambda: self.add_item("decision"))])]),
             ("Revisions", "Named design states; experiments can be linked to a revision",
-             [("revision", "Revisions (design states)", [("Add", lambda: self.add_item("revision")), ("Make current", self.make_current)])]),
+             [("revision", "Revisions (design states)", [("Add", lambda: self.add_item("revision")), ("Make current", self.make_current),
+                                                         ("Compare", self.compare_revisions)])]),
             ("Evidence", "Linked experiments and reports, and other validation evidence",
              [("link", "Linked experiments", [("Link experiment", self.link_experiment)]), ("report", "Linked reports", []),
               ("evidence", "Validation evidence", [("Add", lambda: self.add_item("evidence"))])]),
@@ -614,6 +655,29 @@ class EngineeringProjects(QWidget):
                    lambda v: self._apply(lambda rev: self.store.link_experiment(pid, self.exps, v["experiment"], revision=v["revision"] or None,
                                                                                 requirements=_ids(v["requirements"]), note=str(v["note"]), expected_rev=rev),
                                          "Experiment linked"), self).exec()
+
+    def compare_revisions(self) -> None:
+        """Compare the selected revision with the one it came from (or every revision with a run), from stored runs only."""
+        p = self.project
+        if not p:
+            return
+        with_runs = [r["id"] for r in p.get("revisions", []) if any(l.get("revision") == r["id"] for l in p.get("experiments", []))]
+        it = self.lists["revision"].currentItem()
+        sel = it.data(Qt.ItemDataRole.UserRole) if it else None
+        rev = next((r for r in p.get("revisions", []) if r["id"] == sel), None)
+        if rev and rev.get("parent"):
+            wanted = [rev["parent"], rev["id"]]
+        elif len(with_runs) >= 2:
+            wanted = with_runs
+        else:
+            notify(self, "Nothing to compare yet", "warn", "Link a run to at least two revisions: record a run in the Engineering lab "
+                   "with this project and the revision selected.")
+            return
+        res = self.core.engineering_lab("compare", project_id=p["id"], revisions=wanted)
+        if res.get("status") != "success":
+            notify(self, "Could not compare", "warn", str(res.get("message", ""))[:240])
+            return
+        self.detail.setHtml(comparison_html(res["comparison"]))
 
     def make_current(self) -> None:
         it = self.lists["revision"].currentItem()
