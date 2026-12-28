@@ -13,7 +13,9 @@ which reads everything back with the new code.
     kept   MANIFEST REPORT    any Python, after uninstall: the seeded files are still there, unchanged
 
 Only APIs present in every release since 2.6.0 are used (the oldest this gate upgrades from), so the
-same file works on both sides. Each step writes a JSON report and exits non-zero on any failure,
+same file works on both sides. Engineering projects (eng/projects.py) are newer: they are seeded only when the
+seeding release has them, and verify always checks that the new code opens the data folder's project store
+(empty when an older release seeded it) without reporting or creating anything. Each step writes a JSON report and exits non-zero on any failure,
 because a windowed executable has no console to print to.
 """
 
@@ -140,6 +142,29 @@ def seed(manifest_path: str) -> dict:
     table = ExperimentStore(exp_dir).attach_table(first_exp["id"], "bench", TABLE_ROWS)
     first_exp["table"] = table
 
+    try:   # engineering projects exist only in releases that have eng/projects.py
+        from eng import projects as eng_prj
+    except ImportError:
+        eng_prj = None
+    if eng_prj is not None:
+        exps = ExperimentStore(exp_dir)
+        store = eng_prj.ProjectStore(os.path.join(p.ENG_DIR, "projects"))
+        prj = store.create("Upgrade gate project", brief="Joint for the arm base", objectives=["hold 5 kN per bolt"])
+        prj = store.add(prj["id"], "revision", {"name": "Baseline", "parameters": EXPERIMENTS[0][1]})
+        prj = store.add(prj["id"], "requirement", {"text": "Joint separation factor at least 2", "priority": "must",
+                                                   "acceptance": {"output": "n_separation", "comparator": ">=", "target": 2, "unit": "-",
+                                                                  "model": "bolted_joint"}})
+        prj = store.add(prj["id"], "requirement", {"text": "Preload at least 20 kN", "priority": "should",
+                                                   "acceptance": {"output": "preload_N", "comparator": ">=", "target": 20, "unit": "kN"}})
+        prj = store.add(prj["id"], "decision", {"title": "Bolt size", "decision": "M10 8.8", "rationale": "meets R1 and R2",
+                                                "requirements": ["R1", "R2"], "status": "accepted"})
+        prj = store.link_experiment(prj["id"], exps, first_exp["id"], revision="V1", requirements=["R1", "R2"])
+        m["project"] = {"id": prj["id"], "rev": prj["rev"], "requirements": prj["requirements"], "decisions": prj["decisions"],
+                        "revisions": prj["revisions"], "experiments": [x["id"] for x in prj["experiments"]],
+                        "verdicts": [a["verdict"] for a in eng_prj.assess(prj, exps)]}
+        if m["project"]["verdicts"] != ["met", "met"]:
+            raise RuntimeError(f"seeded project assessment: {m['project']['verdicts']}")
+
     job = p.scheduler_engine.add_job("once_in", "48h", REMINDER)
     if job.get("status") != "success":
         raise RuntimeError(f"reminder not scheduled: {job}")
@@ -169,7 +194,7 @@ def seed(manifest_path: str) -> dict:
             hashes[rel] = _sha256(full)
     m["hashes"] = hashes
     m["key_files"] = sorted(r for r in hashes if r.startswith(("memory", "sessions", "conversations", "schedule", "desktop_settings",
-                                                                os.path.relpath(exp_dir, data))))
+                                                                os.path.relpath(exp_dir, data), os.path.relpath(os.path.join(p.ENG_DIR, "projects"), data))))
     _write(manifest_path, m)
     return {"ok": True, "facts": len(m["facts"]), "experiments": len(m["experiments"]), "files": len(hashes)}
 
@@ -246,6 +271,21 @@ def verify(manifest_path: str) -> dict:
             path = os.path.join(store.root, e["table"])
             check(f"experiment table {e['table']}", os.path.exists(path) and e["table"] in rec.get("data_files", [])
                   and _sha256(path) == m["hashes"].get(os.path.relpath(path, paths.data_dir)))
+
+    from eng import projects as eng_prj
+    prj_root = os.path.join(p.ENG_DIR, "projects")
+    existed = os.path.isdir(prj_root)
+    listing = eng_prj.ProjectStore(prj_root).list()
+    check("project store opens the data folder", listing["unreadable"] == [] and os.path.isdir(prj_root) == existed,
+          f"{len(listing['projects'])} projects, {len(listing['unreadable'])} unreadable")
+    if m.get("project"):
+        want = m["project"]
+        got = eng_prj.ProjectStore(prj_root).get(want["id"])
+        check("engineering project", got["rev"] == want["rev"] and got["requirements"] == want["requirements"] and got["decisions"] == want["decisions"]
+              and got["revisions"] == want["revisions"] and [x["id"] for x in got["experiments"]] == want["experiments"] and not got.get("read_only"),
+              f"rev {got.get('rev')}")
+        check("engineering project links resolve", all(store.get(eid)["id"] == eid for eid in want["experiments"]))
+        check("engineering project assessment", [a["verdict"] for a in eng_prj.assess(got, store)] == want["verdicts"], str(want["verdicts"]))
 
     jobs = {j["id"]: j for j in p.scheduler_engine.list_jobs()}
     job = jobs.get(m["reminder"]["id"])
