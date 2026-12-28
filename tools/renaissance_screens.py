@@ -128,7 +128,7 @@ def run_main(win) -> None:
         ("06-workspace", lambda: win.go("Workspace")),
         ("07-tasks", lambda: win.go("Reminders & tasks")),
         ("08-obsidian", lambda: win.go("Obsidian")),
-        ("09-robot-arm", lambda: win.go("Robot arm (simulation)")),
+        ("09-robot-arm", lambda: win.go("Robot arm")),
         ("10-reflection", lambda: win.go("Reflection")),
         ("11-trust", lambda: win.go("Trust & safety")),
         ("12-settings", lambda: win.go("Settings")),

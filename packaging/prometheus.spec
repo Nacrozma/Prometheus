@@ -15,6 +15,9 @@ CORE_MODULES = [
     "eng", "eng._util", "eng.calibration", "eng.hil", "eng.arm_dynamics", "eng.arm_benchmark", "eng.gesture_lab", "eng.structures",
     "eng.machine", "eng.optimize", "eng.atmosphere", "eng.compressible", "eng.propulsion", "eng.trajectory", "eng.control",
     "eng.uncertainty", "eng.experiments", "eng.plots", "eng.report", "eng.registry", "eng.metadata", "eng.units", "eng.projects", "eng.compare", "eng.studies", "eng.advisor",
+    "eng.firmware_native", "eng.arm_validation", "app.services.arm_link",
+    # pyserial: the Robot arm → Controller link lists and opens serial ports (P5); pure Python, ~100 KB
+    "serial", "serial.tools", "serial.tools.list_ports", "serial.tools.list_ports_windows", "serial.serialwin32",
     "PyQt6.QtSvg", "PyQt6.QtSvgWidgets",
 ]
 

@@ -417,6 +417,10 @@ SMOKE = textwrap.dedent(
         # navigation groups by intent, each section reachable and remembered
         win.go("Obsidian")
         out["last_section"] = win.settings.get("last_section") == "Obsidian" and win.nav.buttons["Obsidian"].isChecked()
+        # the section renamed in P5 still opens from links and settings written by older versions
+        win.go("Robot arm (simulation)")
+        out["legacy_section"] = win.settings.get("last_section") == "Robot arm" and win.nav.buttons["Robot arm"].isChecked()
+        win.go("Obsidian")
         # the launch overlay never blocks the window: it closes itself, and skipping finishes it
         from app.ui.launch import LaunchOverlay
         ov = LaunchOverlay(win)
@@ -552,13 +556,14 @@ class TestWindowSmoke(unittest.TestCase):
         self.assertIsNotNone(line, f"no result; exit {r.returncode}\n{r.stdout[-2000:]}\n{r.stderr[-3000:]}")
         out = json.loads(line[6:])
         # the 11 original sections are all still there, plus Home (Renaissance)
-        self.assertEqual(set(out["pages"]), {"Home", "Companion", "ORBIT", "Memory", "Engineering", "Forge", "Workspace", "Reminders & tasks", "Obsidian", "Robot arm (simulation)", "Reflection", "Trust & safety", "Settings"})
+        self.assertEqual(set(out["pages"]), {"Home", "Companion", "ORBIT", "Memory", "Engineering", "Forge", "Workspace", "Reminders & tasks", "Obsidian", "Robot arm", "Reflection", "Trust & safety", "Settings"})
         self.assertEqual(out["errors"], [])
         self.assertTrue(out["card"])
         self.assertTrue(out["denied_passed"])
         self.assertTrue(out["architect_refused"])
         self.assertTrue(out["new_conv"] and out["renamed"] and out["deleted"])
         self.assertTrue(out["toast"] and out["activity"] and out["last_section"])
+        self.assertTrue(out["legacy_section"], "a saved 'Robot arm (simulation)' must open the Robot arm page")
         self.assertTrue(out["launch_ok"] and out["states_ok"])
         for k in ("orbit_versions", "orbit_undo", "orbit_build_needs_approval", "orbit_workflow", "orbit_go_ahead", "orbit_architect_refused", "orbit_card", "orbit_denied", "orbit_immersive", "orbit_immersive_exit", "orbit_outline", "orbit_recovered", "speech_shared", "speech_engine_decided", "orbit_universe", "orbit_stagebar", "orbit_hud", "orbit_hud_conversation", "eng_lab", "eng_lab_models", "eng_projects_empty", "eng_projects", "eng_projects_detail"):
             self.assertTrue(out[k], k)

@@ -1,5 +1,13 @@
-"""Robot arm: a laboratory studio for the kinematic SIMULATION in arm_sim.py. Nothing here talks to
-hardware; the page says so permanently in its header.
+"""Robot arm: two views behind one switch in the page's top bar.
+
+* Simulation studio — the kinematic SIMULATION in arm_sim.py. It never talks to hardware and says so.
+* Controller link (pages/arm_controller.py, P5) — the live safety state of a real (or explicitly simulated)
+  arm controller: connect, E-STOP, disarm, acknowledge a fault, arm deliberately. It sends no motion.
+
+The top bar's state pill always shows the controller's real state (Disconnected until a link exists), so the
+simulation view can never be mistaken for a live arm.
+
+Simulation studio:
 
 A large viewport (side and top views) is the centre of attention. Left: joint controls with live degree
 readouts (sliders take arrow keys and Page Up/Down; − / + nudge one degree). Right: telemetry from the
@@ -11,14 +19,16 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QByteArray, Qt
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QPushButton, QSlider, QSplitter, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import (QButtonGroup, QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QPushButton, QSlider, QSplitter,
+                             QStackedWidget, QVBoxLayout, QWidget)
 
 from .. import icons
 from .. import theme as T
 from ..feedback import notify
 from ..widgets import Page, label, pill
 
-BANNER = "SIMULATION — not connected to any hardware. Real hardware has not been validated; serial control is not offered in this version."
+BANNER = ("SIMULATION — this studio is not connected to any hardware. The Controller link view shows a real controller's "
+          "safety state; it sends no motion, and real hardware has not been validated.")
 HOME = {"yaw": 0, "shoulder": 90, "elbow": -90, "wrist": 0}
 
 
@@ -33,6 +43,32 @@ class ArmPage(Page):
 
         self.sim = arm_sim
         self.target = None
+        # top bar: the view switch and the controller's real state
+        bar = QFrame()
+        bar.setObjectName("presence")
+        bl = QHBoxLayout(bar)
+        bl.setContentsMargins(16, 8, 16, 8)
+        bl.setSpacing(6)
+        self.mode = QButtonGroup(self)
+        self.mode.setExclusive(True)
+        self.mode_buttons = []
+        for i, text in enumerate(("Simulation studio", "Controller link")):
+            b = QPushButton(text)
+            b.setObjectName("ghost")
+            b.setCheckable(True)
+            b.setAccessibleName(f"Show the {text.lower()}")
+            self.mode.addButton(b, i)
+            bl.addWidget(b)
+            self.mode_buttons.append(b)
+        self.mode_buttons[0].setChecked(True)
+        bl.addStretch(1)
+        bl.addWidget(label("CONTROLLER", "eyebrow", wrap=False))
+        self.link_pill = pill("DISCONNECTED", "neutral")
+        self.link_pill.setAccessibleName("Controller state")
+        bl.addWidget(self.link_pill)
+        self.content.addWidget(bar)
+        self.views = QStackedWidget()
+        self.mode.idClicked.connect(self.show_view)
         split = QSplitter()
         split.setHandleWidth(1)
         split.setChildrenCollapsible(False)
@@ -160,8 +196,26 @@ class ArmPage(Page):
         split.addWidget(right)
         split.setStretchFactor(1, 1)
         split.setSizes([300, 760, 300])
-        self.content.addWidget(split, 1)
+        self.views.addWidget(split)
+        from .arm_controller import ControllerView
+
+        self.controller = ControllerView(core)
+        self.controller.on_state = self._link_state
+        self.views.addWidget(self.controller)
+        self.content.addWidget(self.views, 1)
         self._forward()
+
+    def show_view(self, index: int) -> None:
+        self.views.setCurrentIndex(index)
+        self.mode_buttons[index].setChecked(True)
+
+    def _link_state(self, text: str, tone: str) -> None:
+        self.link_pill.setText(text.upper())
+        self.link_pill.setStyleSheet(T.pill_style(tone))
+
+    def shutdown(self) -> None:
+        """Disarm and close the controller link (called when the window closes)."""
+        self.controller.shutdown()
 
     def _q(self):
         return [float(s.value()) for s in self.sliders]

@@ -122,6 +122,27 @@ def _self_test_projects(core) -> dict:
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 
 
+def _self_test_arm() -> dict:
+    """P5: the arm safety bench against the firmware model, and the desktop link's refusal to arm without a person.
+    Simulation only: says nothing about a board."""
+    try:
+        import arm_bridge as br
+        from app.services import arm_link
+        from eng import hil
+
+        rep = hil.run_bench(br.SimTransport())
+        t = br.SimTransport()
+        link = arm_link.ArmLink(opener=lambda target: t, clock=lambda: t.now)
+        link.connect(arm_link.SIM_TARGET)
+        refused = not link.arm("", {"area": True})["ok"] and t.firmware.state == br.STATE_DISARMED
+        _, why = arm_link.list_targets()           # lists ports without opening one; proves pyserial is bundled
+        return {"ok": bool(rep.passed and refused and not why), "bench_checks": len(rep.checks), "bench": rep.counts(),
+                "evidence": rep.evidence_class, "arm_without_person_refused": refused, "serial_ports_listable": not why,
+                "serial_note": why}
+    except Exception as e:  # reported, not hidden
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+
 def _self_test(app, win, core, paths, out_path: str) -> int:
     import json
 
@@ -136,7 +157,9 @@ def _self_test(app, win, core, paths, out_path: str) -> int:
     report["calc"] = core.dispatch("engineering_calc", calc="convert_units", params={"value": 1, "from_unit": "in", "to_unit": "mm"})
     report["router_configured"] = bool(core.router.configured)
     report["eng_projects"] = _self_test_projects(core)
-    report["ok"] = all(v == "ok" for v in report["pages"].values()) and report["dangerous_gated"] and report["eng_projects"].get("ok") is True
+    report["arm_safety"] = _self_test_arm()
+    report["ok"] = (all(v == "ok" for v in report["pages"].values()) and report["dangerous_gated"] and report["eng_projects"].get("ok") is True
+                    and report["arm_safety"].get("ok") is True)
     win.quit()
     core.shutdown()
     with open(out_path, "w", encoding="utf-8") as f:

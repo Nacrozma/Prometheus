@@ -57,11 +57,13 @@ NAV: List[Tuple[str, List[Tuple[str, str]]]] = [
     ("Knowledge", [("Memory", "memory"), ("Obsidian", "obsidian")]),
     ("Creation", [("Engineering", "engineering"), ("Forge", "forge"), ("Workspace", "workspace")]),
     ("Organisation", [("Reminders & tasks", "tasks")]),
-    ("Laboratory", [("Robot arm (simulation)", "robot"), ("Reflection", "reflection")]),
+    ("Laboratory", [("Robot arm", "robot"), ("Reflection", "reflection")]),
     ("System", [("Trust & safety", "shield"), ("Settings", "settings")]),
 ]
 SECTION_ICON = {name: ic for _, items in NAV for name, ic in items}
 SECTION_GROUP = {name: g for g, items in NAV for name, _ in items}
+#: section names used by older versions (a saved "last section" keeps working)
+LEGACY_SECTIONS = {"Robot arm (simulation)": "Robot arm"}
 KIND_ICON = {"section": "chevron-right", "command": "bolt", "conversation": "chat", "memory": "memory", "reminder": "clock", "file": "file", "activity": "shield"}
 KIND_LABEL = {"section": "Go to", "command": "Command", "conversation": "Conversation", "memory": "Memory", "reminder": "Reminder", "file": "File", "activity": "Activity"}
 
@@ -316,7 +318,7 @@ class MainWindow(QMainWindow):
 
         self.conversations = ConversationStore(paths.data_dir)
         # each page shows its navigation group as an eyebrow above the title
-        for name, cls in (("Home", HomePage), ("Companion", CompanionPage), ("ORBIT", OrbitPage), ("Memory", MemoryPage), ("Engineering", EngineeringPage), ("Forge", ForgePage), ("Workspace", WorkspacePage), ("Reminders & tasks", TasksPage), ("Obsidian", ObsidianPage), ("Robot arm (simulation)", ArmPage), ("Reflection", ReflectionPage), ("Trust & safety", TrustPage), ("Settings", SettingsPage)):
+        for name, cls in (("Home", HomePage), ("Companion", CompanionPage), ("ORBIT", OrbitPage), ("Memory", MemoryPage), ("Engineering", EngineeringPage), ("Forge", ForgePage), ("Workspace", WorkspacePage), ("Reminders & tasks", TasksPage), ("Obsidian", ObsidianPage), ("Robot arm", ArmPage), ("Reflection", ReflectionPage), ("Trust & safety", TrustPage), ("Settings", SettingsPage)):
             cls.eyebrow = SECTION_GROUP[name]
         from .speech_bridge import SpeechBridge
 
@@ -334,7 +336,7 @@ class MainWindow(QMainWindow):
             "Forge": ForgePage(core, frozen),
             "Workspace": WorkspacePage(core),
             "Reminders & tasks": TasksPage(core),
-            "Robot arm (simulation)": ArmPage(core),
+            "Robot arm": ArmPage(core),
             "Reflection": ReflectionPage(core),
             "Trust & safety": TrustPage(core, settings),
             "Settings": SettingsPage(core, settings, creds, platform, paths),
@@ -428,7 +430,8 @@ class MainWindow(QMainWindow):
         geo = settings.get("window_geometry")
         if isinstance(geo, list) and len(geo) == 4 and all(isinstance(v, int) for v in geo) and geo[2] >= 800 and geo[3] >= 500:
             self.setGeometry(*geo)
-        start = settings.get("last_section") if settings.get("last_section") in self.pages else "Home"
+        last = LEGACY_SECTIONS.get(settings.get("last_section"), settings.get("last_section"))
+        start = last if last in self.pages else "Home"
         self.go(start)
 
     # ----- launch -----
@@ -555,6 +558,7 @@ class MainWindow(QMainWindow):
 
     # ----- navigation -----
     def go(self, name: str) -> None:
+        name = LEGACY_SECTIONS.get(name, name)
         if name not in self.pages:
             return
         if name != "ORBIT" and getattr(self, "orbit", None) is not None and self.orbit.immersive:
@@ -741,6 +745,10 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         self.companion.shutdown()
+        try:
+            self.pages["Robot arm"].shutdown()          # disarms and closes a controller link, if one is open
+        except Exception:
+            pass
         self.orbit.shutdown()
         self.speech.shutdown()
         if self.tray is not None:

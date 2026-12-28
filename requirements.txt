@@ -10,6 +10,7 @@ Pillow
 # GUI (gui_orb.py). openai-whisper pulls in PyTorch, which is a large download.
 PyQt6
 keyring          # Prometheus Desktop: provider keys in the OS credential store
+pyserial         # Prometheus Desktop: Robot arm → Controller link (serial ports)
 PyOpenGL
 PyOpenGL_accelerate
 numpy
