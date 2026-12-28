@@ -1,0 +1,42 @@
+{
+  "schema": "prometheus.arm_validation/1",
+  "step": "V12",
+  "title": "Servo power isolation",
+  "evidence_class": "inspection by a qualified person (electrical installation)",
+  "operator": "",
+  "date": "",
+  "location": "",
+  "arm_identity": {
+    "board": "",
+    "board_revision": "",
+    "servo_models": "",
+    "power_supply": "",
+    "firmware_build": 200,
+    "host_commit": ""
+  },
+  "equipment": [
+    {
+      "name": "Multimeter",
+      "serial_or_id": "",
+      "calibration_date": ""
+    }
+  ],
+  "conditions": {
+    "ambient_c": null,
+    "supply_voltage_v": null
+  },
+  "criterion": {
+    "statistic": "each",
+    "comparator": "<=",
+    "limit": 0.5,
+    "unit": "V",
+    "status": "proposed",
+    "basis": "below 0.5 V a servo cannot move; any higher reading means the isolation path is incomplete",
+    "tolerance": null
+  },
+  "criterion_confirmed_by_owner": false,
+  "measurements": [],
+  "evidence_files": [],
+  "result": "NOT RUN",
+  "notes": ""
+}

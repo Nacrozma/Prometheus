@@ -82,7 +82,10 @@ Plan item 5 of §12 is done. P4 (engineering intelligence) builds on this.
 * Decision records cite saved, verifiable comparisons; the export is an evidence-backed technical report.
 * AI interpretation is separated structurally (pending proposals, never facts until a person accepts; the store refuses
   confirmation from the assistant) and visually (Proposals tab, ASSISTANT SUGGESTION banner, its own report section).
-P5 (hardware safety) has not started.
+P5 (hardware safety, 2026-12-28): done in software. The resume vulnerability in item 6 below is fixed (protocol 2: latched
+faults, sessions, challenge-based arming, no resume after reconnect), verified on the model and on the sketch compiled for
+the host, with a mutation test proving the tests catch the old behaviour; the desktop shows the controller's real state;
+bring-up, validation sequence and report are in `docs/hardware/`. **No physical or bench testing has been done.**
 Results are recorded in `CURRENT_STATE.md` and `SESSION_HANDOVER.md`. The rest of this report is the original baseline,
 unchanged.
 
@@ -130,7 +133,7 @@ The gaps that matter most for the Engineering Lifecycle Studio, all verified in 
 6. **Hardware safety design point:** after a watchdog link loss, the firmware returns to the active state on the next
    valid frame, without a deliberate re-arm (`arduino/arm_controller/arm_controller.ino:99-100`). This is safe while the
    host sends nothing. A host that reconnects and sends a stale command moves the arm. It is documented in code, but not
-   called out in `docs/hardware/ARM_BRINGUP.md`.
+   called out in `docs/hardware/ARM_BRINGUP.md`. *(Fixed in P5: `docs/hardware/ARM_SAFETY.md` §1.)*
 
 **Recommendation (proposed):** Phase A as the roadmap describes it, in this order:
 1. per-model metadata (units, ranges, version, validation status) in the registry;

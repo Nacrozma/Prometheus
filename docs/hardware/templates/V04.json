@@ -1,0 +1,57 @@
+{
+  "schema": "prometheus.arm_validation/1",
+  "step": "V04",
+  "title": "Servo stall torque and no-load speed",
+  "evidence_class": "physical measurement on the assembled arm (servo power on)",
+  "operator": "",
+  "date": "",
+  "location": "",
+  "arm_identity": {
+    "board": "",
+    "board_revision": "",
+    "servo_models": "",
+    "power_supply": "",
+    "firmware_build": 200,
+    "host_commit": ""
+  },
+  "equipment": [
+    {
+      "name": "Force gauge or calibrated masses",
+      "serial_or_id": "",
+      "calibration_date": ""
+    },
+    {
+      "name": "Lever with marked radius",
+      "serial_or_id": "",
+      "calibration_date": ""
+    },
+    {
+      "name": "Camera with known frame rate",
+      "serial_or_id": "",
+      "calibration_date": ""
+    },
+    {
+      "name": "Multimeter at the servo connector",
+      "serial_or_id": "",
+      "calibration_date": ""
+    }
+  ],
+  "conditions": {
+    "ambient_c": null,
+    "supply_voltage_v": null
+  },
+  "criterion": {
+    "statistic": "mean",
+    "comparator": ">=",
+    "limit": null,
+    "unit": "N m",
+    "status": "UNVERIFIED",
+    "basis": "no torque requirement has been derived yet; compare the result with the static torque the planned poses need (eng.arm_dynamics) and set the margin before testing",
+    "tolerance": null
+  },
+  "criterion_confirmed_by_owner": false,
+  "measurements": [],
+  "evidence_files": [],
+  "result": "NOT RUN",
+  "notes": ""
+}

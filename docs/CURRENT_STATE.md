@@ -83,6 +83,34 @@ published (`validation/UNITS.md`, `validation/UNIT_MIGRATION.md`, `validation/CA
 * Tests: `test_eng_studies.py`, `test_eng_intelligence.py`; self-test (study, suggestion, proposal guard); upgrade gate 29
   checks (same code and seeded by `7eb2dfb`); screenshots 20-27. Project schema unchanged (additive optional lists).
 
+**P5 — physical engineering and arm safety (2026-12-28), implemented in software**, no version bump and nothing
+published. **No bench (HIL) or physical test has been performed; the arm is not physically validated.**
+(`hardware/ARM_SAFETY.md`, `hardware/ARM_BRINGUP.md`, `hardware/ARM_VALIDATION_SEQUENCE.md`, `hardware/ARM_VALIDATION_REPORT.md`):
+* **Resume vulnerability fixed.** Protocol 2 (`arduino/arm_controller/arm_controller.ino` build 200, `arm_bridge.py`):
+  boot DISARMED with servos detached; HELLO session + strictly increasing sequence numbers; arming only by
+  ARM_REQUEST → single-use challenge → ARM_CONFIRM; watchdog, e-stop (software and NC loop on D2) and hardware faults
+  latch and are never cleared by reconnecting or by valid, repeated or delayed frames (HELLO + ACK_FAULT + deliberate arm);
+  out-of-range angles refused, never clamped; `CLEAR_ESTOP` retired. The state machine is data
+  (`arm_bridge.TRANSITIONS`, 22 rows), and the document's table is generated from it (test keeps it current).
+* **Two firmware implementations under test:** the Python model and the sketch itself compiled for the host against a
+  stub of the Arduino API (`eng/firmware_native.py`, `tests/firmware/`); same scenarios (`tests/arm_scenarios.py`),
+  conformance to every transition row, a differential byte-for-byte comparison, and mutation tests (the protocol-1
+  resume bug and a boot-motion bug compiled back in are caught). CI job `firmware-avr` compiles the sketch for Uno/Nano.
+* **Host enforcement on every path:** `ArmBridge` needs a named operator to arm, a fresh ARMED status to move, and
+  latches its own fault; `arm_demo.py` needs an interactive terminal; `eng.arm_benchmark.execute` refuses an unarmed
+  bridge; the assistant has no tool that can connect, arm or move (`tests/test_arm_safety_boundaries.py`).
+* **Bench HIL** `python -m eng.hil` (`--sim`, `--native`, `--port … --servo-power-disconnected`): 34 checks, identity
+  and evidence class in every report; NOT RUN is never PASS.
+* **Desktop:** the page is now "Robot arm" (saved "Robot arm (simulation)" still opens it) with *Simulation studio* and
+  *Controller link*: the controller's real state, E-STOP, Disarm, Acknowledge fault, deliberate Arm (checklist, typed
+  ARM, name, audited), no motion commands, a dead man (a frozen window stops heartbeats). Default target is the
+  labelled simulated controller. Screenshots `docs/screenshots/arm-safety/`.
+* **Owner-run validation:** `eng/arm_validation.py` V01–V13 with methods, units, repeats, criteria (design / proposed /
+  UNVERIFIED) and record templates; scoring never passes without evidence or a confirmed criterion; only PASS becomes
+  "hardware tested" in the experiment store.
+* Tests: suite 912 passed, 2 skipped; self-test `arm_safety` ok (34 bench checks, arm without a person refused, serial
+  ports listable via pyserial, now a dependency); upgrade gate same code and seeded by `8ac140f` ok.
+
 **2.7.0 (2026-12-03), [published](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0)** on the
 owner's instruction ("Release them ALL") after every Windows check passed (run 47165206049, commit `06bc587`): Stellar
 Genesis start-up sequence with the launch sun ported from the approved mockup (`app/ui/launch.py`,

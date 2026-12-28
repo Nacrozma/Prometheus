@@ -129,7 +129,7 @@ This is a net for accidents, not proof a patch is good: the suite only catches w
 Honest limits: the policy gate is a filter, not a security boundary; without Docker the sandbox is resource
 limits only. Docker must be an *engine that answers*, not just the `docker` command being installed.
 
-## Engineering library and the robot arm (simulation)
+## Engineering library and the robot arm
 
 **`engineering.py`** - deterministic calculators exposed to Prometheus as the `engineering_calc` tool, so it
 stops doing arithmetic "in its head": unit conversion, section properties, beam reactions / moment /
@@ -148,9 +148,10 @@ numbers (linear elastic, small deflection, ideal pins), not FEA or a code check.
 | --- | --- | --- |
 | `arm_sim.py` | forward kinematics, closed-form inverse kinematics (elbow up/down, leaning back over the base), joint limits that fit a 180-degree servo, floor/base keep-out, static holding torque and servo selection, smooth joint-space moves, workspace map, SVG drawing | hand-worked poses, 1,600+ random FK-to-IK round trips, torque vs. hand calculation |
 | `arm_gesture.py` | hand landmarks to arm targets: validation, arming (hand must be still first), glitch rejection, smoothing + dead-band, workspace clamping, hold-then-stop when the hand is lost | synthetic hands, 2,000-frame random session |
-| `arm_bridge.py` | binary serial protocol (CRC-8, resync), host-side limits, and `FirmwareSim`, a model of the firmware's slew limit, watchdog and e-stop | framing fuzz tests, safety-rule tests, end-to-end gesture-to-firmware run |
-| `arduino/arm_controller/arm_controller.ino` | the firmware: boots disarmed, deliberate arm, software e-stop latch, optional fail-safe hardware e-stop loop, watchdog, clamps, slew limit | **not compiled or run on a board**; tests check its constants and safety rules against the Python model |
-| `arm_demo.py` | `--synthetic` runs the whole chain in simulation; `--camera` / `--port` for webcam and real hardware (asks you to type ARM); `--dry-run` prints commands and opens no port; `--record` saves landmarks for the gesture lab | synthetic mode tested; camera and serial modes **not tested** |
+| `arm_bridge.py` | serial protocol 2 (CRC-8 framing, sessions, sequence numbers, challenge-based arming), the host's safety enforcement (`ArmBridge`), the operator-facing state (`describe_state`), the transition table, and `FirmwareSim`, a line-by-line model of the firmware | framing fuzz tests; every safety scenario and every transition-table row on the model **and** on the compiled sketch |
+| `arduino/arm_controller/arm_controller.ino` | the firmware: boots disarmed with servos detached, deliberate arm (challenge), latched watchdog / e-stop / hardware faults that reconnecting never clears, refusal of out-of-range or stale frames, slew limit, fail-safe NC e-stop loop | compiled for the host in the tests (`eng/firmware_native.py`) and for the Uno/Nano in CI; **never run on a board** |
+| `arm_demo.py` | `--synthetic` runs the whole chain in simulation; `--camera` / `--port` for webcam and real hardware (an interactive terminal, typed ARM and your name); `--dry-run` prints commands and opens no port; `--record` saves landmarks for the gesture lab | synthetic and dry-run tested; camera and serial modes **not tested** |
+| Desktop → Robot arm → **Controller link** | the controller's real state (Disconnected, Connected · Disarmed, Armed · Idle, Moving, Watchdog fault, Emergency stop, Hardware fault, Re-arm required), E-STOP, Disarm, Acknowledge fault and a deliberate Arm (checklist, ARM, your name, audited); **sends no motion**; a frozen window stops the heartbeats | offscreen tests and screenshots against the clearly-labelled simulated controller (`docs/screenshots/arm-safety/`) |
 
 `docs/arm_pose.svg` shows an IK solution inside the reachable workspace (regenerate with
 `python arm_demo.py --synthetic --svg docs/`). Prometheus can plan with it through the `arm_plan` tool, which
@@ -160,10 +161,14 @@ Everything about the arm is **simulation until it has run on real hardware**. Li
 torques are placeholders for a typical small arm: measure yours (`arm_sim.ArmSpec`, `Masses`). Whether
 MediaPipe's landmarks are steady enough to drive it is untested, and is the first thing to try.
 
-Hardware bring-up: follow **[docs/hardware/ARM_BRINGUP.md](docs/hardware/ARM_BRINGUP.md)** (power architecture,
-power budget, two-channel e-stop, step-by-step checklist with pass criteria). The firmware boots **disarmed** and
-moves only after a deliberate arm; `python -m eng.hil --port <port> --servo-power-disconnected` checks the board's
-protocol, arming, e-stop latch and watchdog with the servos unpowered. None of this has been run on hardware yet.
+Arm safety (P5): **[docs/hardware/ARM_SAFETY.md](docs/hardware/ARM_SAFETY.md)** — layers, state machine, transition
+table, protocol, e-stop and power review, residual risks. Bring-up: **[docs/hardware/ARM_BRINGUP.md](docs/hardware/ARM_BRINGUP.md)**
+(24 steps from inventory to sign-off, each marked software / firmware simulation / bench / physical / qualified
+inspection). Owner-run measurements with acceptance criteria and record templates:
+**[docs/hardware/ARM_VALIDATION_SEQUENCE.md](docs/hardware/ARM_VALIDATION_SEQUENCE.md)**. What is verified, by which
+evidence: **[docs/hardware/ARM_VALIDATION_REPORT.md](docs/hardware/ARM_VALIDATION_REPORT.md)**. A software e-stop holds
+the pose with the servos powered; only the e-stop contact on the servo supply removes power. **No step has been run on
+hardware**: the arm is not physically validated.
 
 ## Engineering laboratory (`eng/`)
 
@@ -246,7 +251,7 @@ Needs an OpenGL 3.3 capable display. Settings, session and crash logs are local 
 An installable desktop application around the same core (nothing in the core is duplicated: the UI
 calls `dispatch_tool`, so policy, audit log and undo apply as in the terminal). Sidebar sections:
 Companion (the orb, streaming chat, inline approval cards, voice where installed), Memory,
-Engineering, Forge, Workspace, Reminders & tasks, Obsidian, Robot arm (simulation), Reflection,
+Engineering, Forge, Workspace, Reminders & tasks, Obsidian, Robot arm, Reflection,
 Trust & safety, Settings. Ctrl+K command palette, tray, single instance, start at sign-in (optional).
 
 * Data: a source checkout that already has Prometheus data keeps using it in place; the installed app

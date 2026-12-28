@@ -3,7 +3,7 @@
 ## Run and test
 * Run: `pip install -r requirements.txt` then `python -m app` (set `PROMETHEUS_HOME`/`PROMETHEUS_WORKSPACE`
   to throwaway folders when testing).
-* Tests: `python -m pytest tests -q` (765 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
+* Tests: `python -m pytest tests -q` (912 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
 * Screenshots: `xvfb-run -s "-screen 0 1600x1000x24" python tools/renaissance_screens.py docs/screenshots/renaissance [names]`.
 
 ## Done (Renaissance)
@@ -433,5 +433,35 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   prometheus-tests 52271341295 pass; prometheus-desktop 52271356099 (dispatched, publish off) pass: tests-windows,
   build, install, upgrade from the previous release, self-test, uninstall; publish skipped. atlas 52271341287 was still
   queued when this was written (no atlas files changed).
-* Next action: report P3 + P4 to the owner. Do not start P5 (hardware safety) without the owner. No release or version
-  bump without the owner's explicit decision.
+* Next action (superseded): the owner then asked for P5 and the command cockpit (below).
+
+## Prometheus P5: physical engineering and arm safety (2026-12-28) — implemented in software, no version bump, nothing published
+* Owner's request: "do p5 first and then the rest and push evth according to the exact artifact/mockup u create". P5
+  spec: deliberate re-arm, state machine, e-stop/power review, startup safety, host enforcement, tests, HIL harness,
+  ARM_BRINGUP (24 sections), validation sequence, experiment-store integration, real UI states, full verification,
+  no version bump or release.
+* **No HIL or physical test has been done. Nothing has run on a board.** Say so in every report.
+* Files: firmware `arduino/arm_controller/arm_controller.ino` (protocol 2, build 200); `arm_bridge.py` (protocol,
+  `ArmBridge`, `FirmwareSim`, `TRANSITIONS`, `describe_state`, table generators); `eng/firmware_native.py` +
+  `tests/firmware/` (sketch compiled for the host); `eng/hil.py` (34 checks, identity, evidence class);
+  `eng/arm_validation.py` + `docs/hardware/ARM_VALIDATION_SEQUENCE.md` + `docs/hardware/templates/`; `arm_demo.py`,
+  `arm_gesture.py`, `eng/arm_benchmark.py` (protocol 2, operator); `prometheus.py` (`hil_simulation` firmware_logic, no
+  arm tool); desktop `app/services/arm_link.py`, `app/ui/pages/arm_controller.py`, `app/ui/pages/arm.py`,
+  `app/ui/main_window.py` (rename + `LEGACY_SECTIONS`), `app/application.py` (`_self_test_arm`); tests
+  `tests/arm_scenarios.py`, `test_arm_bridge.py`, `test_arm_firmware_native.py`, `test_arm_safety_boundaries.py`,
+  `test_arm_controller_panel.py`, `test_arm_validation.py` (+ updates to gesture, mechatronics, arm dynamics, desktop);
+  `tools/arm_safety_screens.py` → `docs/screenshots/arm-safety/` (12 shots); CI `firmware-avr` job; pyserial in
+  requirements, both workflows and the spec. Docs: `docs/hardware/ARM_SAFETY.md` (new), `ARM_BRINGUP.md` (rewritten),
+  `ARM_VALIDATION_REPORT.md` (new), VALIDATION, README, UI_MAP, NEXT_GENERATION_AUDIT.
+* Decisions: a COMM_FAULT destroys the session (old frames can never be accepted); GET_STATUS does not feed the
+  watchdog; first arm after boot commands the rest pose (pulse written before attach; documented hazard: it moves at
+  servo speed, place the arm there by hand first); later arms hold the current pose; the desktop sends no motion; the
+  desktop's simulated controller is cached per link so a latch survives reconnect; brown-out detection depends on the
+  bootloader keeping MCUSR (stated as unverified).
+* Verified locally: suite 912 passed, 2 skipped; `eng.hil --sim` and `--native` 34/34; self-test ok; upgrade gate same
+  code ok and seeded by `8ac140f` ok; `eng.arm_validation --check` ok; pyflakes clean on changed files (one pre-existing
+  unused import in `app/application.py`); screenshots inspected.
+* Not verified: the AVR build (first CI run of `firmware-avr`), Windows workflow for these changes (dispatch after push),
+  anything on hardware.
+* Next action: push, check `prometheus-tests` (incl. `firmware-avr`) and the Windows dispatch, then the command cockpit
+  (Stage A references → Stage B mockup artifact → production matching it). No release or version bump.

@@ -1,0 +1,47 @@
+{
+  "schema": "prometheus.arm_validation/1",
+  "step": "V13",
+  "title": "Gesture control under lighting",
+  "evidence_class": "physical measurement on the assembled arm (servo power on)",
+  "operator": "",
+  "date": "",
+  "location": "",
+  "arm_identity": {
+    "board": "",
+    "board_revision": "",
+    "servo_models": "",
+    "power_supply": "",
+    "firmware_build": 200,
+    "host_commit": ""
+  },
+  "equipment": [
+    {
+      "name": "Lux meter or phone light meter",
+      "serial_or_id": "",
+      "calibration_date": ""
+    },
+    {
+      "name": "Camera used for tracking",
+      "serial_or_id": "",
+      "calibration_date": ""
+    }
+  ],
+  "conditions": {
+    "ambient_c": null,
+    "supply_voltage_v": null
+  },
+  "criterion": {
+    "statistic": "each",
+    "comparator": "==",
+    "limit": 0.0,
+    "unit": "count",
+    "status": "design",
+    "basis": "arm_gesture.GestureController only re-sends the held pose without a hand, for at most 15 frames; any changed target without a tracked hand is a FAIL",
+    "tolerance": null
+  },
+  "criterion_confirmed_by_owner": true,
+  "measurements": [],
+  "evidence_files": [],
+  "result": "NOT RUN",
+  "notes": ""
+}

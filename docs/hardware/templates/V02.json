@@ -1,0 +1,42 @@
+{
+  "schema": "prometheus.arm_validation/1",
+  "step": "V02",
+  "title": "Masses",
+  "evidence_class": "physical measurement on the assembled arm (servo power on)",
+  "operator": "",
+  "date": "",
+  "location": "",
+  "arm_identity": {
+    "board": "",
+    "board_revision": "",
+    "servo_models": "",
+    "power_supply": "",
+    "firmware_build": 200,
+    "host_commit": ""
+  },
+  "equipment": [
+    {
+      "name": "Scale, 0.1 g resolution (kitchen or lab)",
+      "serial_or_id": "",
+      "calibration_date": ""
+    }
+  ],
+  "conditions": {
+    "ambient_c": null,
+    "supply_voltage_v": null
+  },
+  "criterion": {
+    "statistic": "max_minus_min",
+    "comparator": "<=",
+    "limit": 0.5,
+    "unit": "g",
+    "status": "proposed",
+    "basis": "repeat readings agree within 0.5 g (5 x a 0.1 g scale's resolution)",
+    "tolerance": null
+  },
+  "criterion_confirmed_by_owner": false,
+  "measurements": [],
+  "evidence_files": [],
+  "result": "NOT RUN",
+  "notes": ""
+}

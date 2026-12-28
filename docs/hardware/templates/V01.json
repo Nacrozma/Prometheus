@@ -1,0 +1,42 @@
+{
+  "schema": "prometheus.arm_validation/1",
+  "step": "V01",
+  "title": "Link dimensions",
+  "evidence_class": "physical measurement on the assembled arm (servo power on)",
+  "operator": "",
+  "date": "",
+  "location": "",
+  "arm_identity": {
+    "board": "",
+    "board_revision": "",
+    "servo_models": "",
+    "power_supply": "",
+    "firmware_build": 200,
+    "host_commit": ""
+  },
+  "equipment": [
+    {
+      "name": "Digital calliper (0.01 mm resolution), or a steel rule for L0",
+      "serial_or_id": "",
+      "calibration_date": ""
+    }
+  ],
+  "conditions": {
+    "ambient_c": null,
+    "supply_voltage_v": null
+  },
+  "criterion": {
+    "statistic": "max_minus_min",
+    "comparator": "<=",
+    "limit": 1.0,
+    "unit": "mm",
+    "status": "proposed",
+    "basis": "spread of repeated readings within 1 mm; tighter is not meaningful for shaft-centre estimates on hobby servos",
+    "tolerance": null
+  },
+  "criterion_confirmed_by_owner": false,
+  "measurements": [],
+  "evidence_files": [],
+  "result": "NOT RUN",
+  "notes": ""
+}

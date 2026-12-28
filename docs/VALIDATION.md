@@ -23,7 +23,7 @@ refuses the "hardware tested" status unless the record is a hardware experiment 
 | Area | Model | Status | Evidence |
 |---|---|---|---|
 | Arm firmware protocol | CRC-8 framing, parser resync | analytically verified (CRC check value 0xF4 for "123456789"), simulation tested; **hardware: awaiting** | `tests/test_arm_bridge.py` |
-| Arm firmware safety | boot disarmed, e-stop latch, hardware e-stop loop, watchdog, slew, clamping | simulation tested (Python model of the sketch + bench HIL harness); **hardware: awaiting** | `tests/test_arm_bridge.py`, `tests/test_eng_mechatronics.py`, `python -m eng.hil --sim` |
+| Arm firmware safety (protocol 2, P5) | boot disarmed (no pulses), sessions + sequence numbers, deliberate arm (challenge), latched watchdog / e-stop / hardware faults, no resume after reconnect, refusal (never clamping) of out-of-range angles, slew | simulation tested on the Python model **and on the sketch itself compiled for the host** (stubbed Arduino API), differential and mutation tested; AVR build compiled in CI; **board and hardware: awaiting** | `tests/arm_scenarios.py`, `tests/test_arm_firmware_native.py`, `tests/test_arm_bridge.py`, `docs/hardware/ARM_VALIDATION_REPORT.md` |
 | Arm dynamics | recursive Newton–Euler, M(q), C q', G(q), friction | analytically verified (static case, pendulum), numerically verified (energy balance, SPD mass matrix); **physical parameters provisional** | `tests/test_eng_arm_dynamics.py` |
 | Arm accuracy | simulation-to-real benchmark | **awaiting physical validation** (planner, sheet, analysis ready) | `eng/arm_benchmark.py` |
 | Gesture control | stress suite, filter trade-off | simulation tested on synthetic landmarks; **real tracker: awaiting** | `tests/test_eng_arm_dynamics.py::GestureLab` |
@@ -99,19 +99,25 @@ they are out of date.
 
 ## Mechanical validation (robotic arm)
 
-### Firmware safety (simulation model + bench harness)
-Checks in `eng.hil.run_bench` (the same code runs against the real board with **servo power disconnected**):
-boots disarmed; motion refused while disarmed; corrupted frame rejected and the parser resynchronises; arms only
-on the deliberate command; slew ≤ 90 °/s; watchdog stops motion within 0.5 s of the last frame; the software e-stop
-latches (heartbeats and motion commands do not clear it); a deliberate re-arm clears it; the hardware e-stop loop
-latches and blocks re-arming. The harness is itself tested: it **fails** a firmware without a watchdog, one that
-boots armed, and one that slews too fast (`tests/test_eng_mechatronics.py`).
+### Firmware safety (protocol 2: model, host-compiled sketch, bench harness)
+Safety architecture, state machine and transition table: `docs/hardware/ARM_SAFETY.md`. Per-evidence-class results:
+`docs/hardware/ARM_VALIDATION_REPORT.md`. The 34 checks of `eng.hil.run_bench` (the same code runs against the real
+board with **servo power disconnected**) cover boot disarmed with no servo output, refusals while disarmed, the retired
+single-frame arm, framing resync, every way a challenge can be wrong, slew, range, duplicate / out-of-order / other-session
+frames, the rate limit, the watchdog latch, refusal of every old-session frame after it, reconnect not clearing it,
+acknowledge then deliberate re-arm resuming nothing, a second host latching, the e-stop latch, and the hardware loop.
+The harness is itself tested: it **fails** a firmware without a watchdog, one that boots armed, one with the protocol-1
+resume bug, one that slews too fast and one that drives servos at boot (`tests/test_eng_mechatronics.py`,
+`tests/test_arm_firmware_native.py::Mutants`).
 
-| Check | Simulation model | Real board (servo power off) | Real board (servos powered) |
-|---|---|---|---|
-| all bench checks | pass | **awaiting** | — |
-| watchdog stop time | 500 ms (by construction of the model) | **awaiting** | **awaiting** (video at known frame rate) |
-| e-stop cuts servo power | n/a (hardware) | n/a | **awaiting** (procedure: `docs/hardware/ARM_BRINGUP.md` §5, §7) |
+| Check | Python model | Sketch compiled for the host | Real board (servo power off) | Real board (servos powered) |
+|---|---|---|---|---|
+| all 34 bench checks | pass | pass | **awaiting** | — |
+| every transition-table row (22) | pass | pass | — | — |
+| byte-identical replies on random traffic | pass (12 seeds × 400 steps) | pass | — | — |
+| AVR build (Uno, Nano) | — | CI compile (`firmware-avr`) | — | — |
+| watchdog stop time | 500 ms (by construction) | 500 ms (stub clock) | **awaiting** | **awaiting** (V10) |
+| e-stop cuts servo power | n/a (hardware) | n/a | n/a | **awaiting** (V11, V12) |
 
 ### Dynamic torque
 * Static case (q' = q'' = 0) equals the existing holding-torque model `arm_sim.static_torques` to 1e-9 N m in four poses with and without payload.
@@ -197,7 +203,8 @@ model version), and known limitations. Minimum repeat count: 3 per point (5 for 
 with expanded uncertainty U95. The status becomes *hardware tested* only with attached data.
 
 ## Known gaps and next validation steps
-1. Run the bench HIL against the real board (servo power off) — first physical evidence.
+1. Run the bench HIL against the real board (servo power off) — first physical evidence (`docs/hardware/ARM_BRINGUP.md` §8–10).
+   The full owner-run physical sequence with acceptance criteria is `docs/hardware/ARM_VALIDATION_SEQUENCE.md` (V01–V13).
 2. Measure the arm parameters (calibration sheet) and replace the provisional values.
 3. Measure watchdog stop time and e-stop behaviour with servos powered (video at a known frame rate).
 4. Accuracy/repeatability/sag benchmark with a calibrated instrument.

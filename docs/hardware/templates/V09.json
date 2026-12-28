@@ -1,0 +1,57 @@
+{
+  "schema": "prometheus.arm_validation/1",
+  "step": "V09",
+  "title": "Payload",
+  "evidence_class": "physical measurement on the assembled arm (servo power on)",
+  "operator": "",
+  "date": "",
+  "location": "",
+  "arm_identity": {
+    "board": "",
+    "board_revision": "",
+    "servo_models": "",
+    "power_supply": "",
+    "firmware_build": 200,
+    "host_commit": ""
+  },
+  "equipment": [
+    {
+      "name": "Calibrated masses",
+      "serial_or_id": "",
+      "calibration_date": ""
+    },
+    {
+      "name": "Clamp meter",
+      "serial_or_id": "",
+      "calibration_date": ""
+    },
+    {
+      "name": "Contact or IR thermometer",
+      "serial_or_id": "",
+      "calibration_date": ""
+    },
+    {
+      "name": "Calliper or dial indicator for sag",
+      "serial_or_id": "",
+      "calibration_date": ""
+    }
+  ],
+  "conditions": {
+    "ambient_c": null,
+    "supply_voltage_v": null
+  },
+  "criterion": {
+    "statistic": "max",
+    "comparator": "<=",
+    "limit": null,
+    "unit": "mm",
+    "status": "UNVERIFIED",
+    "basis": "set from the intended task; the servo case temperature limit comes from its datasheet",
+    "tolerance": null
+  },
+  "criterion_confirmed_by_owner": false,
+  "measurements": [],
+  "evidence_files": [],
+  "result": "NOT RUN",
+  "notes": ""
+}

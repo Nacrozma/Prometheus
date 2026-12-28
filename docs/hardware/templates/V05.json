@@ -1,0 +1,52 @@
+{
+  "schema": "prometheus.arm_validation/1",
+  "step": "V05",
+  "title": "Servo power supply",
+  "evidence_class": "physical measurement on the assembled arm (servo power on)",
+  "operator": "",
+  "date": "",
+  "location": "",
+  "arm_identity": {
+    "board": "",
+    "board_revision": "",
+    "servo_models": "",
+    "power_supply": "",
+    "firmware_build": 200,
+    "host_commit": ""
+  },
+  "equipment": [
+    {
+      "name": "Multimeter",
+      "serial_or_id": "",
+      "calibration_date": ""
+    },
+    {
+      "name": "Oscilloscope (for the dip)",
+      "serial_or_id": "",
+      "calibration_date": ""
+    },
+    {
+      "name": "Clamp meter or supply current display",
+      "serial_or_id": "",
+      "calibration_date": ""
+    }
+  ],
+  "conditions": {
+    "ambient_c": null,
+    "supply_voltage_v": null
+  },
+  "criterion": {
+    "statistic": "each",
+    "comparator": ">=",
+    "limit": null,
+    "unit": "V",
+    "status": "UNVERIFIED",
+    "basis": "set from the servos' minimum rated voltage (datasheet of the servos actually fitted); the board must never reset",
+    "tolerance": null
+  },
+  "criterion_confirmed_by_owner": false,
+  "measurements": [],
+  "evidence_files": [],
+  "result": "NOT RUN",
+  "notes": ""
+}

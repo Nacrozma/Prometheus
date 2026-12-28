@@ -1,0 +1,47 @@
+{
+  "schema": "prometheus.arm_validation/1",
+  "step": "V11",
+  "title": "Emergency stop",
+  "evidence_class": "physical measurement on the assembled arm (servo power on)",
+  "operator": "",
+  "date": "",
+  "location": "",
+  "arm_identity": {
+    "board": "",
+    "board_revision": "",
+    "servo_models": "",
+    "power_supply": "",
+    "firmware_build": 200,
+    "host_commit": ""
+  },
+  "equipment": [
+    {
+      "name": "Oscilloscope (2 channels: contact B, servo bus)",
+      "serial_or_id": "",
+      "calibration_date": ""
+    },
+    {
+      "name": "Camera",
+      "serial_or_id": "",
+      "calibration_date": ""
+    }
+  ],
+  "conditions": {
+    "ambient_c": null,
+    "supply_voltage_v": null
+  },
+  "criterion": {
+    "statistic": "max",
+    "comparator": "<=",
+    "limit": null,
+    "unit": "ms",
+    "status": "UNVERIFIED",
+    "basis": "no stopping-time requirement exists; restart on release or loss of the ESTOP latch is a FAIL regardless",
+    "tolerance": null
+  },
+  "criterion_confirmed_by_owner": false,
+  "measurements": [],
+  "evidence_files": [],
+  "result": "NOT RUN",
+  "notes": ""
+}
