@@ -41,34 +41,114 @@ def _num(name: str, v: Any, positive: bool = False, nonneg: bool = False) -> flo
 
 
 # ------------------------------------------------------------------------------ units
-_UNITS: Dict[str, Dict[str, float]] = {
-    "length": {"m": 1.0, "mm": 1e-3, "cm": 1e-2, "km": 1e3, "in": 0.0254, "ft": 0.3048, "mi": 1609.344, "nmi": 1852.0},
-    "force": {"n": 1.0, "kn": 1e3, "lbf": 4.4482216152605, "kgf": G0},
-    "pressure": {"pa": 1.0, "kpa": 1e3, "mpa": 1e6, "gpa": 1e9, "psi": 6894.757293168, "bar": 1e5, "atm": 101325.0},
-    "mass": {"kg": 1.0, "g": 1e-3, "lb": 0.45359237, "slug": 14.5939029372},
-    "energy": {"j": 1.0, "kj": 1e3, "kwh": 3.6e6, "btu": 1055.05585262, "ftlbf": 1.3558179483},
-    "speed": {"m/s": 1.0, "km/h": 1 / 3.6, "mph": 0.44704, "kn": 1852 / 3600, "ft/s": 0.3048},
-    "angle": {"rad": 1.0, "deg": math.pi / 180, "rev": 2 * math.pi},
-    "torque": {"nm": 1.0, "kgcm": G0 / 100, "ozin": 0.0070615518, "lbfin": 0.1129848290},
+# Since P3 there is one unit table: eng/units.py. convert_units is a compatibility adapter over it.
+#
+# Before P3 this module kept its own lower-case table, read every unit case-insensitively with spaces removed, and
+# resolved "kn" by context (kilonewton next to a force, knot next to a speed). Old callers keep working:
+#   1. both units are first read exactly as canonical eng.units symbols (case-sensitive): "kN", "kn" (knot), "N/mm^2";
+#   2. only if at least one of the two is NOT a canonical unit, the legacy spellings below are accepted (the old table's
+#      lower-case keys plus the conventional mixed-case forms), each mapped explicitly to its canonical symbol. The
+#      result then says what each unit was read as (`interpreted_as`) and carries a deprecation warning. "kn" next to a
+#      legacy force spelling ("n") is still read as kilonewton there, with a warning that "kn" is the knot elsewhere.
+#   One named shorthand is kept although it parses canonically: "kg cm" next to a torque is the servo-rating convention
+#   for kilogram-force centimetre (kgf cm), read so with a warning (canonically kg cm is mass x length).
+#   Two canonical units of different dimensions are otherwise refused: "kn" -> "N", "kn" -> "lbf" and "kn" -> "kN" now say that
+#   "kn" is the knot (deprecation: before P3 they silently read "kn" as kilonewton). Other casings ("KPA", "Mm") are
+#   refused with the candidates named, never guessed.
+_LEGACY: Dict[str, Dict[str, str]] = {    # quantity -> {legacy spelling: canonical eng.units expression}; order matters (old rule)
+    "length": {"m": "m", "mm": "mm", "cm": "cm", "km": "km", "in": "in", "ft": "ft", "mi": "mi", "nmi": "nmi"},
+    "force": {"n": "N", "kn": "kN", "lbf": "lbf", "kgf": "kgf"},
+    "pressure": {"pa": "Pa", "kpa": "kPa", "mpa": "MPa", "gpa": "GPa", "psi": "psi", "bar": "bar", "atm": "atm"},
+    "mass": {"kg": "kg", "g": "g", "lb": "lb", "slug": "slug"},
+    "energy": {"j": "J", "kj": "kJ", "kwh": "kWh", "btu": "BTU", "ftlbf": "ft lbf"},
+    "speed": {"m/s": "m/s", "km/h": "km/h", "mph": "mph", "kn": "kn", "ft/s": "ft/s"},
+    "angle": {"rad": "rad", "deg": "deg", "rev": "rev"},
+    "torque": {"nm": "N m", "kgcm": "kgf cm", "ozin": "ozf in", "lbfin": "lbf in"},
+    "temperature": {"c": "degC", "k": "K", "f": "degF"},
 }
-_TEMP = {"c", "k", "f"}
+# Mixed-case spellings the old function accepted and documented examples used ("kPa", "Nm", "C"). Explicit, not folded.
+_LEGACY_MIXED = {"N": "n", "kN": "kn", "Pa": "pa", "kPa": "kpa", "MPa": "mpa", "GPa": "gpa", "J": "j", "kJ": "kj", "kWh": "kwh",
+                 "BTU": "btu", "Nm": "nm", "N m": "nm", "kg cm": "kgcm", "kgf cm": "kgcm", "oz in": "ozin", "lbf in": "lbfin",
+                 "ft lbf": "ftlbf", "C": "c", "K": "k", "F": "f", "degC": "c", "degF": "f"}
+
+
+def legacy_units_markdown() -> str:
+    """The legacy spellings engineering_calc still accepts, and what each is read as (for docs/validation/UNITS.md)."""
+    from eng import units as U
+
+    lines = ["## Legacy spellings (engineering_calc convert_units only)", "",
+             "Accepted only when a unit is not a canonical symbol, each read as the canonical unit shown, with a "
+             "deprecation warning in the result. Matching is exact after removing spaces; other casings are refused.", "",
+             "| Quantity | Legacy spelling | Read as | Meaning |", "|---|---|---|---|"]
+    for kind, table in _LEGACY.items():
+        for k, v in table.items():
+            if k != v:
+                lines.append(f"| {kind} | `{k}` | `{v}` | {' '.join(U.describe(t) for t in v.split())} |")
+    lines += ["", "Mixed-case spellings the old calculator documented, mapped to the legacy key above: "
+              + ", ".join(f"`{k}`" for k in _LEGACY_MIXED) + ".", ""]
+    return "\n".join(lines)
+
+
+def _legacy_key(text: str):
+    t = str(text).strip()
+    if t in _LEGACY_MIXED:
+        return _LEGACY_MIXED[t]
+    k = t.replace(" ", "")
+    return k if (k == k.lower() and any(k in tab for tab in _LEGACY.values())) else None
 
 
 def convert_units(value: float, from_unit: str, to_unit: str) -> Dict[str, Any]:
+    """Convert a value between units of the same quantity (adapter over eng.units; see the comment above)."""
+    from eng import units as U
+
     v = _num("value", value)
-    a, b = str(from_unit).strip().lower().replace(" ", ""), str(to_unit).strip().lower().replace(" ", "")
-    if a in _TEMP and b in _TEMP:
-        kelvin = {"c": v + 273.15, "k": v, "f": (v - 32) * 5 / 9 + 273.15}[a]
-        out = {"c": kelvin - 273.15, "k": kelvin, "f": (kelvin - 273.15) * 9 / 5 + 32}[b]
-        if kelvin < 0:
-            raise CalcError("temperature below absolute zero")
-        return {"results": {"value": out, "unit": to_unit}, "formula": "temperature offset/scale conversion"}
-    for kind, table in _UNITS.items():
+    try:                                                   # 1. canonical, case-sensitive
+        out = U.convert(v, str(from_unit), str(to_unit))
+        dim = U.parse(str(from_unit)).dim
+        return {"results": {"value": out, "unit": to_unit, "quantity": U.dimension_name(dim)},
+                "interpreted_as": {"from": str(from_unit).strip(), "to": str(to_unit).strip()},
+                "formula": "eng.units: SI value = (value + offset) x factor, then to the target unit (affine only for degC/degF)",
+                "warnings": []}
+    except U.UnitError as e:
+        canonical_error = e
+
+    def canonical(text) -> bool:
+        try:
+            U.parse(str(text))
+            return True
+        except U.UnitError:
+            return False
+    shorthand = {"kg cm"} & {str(from_unit).strip(), str(to_unit).strip()}
+    if canonical(from_unit) and canonical(to_unit) and not shorthand:   # both valid symbols: the canonical answer stands
+        hint = ""
+        if "kn" in (str(from_unit).strip(), str(to_unit).strip()):
+            hint = " ('kn' is the knot; for kilonewton write 'kN')"
+        raise CalcError(f"{canonical_error}{hint}")
+    a, b = _legacy_key(from_unit), _legacy_key(to_unit)    # 2. legacy spellings, explicitly mapped
+    for kind, table in _LEGACY.items():
         if a in table and b in table:
-            return {"results": {"value": v * table[a] / table[b], "unit": to_unit, "quantity": kind},
-                    "formula": "value x (from-factor / to-factor), both relative to the SI unit"}
-    known = sorted({u for t in _UNITS.values() for u in t} | _TEMP)
-    raise CalcError(f"cannot convert '{from_unit}' to '{to_unit}' (different quantities or unknown unit). Known: {', '.join(known)}")
+            ca, cb = table[a], table[b]
+            try:
+                out = U.convert(v, ca, cb)
+            except U.UnitError as e:
+                raise CalcError(str(e)) from None
+            name = lambda c: " ".join(U.describe(t) for t in c.split())  # noqa: E731
+            warnings = [f"legacy unit spelling: '{from_unit}' read as '{ca}' ({name(ca)}) and '{to_unit}' as '{cb}' ({name(cb)}); "
+                        "write the canonical symbols (case-sensitive)"]
+            if shorthand:
+                warnings.append("'kg cm' was read as kilogram-force centimetre (the servo torque-rating convention); "
+                                "write 'kgf cm' to be explicit")
+            if "kn" in (a, b) and kind == "force":
+                warnings.append("'kn' was read as kilonewton (kN) because the other unit is a force (the old rule of this "
+                                "calculator); everywhere else in Prometheus 'kn' is the knot. Write 'kN' for kilonewton.")
+            return {"results": {"value": out, "unit": to_unit, "quantity": kind},
+                    "interpreted_as": {"from": ca, "to": cb, "legacy": True},
+                    "formula": "eng.units: SI value = (value + offset) x factor, then to the target unit (affine only for degC/degF)",
+                    "warnings": warnings}
+    if canonical_error.code in ("incompatible_unit", "out_of_range", "overflow", "case_mismatch", "ambiguous_unit"):
+        raise CalcError(str(canonical_error))
+    raise CalcError(f"cannot convert '{from_unit}' to '{to_unit}': {canonical_error}. Units are case-sensitive eng.units symbols "
+                    "(docs/validation/UNITS.md), e.g. m, mm, kN, kn (knot), kPa, MPa, degC, deg")
 
 
 # ------------------------------------------------------------------------------ sections

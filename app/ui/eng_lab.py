@@ -74,12 +74,43 @@ def spec_html(d: dict) -> str:
             + f" · evidence {e(', '.join(d['evidence']))}</p>")
 
 
+# What a unit error means, in the words a user needs (codes from eng/units.py; docs/validation/UNITS.md).
+UNIT_ERRORS = {
+    "incompatible_unit": ("The unit does not fit this parameter.",
+                          "Each parameter has one physical quantity; its expected unit is listed in the model reference. "
+                          "Use a unit of the same quantity, e.g. kN or lbf for a force."),
+    "incompatible_quantity": ("Energy and torque are different quantities.",
+                              "They share a dimension, so write torque as a force and a length (N m, lbf in) and energy as J, kWh or BTU."),
+    "case_mismatch": ("Units are case-sensitive.", "Write the symbol exactly as suggested; Prometheus never guesses the case."),
+    "ambiguous_unit": ("That unit could mean more than one thing.", "Write the exact symbol: kN is the kilonewton, kn the knot."),
+    "unsupported_unit": ("Unknown unit.", "The supported symbols are listed in docs/validation/UNITS.md."),
+    "non_finite_input": ("A value is not a finite number.", "Infinity and NaN cannot be used as inputs."),
+    "not_a_number": ("A value is not a number.", ""),
+    "overflow": ("The converted value is too large to represent.", ""),
+    "out_of_range": ("The value is outside what the unit allows.", "Temperatures cannot be below absolute zero."),
+}
+
+
+def _conversion_text(name: str, out: dict, given_unit: str, unit: str) -> str:
+    """'load_per_bolt 5 kN = 5000 N': the value as given and as the model used it."""
+    given = (out.get("inputs") or {}).get(name)
+    used = (out.get("inputs_si") or {}).get(name)
+    gv = given.get("value") if isinstance(given, dict) else None
+    if isinstance(gv, (int, float)) and isinstance(used, (int, float)):
+        return f"{name} {_fmt(gv)} {given_unit} = {_fmt(used)} {unit}"
+    return f"{name} from {given_unit} to {unit}"
+
+
 def result_html(out: dict) -> str:
     from eng.report import _flat
 
     e = html.escape
     if out.get("status") != "success":
-        return f"<p style='color:{T.ERR}; font-size:11pt;'><b>Could not run.</b></p><p>{e(str(out.get('message', out)))}</p>"
+        code = str(out.get("code") or "")
+        title, hint = UNIT_ERRORS.get(code, ("Could not run.", ""))
+        msg = str(out.get("message", out)).split(". Usage: ")[0]   # the usage line repeats the model reference shown above
+        return (f"<p style='color:{T.ERR}; font-size:11pt;'><b>{e(title)}</b></p><p>{e(msg)}</p>"
+                + (f"<p style='color:{T.TEXT_SECONDARY};'>{e(hint)}</p>" if hint else ""))
     res = {k: v for k, v in (out.get("results") or {}).items() if k not in ("inputs", "material_properties")} if isinstance(out.get("results"), dict) else out.get("results", {})
     rows = "".join(f"<tr><td style='color:{T.TEXT_SECONDARY}; padding:3px 14px 3px 0;'>{e(str(k).replace('_', ' '))}</td>"
                    f"<td style='font-weight:600;'>{e(_fmt(v))}</td></tr>" for k, v in _flat(res)[:80])
@@ -88,9 +119,9 @@ def result_html(out: dict) -> str:
     given = (out.get("units") or {}).get("given") or {}
     parts = [f"<p style='color:{T.TEXT_FAINT}; margin:0;'>Model output (software) · {e(str(ver))}"
              + (f" · {e(str(out['validation']))}" if out.get("validation") else "") + " · not a measurement</p>"]
-    conv = [f"{k} from {given[k]} to {u}" for k, u in units_used.items() if k in given]
+    conv = [_conversion_text(k, out, given[k], u) for k, u in units_used.items() if k in given]
     if conv:   # provenance: what was converted at the registry boundary (the full unit record is kept with the result)
-        parts.append(f"<p style='color:{T.TEXT_FAINT}; margin:2px 0 4px 0;'>Converted {e(', '.join(conv))}</p>")
+        parts.append(f"<p style='color:{T.TEXT_FAINT}; margin:2px 0 4px 0;'>Converted (eng.units): {e('; '.join(conv))}</p>")
     parts.append(f"<table>{rows}</table>")
     if out.get("formula"):
         parts.append(f"<p style='color:{T.TEXT_SECONDARY}; margin-top:10px;'>Equations</p><pre style='color:{T.HIGHLIGHT}; white-space:pre-wrap;'>{e(str(out['formula']))}</pre>")

@@ -34,7 +34,7 @@ class Units(unittest.TestCase):
 
     def test_incompatible_and_unsupported(self):
         for a, b, code in [("m", "rad", "incompatible_unit"), ("kn", "kN", "incompatible_unit"), ("Pa", "N", "incompatible_unit"),
-                           ("Mpa", "Pa", "unsupported_unit"), ("furlong", "m", "unsupported_unit"), ("degC m", "K m", "unsupported_unit"),
+                           ("Mpa", "Pa", "case_mismatch"), ("furlong", "m", "unsupported_unit"), ("degC m", "K m", "unsupported_unit"),
                            ("kg/m/s", "Pa s", "unsupported_unit")]:
             with self.subTest(f"{a} -> {b}"):
                 with self.assertRaises(U.UnitError) as cm:
@@ -58,8 +58,7 @@ class Units(unittest.TestCase):
             U.convert(1, "mn", "N")
 
     def test_engineering_convert_units_agrees(self):
-        """engineering.convert_units keeps its own (lower-case) table for compatibility; where a unit means the same, the
-        two tables agree."""
+        """engineering.convert_units is an adapter over eng.units since P3; canonical symbols give identical results."""
         same = [("km", "m"), ("ft", "m"), ("in", "mm"), ("lbf", "N"), ("psi", "Pa"), ("bar", "kPa"), ("atm", "Pa"), ("lb", "kg"),
                 ("mph", "m/s"), ("hp", None), ("degF", "degC"), ("kWh", "J")]
         for a, b in same:

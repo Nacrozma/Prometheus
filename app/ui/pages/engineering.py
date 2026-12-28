@@ -83,6 +83,10 @@ def result_html(res: dict, esc) -> str:
     rows = "".join(f"<tr><td style='color:{T.TEXT_SECONDARY}; padding:4px 14px 4px 0;'>{esc(k.replace('_', ' '))}</td><td style='font-weight:600; padding:4px 6px 4px 0;'>{esc(_fmt(v))}</td><td style='color:{T.TEXT_FAINT};'>{esc(str(u))}</td></tr>" for k, v, u in items[1:])
     if rows:
         html += f"<table>{rows}</table>"
+    ia = res.get("interpreted_as")
+    if isinstance(ia, dict) and ia.get("from"):   # which canonical units the converter read (eng.units)
+        html += (f"<p style='color:{T.TEXT_FAINT}; margin-top:8px;'>Read as {esc(str(ia['from']))} → {esc(str(ia.get('to', '')))}"
+                 + (" (legacy spelling)" if ia.get("legacy") else "") + " · eng.units</p>")
     if res.get("formula"):
         html += f"<p style='color:{T.TEXT_SECONDARY}; margin-top:12px;'>Formula</p><pre style='color:{T.HIGHLIGHT}; white-space:pre-wrap;'>{esc(str(res['formula']))}</pre>"
     for w in res.get("warnings", []) or []:
