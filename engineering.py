@@ -274,8 +274,14 @@ def truss(nodes: Dict[str, Tuple[float, float]], members: List[Tuple[str, str]],
 
 
 # ------------------------------------------------------------------------------ atmosphere & flight
-def isa_atmosphere(altitude_m: float) -> Dict[str, Any]:
-    h = _num("altitude_m", altitude_m)
+def isa_atmosphere(altitude_m: float, altitude_type: str = "geopotential") -> Dict[str, Any]:
+    """ISA to 20 km. `altitude_m` is GEOPOTENTIAL altitude (as it always was here) unless altitude_type="geometric".
+    eng's standard_atmosphere_1976 reads altitude_m as geometric by default; both say which reading they used."""
+    kind = str(altitude_type)
+    if kind not in ("geopotential", "geometric"):
+        raise CalcError("altitude_type must be geopotential or geometric")
+    given = _num("altitude_m", altitude_m)
+    h = 6356766.0 * given / (6356766.0 + given) if kind == "geometric" else given
     if not 0 <= h <= 20000:
         raise CalcError("this implementation covers 0 to 20,000 m of the International Standard Atmosphere; "
                         "use standard_atmosphere_1976 for 0 to 86 km")
@@ -288,9 +294,9 @@ def isa_atmosphere(altitude_m: float) -> Dict[str, Any]:
     rho = p / (R_AIR * t)
     mu = 1.458e-6 * t ** 1.5 / (t + 110.4)
     return {"results": {"temperature_K": t, "pressure_Pa": p, "density_kg_m3": rho, "speed_of_sound_m_s": math.sqrt(GAMMA_AIR * R_AIR * t),
-                        "dynamic_viscosity_Pa_s": mu},
-            "formula": "ISA: T = 288.15 - 0.0065 h (to 11 km), isothermal 216.65 K above; p from hydrostatics + ideal gas; Sutherland viscosity",
-            "assumptions": ["standard day", "dry air"]}
+                        "dynamic_viscosity_Pa_s": mu, "altitude_type": kind, "geopotential_altitude_m": h},
+            "formula": "ISA: T = 288.15 - 0.0065 H (to 11 km), isothermal 216.65 K above, H = geopotential altitude; p from hydrostatics + ideal gas; Sutherland viscosity",
+            "assumptions": ["standard day", "dry air", f"altitude_m read as {kind} altitude"]}
 
 
 def lift(density: float, speed: float, area: float, cl: float) -> Dict[str, Any]:
@@ -375,7 +381,7 @@ CALCULATIONS: Dict[str, Tuple[Callable[..., Dict[str, Any]], str]] = {
     "plane_stress": (plane_stress, "plane_stress(sigma_x, sigma_y, tau_xy): principal stresses, max shear, von Mises"),
     "thermal_expansion": (thermal_expansion, "thermal_expansion(length, alpha, delta_T)"),
     "truss": (truss, "truss(nodes={name:[x,y]}, members=[[n1,n2]], supports={node:'pin'|'roller'|'roller_x'}, loads={node:[Fx,Fy]}): member forces"),
-    "isa_atmosphere": (isa_atmosphere, "isa_atmosphere(altitude_m): T, p, rho, speed of sound, viscosity (0-20 km)"),
+    "isa_atmosphere": (isa_atmosphere, "isa_atmosphere(altitude_m, altitude_type='geopotential'|'geometric'): T, p, rho, speed of sound, viscosity (0-20 km geopotential)"),
     "lift": (lift, "lift(density, speed, area, cl)"),
     "stall_speed": (stall_speed, "stall_speed(weight_N, density, area, cl_max)"),
     "reynolds_number": (reynolds_number, "reynolds_number(density, speed, length, viscosity)"),
@@ -393,7 +399,7 @@ def _register_eng() -> None:
     except ImportError:                                     # eng is optional for this module
         return
     for name, fn, doc in (
-        ("standard_atmosphere_1976", atmosphere.standard_atmosphere_1976, "standard_atmosphere_1976(altitude_m): U.S. Standard Atmosphere 1976, 0-86 km"),
+        ("standard_atmosphere_1976", atmosphere.standard_atmosphere_1976, "standard_atmosphere_1976(altitude_m, altitude_type='geometric'|'geopotential'): U.S. Standard Atmosphere 1976, 0-86 km"),
         ("isentropic", compressible.isentropic, "isentropic(M, gamma=1.4): T0/T, p0/p, rho0/rho, A/A*, Mach angle"),
         ("normal_shock", compressible.normal_shock, "normal_shock(M1, gamma=1.4): M2, p2/p1, rho2/rho1, T2/T1, p02/p01"),
         ("oblique_shock", compressible.oblique_shock, "oblique_shock(M1, theta_deg, strong=False, gamma=1.4): shock angle, M2, ratios"),

@@ -14,6 +14,8 @@ Modules (each documents its equations, assumptions and validity range):
     trajectory    planar 3-DOF point-mass trajectory, RK4
     control       discrete-time PID / state-feedback sandbox with noise, delay, saturation, rate limits
     uncertainty   GUM linear propagation, Monte Carlo, sensitivities, measurement statistics
+    registry      the runnable models; metadata (per-model version, units, ranges, validation) in metadata.py
+    units         unit table and conversions used at the registry boundary (internal values are SI)
     experiments   experiment records with provenance, data logger, re-run
     plots         dependency-free SVG plots
     report        engineering reports (Markdown, HTML, JSON, CSV, PDF)
@@ -21,7 +23,10 @@ Modules (each documents its equations, assumptions and validity range):
 Everything here is an educational and experimental engineering tool, not certified design software.
 """
 
-MODEL_VERSION = "1.0.0"   # bump when any model's equations or defaults change (recorded in every experiment)
+# Package-wide version written into every experiment record as `software.eng_model_version` since the first records.
+# Frozen at "1.0.0": each model now has its own version (eng.metadata), so a change to one model never changes the
+# version identity of the others. Bump a model's version in eng/metadata.py instead.
+MODEL_VERSION = "1.0.0"
 
 
 class EngError(ValueError):

@@ -1,5 +1,7 @@
 """U.S. Standard Atmosphere 1976, 0 to 86 km geometric altitude (the seven lower layers).
 
+Input altitude is geometric by default; `altitude_type="geopotential"` reads it as geopotential altitude instead.
+
     geopotential altitude  H = r0 h / (r0 + h),  r0 = 6 356 766 m
     temperature            T = Tb + Lb (H - Hb)           (linear in geopotential altitude per layer)
     pressure               p = pb (Tb / T)^(g0 M0 / (R* Lb))       for Lb != 0
@@ -70,7 +72,28 @@ def state(altitude_m: float) -> Dict[str, float]:
             "gravity_m_s2": G0 * (R0 / (R0 + h)) ** 2, "layer": i}
 
 
-def standard_atmosphere_1976(altitude_m: float) -> dict:
-    s = state(altitude_m)
+def geometric(H: float) -> float:
+    """Geometric altitude for a geopotential altitude (inverse of `geopotential`)."""
+    return R0 * H / (R0 - H)
+
+
+ALTITUDE_TYPES = ("geometric", "geopotential")
+
+
+def standard_atmosphere_1976(altitude_m: float, altitude_type: str = "geometric") -> dict:
+    """`altitude_m` is geometric (height above mean sea level) unless `altitude_type` is "geopotential". The default is
+    unchanged from earlier versions, so existing inputs keep their meaning; both altitudes are always returned."""
+    kind = str(altitude_type)
+    if kind not in ALTITUDE_TYPES:
+        raise EngError("altitude_type must be geometric or geopotential")
+    given = num("altitude_m", altitude_m)
+    if kind == "geopotential":
+        if not -1e-9 <= given <= H_TOP_GEOPOT + 1e-6:
+            raise EngError(f"the 1976 standard atmosphere here covers 0 to {H_TOP_GEOPOT:,.0f} m geopotential altitude")
+        h = min(geometric(max(0.0, given)), 86000.0)       # 84,852 m geopotential is 86,000 m geometric (rounding)
+    else:
+        h = given
+    s = state(h)
+    s = {"altitude_m": given, "altitude_type": kind, "geometric_altitude_m": s["altitude_m"], **{k: v for k, v in s.items() if k != "altitude_m"}}
     return result(s, "U.S. Standard Atmosphere 1976: T linear in geopotential altitude per layer; hydrostatic pressure; ideal gas; Sutherland viscosity",
-                  ["0-86 km geometric", "dry air, constant molecular weight (valid below 86 km)", "mid-latitude annual mean (a standard, not a forecast)"])
+                  ["0-86 km geometric (0-84,852 m geopotential)", f"altitude_m read as {kind} altitude", "dry air, constant molecular weight (valid below 86 km)", "mid-latitude annual mean (a standard, not a forecast)"])

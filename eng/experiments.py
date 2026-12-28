@@ -12,7 +12,14 @@ Validation status is restricted to these classes, and the strongest one is guard
     awaiting physical validation the software is ready; the physical experiment has not been done
 
 `rerun(id)` executes the stored model with the stored inputs and reports the largest relative difference, so any
-earlier result can be reproduced and checked against the current code.
+earlier result can be reproduced and checked against the current code. Only the outputs the record stored are
+compared: an output a later model version adds is listed, not counted as a difference.
+
+Schema history (records are never rewritten; every version stays readable):
+    prometheus.experiment/1   the first format
+    prometheus.experiment/2   adds model_version (per model), inputs_si, warnings and diagnostics; `units` is filled
+                              for model runs: {"inputs": {param: unit used}, "given": {param: unit supplied},
+                              "outputs": {output: unit}}
 """
 import csv
 import datetime as _dt
@@ -29,6 +36,8 @@ from typing import Any, Dict, Iterable, List, Optional
 from . import EngError, MODEL_VERSION
 
 KINDS = ("calculation", "simulation", "analysis", "hardware")
+SCHEMA = "prometheus.experiment/2"
+LEGACY_MODEL_VERSION = "1.0.0"   # per-model version implied for records written before per-model versions
 STATUSES = ("analytically verified", "numerically verified", "simulation tested", "hardware tested", "awaiting physical validation")
 
 
@@ -94,12 +103,12 @@ class ExperimentStore:
         if not str(title).strip():
             raise EngError("an experiment needs a title")
         eid = f"EXP-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}"
-        rec = {"schema": "prometheus.experiment/1", "id": eid, "title": str(title).strip()[:200], "kind": kind,
+        rec = {"schema": SCHEMA, "id": eid, "title": str(title).strip()[:200], "kind": kind,
                "objective": objective, "hypothesis": hypothesis, "model": model, "inputs": inputs or {}, "units": units or {},
                "assumptions": assumptions or [], "outputs": outputs or {}, "validation_status": validation_status,
                "uncertainty": uncertainty or {}, "evidence": evidence, "tags": tags or [], "parent": parent,
                "data_files": [], "notes": [], "created_at": _now(), "software": _software(),
-               "input_hash": input_hash(model, inputs or {})}
+               "input_hash": input_hash(model, inputs or {}), "model_version": None, "warnings": [], "diagnostics": []}
         return self.save(rec)
 
     def get(self, eid: str) -> dict:
@@ -162,29 +171,52 @@ class ExperimentStore:
             raise EngError(out.get("message", "the model failed"))
         k = kind or ("simulation" if out.get("category") in ("aerospace", "control", "arm") and "series" in out else "calculation")
         rec = self.create(title or f"{model} run", k, objective, model, params, outputs=out.get("results", {}),
-                          assumptions=out.get("assumptions", []), validation_status=validation_status, tags=tags, parent=parent)
+                          assumptions=out.get("assumptions", []), units=out.get("units", {}), validation_status=validation_status,
+                          tags=tags, parent=parent)
+        rec.update({"model_version": out.get("model_version"), "inputs_si": out.get("inputs_si", {}), "warnings": out.get("warnings", []),
+                    "diagnostics": out.get("diagnostics", [])})
         if out.get("series"):
             rec["series"] = out["series"]
-            self.save(rec)
-        return rec
+        return self.save(rec)
 
     def rerun(self, eid: str, rel_tol: float = 1e-9) -> dict:
         from . import registry
         rec = self.get(eid)
         if not rec.get("model"):
             raise EngError("this record has no model to re-run (manual or hardware data)")
+        stored_version = rec.get("model_version") or (LEGACY_MODEL_VERSION if rec.get("software", {}).get("eng_model_version") == "1.0.0" else None)
+        spec = registry.SPECS.get(rec["model"])
+        base = {"stored_model_version": stored_version, "current_model_version": spec.version if spec else None,
+                "model_version_changed": bool(spec and stored_version and stored_version != spec.version),
+                "input_hash_matches": input_hash(rec["model"], rec["inputs"]) == rec.get("input_hash")}
         out = registry.run(rec["model"], **rec["inputs"])
         if out.get("status") != "success":
-            return {"reproduced": False, "message": out.get("message")}
-        diff = _max_rel_diff(rec["outputs"], out.get("results", {}))
-        return {"reproduced": diff <= rel_tol, "max_relative_difference": diff, "stored_model_version": rec["software"].get("eng_model_version"),
-                "current_model_version": MODEL_VERSION, "input_hash_matches": input_hash(rec["model"], rec["inputs"]) == rec["input_hash"]}
+            return {"reproduced": False, "message": out.get("message"), "code": out.get("code"), **base}
+        stored, now = rec.get("outputs") or {}, out.get("results", {})
+        compared = _count_numbers(stored)
+        diff = _max_rel_diff(stored, now)
+        res = {"max_relative_difference": diff, "compared_values": compared, **base,
+               "new_outputs": sorted(set(now) - set(stored)) if isinstance(now, dict) and isinstance(stored, dict) else [],
+               "warnings": out.get("warnings", []), "diagnostics": out.get("diagnostics", [])}
+        if not stored:
+            return {"reproduced": None, "message": "this record stored no outputs to compare (e.g. truss_sizing before 1.1.0); "
+                                                   "the model ran again without error", **res}
+        return {"reproduced": diff <= rel_tol, **res}
+
+
+def _count_numbers(a: Any) -> int:
+    if isinstance(a, dict):
+        return sum(_count_numbers(v) for v in a.values())
+    if isinstance(a, list):
+        return sum(_count_numbers(v) for v in a)
+    return 1 if isinstance(a, (int, float)) and not isinstance(a, bool) else 0
 
 
 def _max_rel_diff(a: Any, b: Any) -> float:
+    """Largest relative difference of the values stored in `a` (the record) against `b` (the new run). Keys only in `b`
+    (outputs added by a later model version) are not differences; a key missing from `b` is."""
     if isinstance(a, dict) and isinstance(b, dict):
-        keys = set(a) | set(b)
-        return max((_max_rel_diff(a.get(k), b.get(k)) for k in keys), default=0.0)
+        return max((_max_rel_diff(a[k], b[k]) if k in b else math.inf for k in a), default=0.0)
     if isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
             return math.inf

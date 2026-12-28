@@ -42,6 +42,7 @@ SESSION_HISTORY = [
 EXPERIMENTS = [
     ("bolted_joint", {"d": 0.010, "pitch": 0.0015, "grip": 0.02, "load_per_bolt": 5000, "property_class": "8.8"}),
     ("expansion_fan", {"M1": 2.0, "turn_deg": 10, "gamma": 1.4}),
+    ("standard_atmosphere_1976", {"altitude_m": 11000}),   # its outputs grew in model 1.1.0: old records must still reproduce
 ]
 TABLE_ROWS = [{"t_s": 0.0, "force_N": 0.0}, {"t_s": 0.5, "force_N": 4980.5}, {"t_s": 1.0, "force_N": 5001.25}]
 REMINDER = "Upgrade gate reminder: recalibrate the load cell"

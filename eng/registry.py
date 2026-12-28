@@ -5,6 +5,15 @@ supplies), returning {"results": ..., "formula"/"assumptions": ..., "series": {n
 `run(name, **params)` never raises: errors come back as {"status": "error", "message": ...}. Experiments, reports, the
 desktop Engineering Lab and the Prometheus `engineering_lab` tool all go through this registry, so a result is always
 produced by the same code path and can be re-run.
+
+Registry 2.0: every model has structured metadata in `eng.metadata.SPECS` (id, own version, parameter units and
+ranges, outputs, assumptions, limitations, validation class and evidence). At the boundary `run`:
+    * converts explicit {"value": x, "unit": "..."} inputs to the model's declared unit (eng.units), rejecting
+      incompatible dimensions and unknown units;
+    * reads bare numbers in the declared unit (SI unless the name says otherwise) and says so in an info diagnostic;
+    * rejects non-finite inputs and flags non-finite outputs;
+    * returns machine-readable `diagnostics` ({code, severity, message, ...}), the units used, the per-model
+      `model_version` and the inputs as given and as passed to the model (`inputs_si`).
 """
 import math
 from typing import Any, Callable, Dict, Tuple
@@ -12,17 +21,19 @@ from typing import Any, Callable, Dict, Tuple
 import numpy as np
 
 from . import EngError, MODEL_VERSION
+from . import metadata, units as U
 from . import arm_dynamics, atmosphere, compressible, control, machine, optimize, propulsion, structures, trajectory, uncertainty
 
 
-def _clean(v: Any) -> Any:
-    """numpy -> plain Python, non-finite floats -> strings, recursively (so results are valid JSON)."""
+def _clean(v: Any, path: str = "", found: list = None) -> Any:
+    """numpy -> plain Python, non-finite floats -> strings, recursively (so results are valid JSON).
+    The paths of non-finite values are appended to `found` when given."""
     if isinstance(v, dict):
-        return {str(k): _clean(x) for k, x in v.items()}
+        return {str(k): _clean(x, f"{path}.{k}" if path else str(k), found) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
-        return [_clean(x) for x in v]
+        return [_clean(x, f"{path}[{i}]", found) for i, x in enumerate(v)]
     if isinstance(v, np.ndarray):
-        return [_clean(x) for x in v.tolist()]
+        return [_clean(x, f"{path}[{i}]", found) for i, x in enumerate(v.tolist())]
     if isinstance(v, (np.floating,)):
         v = float(v)
     if isinstance(v, (np.integer,)):
@@ -30,9 +41,12 @@ def _clean(v: Any) -> Any:
     if isinstance(v, (np.bool_,)):
         return bool(v)
     if isinstance(v, complex):
-        return {"re": v.real, "im": v.imag}
+        return {"re": _clean(v.real, path + ".re", found), "im": _clean(v.imag, path + ".im", found)}
     if isinstance(v, float) and not math.isfinite(v):
-        return "inf" if v > 0 else ("-inf" if v < 0 else "nan")
+        text = "inf" if v > 0 else ("-inf" if v < 0 else "nan")
+        if found is not None:
+            found.append((path, text))
+        return text
     return v
 
 
@@ -129,6 +143,12 @@ def _cantilever_opt(**p) -> dict:
             "assumptions": r["assumptions"]}
 
 
+def _truss_sizing(**p) -> dict:
+    r = optimize.truss_sizing(**p)
+    return {"results": {k: v for k, v in r.items() if k not in ("candidates", "assumptions")}, "candidates": r.get("candidates", []),
+            "assumptions": r.get("assumptions", [])}
+
+
 def _mach_sweep(**p) -> dict:
     g = float(p.get("gamma", 1.4))
     Ms = np.linspace(1.01, float(p.get("M_max", 5.0)), 120)
@@ -175,7 +195,7 @@ MODELS: Dict[str, Tuple[Callable[..., dict], str, str]] = {
     "shaft": (machine.shaft, "machine", "DE-Goodman shaft sizing/check: Ma, Mm, Ta, Tm, Sut, Sy, n, Kf, Kfs, d?"),
     "bolted_joint": (machine.bolted_joint, "machine", "bolted tension joint: d, pitch, grip, load_per_bolt, property_class"),
     "cantilever_optimisation": (_cantilever_opt, "design", "mass vs safety factor sweep with Pareto front: length, load, material, shape, sizes"),
-    "truss_sizing": (optimize.truss_sizing, "design", "truss member-area sweep: nodes, members, supports, loads, areas, material"),
+    "truss_sizing": (_truss_sizing, "design", "truss member-area sweep: nodes, members, supports, loads, areas, material"),
     "standard_atmosphere_1976": (atmosphere.standard_atmosphere_1976, "aerospace", "U.S. Standard Atmosphere 1976, 0-86 km: altitude_m"),
     "isentropic": (compressible.isentropic, "aerospace", "isentropic ratios: M, gamma"),
     "normal_shock": (compressible.normal_shock, "aerospace", "normal shock: M1, gamma"),
@@ -227,23 +247,207 @@ EXAMPLES: Dict[str, dict] = {        # a valid, meaningful starting input for ev
 }
 
 
+SPECS = metadata.SPECS
+assert set(SPECS) == set(MODELS), "every registered model needs metadata (eng/metadata.py)"
+# MODELS keeps its historical shape (function, category, usage text); the text now comes from the metadata.
+MODELS = {n: (fn, SPECS[n].category, f"{SPECS[n].title}: {SPECS[n].usage()}") for n, (fn, _c, _d) in MODELS.items()}
+
+_NUMBER_KINDS = ("number", "integer", "number_list")
+
+
 def catalog() -> str:
-    return "\n".join(f"- {n} [{cat}]: {doc}" for n, (_, cat, doc) in sorted(MODELS.items()))
+    lines = []
+    for n in sorted(SPECS):
+        s = SPECS[n]
+        dep = f" DEPRECATED, use {s.replaced_by}" if s.deprecated and s.replaced_by else (" DEPRECATED" if s.deprecated else "")
+        lines.append(f"- {n} v{s.version} [{s.category}, {s.validation}]{dep}: {s.title}. Params: {s.usage()}")
+    return "\n".join(lines) + ("\nGive a quantity as a number in the unit shown, or as {\"value\": x, \"unit\": \"...\"} "
+                               "(e.g. {\"value\": 30, \"unit\": \"km\"}); it is converted and checked.")
+
+
+def describe(name: str) -> dict:
+    """JSON-safe metadata of one model (for the UI, the tool and documentation)."""
+    s = SPECS[name]
+    return {"id": s.id, "title": s.title, "category": s.category, "version": s.version, "validation": s.validation,
+            "validation_note": s.validation_note, "evidence": list(s.evidence), "assumptions": list(s.assumptions),
+            "limitations": list(s.limitations), "deprecated": s.deprecated, "replaced_by": s.replaced_by,
+            "params": [{"name": p.name, "description": p.description, "unit": p.unit, "unit_by": list(p.unit_by) if p.unit_by else None,
+                        "kind": p.kind, "required": p.required, "default": _clean(p.default), "range": list(p.range) if p.range else None,
+                        "choices": list(p.choices) if p.choices else None} for p in s.params],
+            "outputs": [{"name": o.name, "description": o.description, "unit": o.unit} for o in s.outputs],
+            "changes": [list(c) for c in s.changes]}
+
+
+def _diag(code: str, severity: str, message: str, **extra) -> dict:
+    return {"code": code, "severity": severity, "message": message, **extra}
+
+
+def _is_quantity(v: Any) -> bool:
+    return isinstance(v, dict) and set(v) == {"value", "unit"}
+
+
+def _finite_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _normalise(spec: "metadata.ModelSpec", params: dict, diags: list):
+    """Inputs as the model needs them (declared units), the units used, and diagnostics. Raises UnitError."""
+    si, used, given, legacy, unknown = {}, {}, {}, [], []
+    defaults = spec.defaults
+    for k, v in params.items():
+        p = spec.param(k)
+        if p is None:
+            unknown.append(k)
+            si[k] = v
+            continue
+        unit = p.unit_for(params, defaults)
+        if _is_quantity(v):
+            if p.kind not in _NUMBER_KINDS:
+                raise U.UnitError("unsupported_conversion", f"'{k}' is not a single quantity ({p.kind}); give it as described: {p.description}")
+            if not unit:
+                raise U.UnitError("unsupported_conversion", f"'{k}' has no unit for these settings")
+            val = v["value"]
+            try:
+                if p.kind == "number_list":
+                    if not isinstance(val, (list, tuple)):
+                        raise U.UnitError("not_a_number", "needs a list of numbers")
+                    conv = [U.convert(x, v["unit"], unit) for x in val]
+                else:
+                    conv = U.convert(val, v["unit"], unit)
+            except U.UnitError as e:
+                raise U.UnitError(e.code, f"'{k}' (in {unit}): {e}") from None
+                if p.kind == "integer" and abs(conv - round(conv)) < 1e-9:
+                    conv = int(round(conv))
+            si[k], given[k] = conv, v["unit"]
+        else:
+            if p.kind in _NUMBER_KINDS:
+                items = v if (p.kind == "number_list" and isinstance(v, (list, tuple))) else [v]
+                for x in items:
+                    if isinstance(x, float) and not math.isfinite(x):
+                        raise U.UnitError("non_finite_input", f"'{k}' must be finite (got {x})")
+                if unit and unit not in ("-", "1") and any(_finite_number(x) for x in items):
+                    legacy.append(k)
+            si[k] = v
+        if p.kind in _NUMBER_KINDS and unit:
+            used[k] = unit
+            if p.range:
+                lo, hi = p.range
+                vals = si[k] if isinstance(si[k], (list, tuple)) else [si[k]]
+                bad = [x for x in vals if _finite_number(x) and ((lo is not None and x < lo) or (hi is not None and x > hi))]
+                if bad:
+                    rng = f"{'-inf' if lo is None else lo} to {'inf' if hi is None else hi} {unit}"
+                    diags.append(_diag("outside_valid_range", "warning", f"'{k}' = {bad[0]} {unit} is outside the model's valid range ({rng})",
+                                       param=k, value=bad[0], range=[lo, hi], unit=unit))
+    if legacy:
+        diags.append(_diag("legacy_si_assumed", "info", "bare numbers were read in the declared units: "
+                           + ", ".join(f"{k} [{used[k]}]" for k in legacy) + "; give {value, unit} to be explicit", params=legacy))
+    if unknown:
+        diags.append(_diag("unknown_parameter", "warning", f"not a parameter of {spec.id}: {', '.join(unknown)}"
+                           + (" (ignored by this model)" if spec.open_params else ""), params=unknown))
+    if spec.deprecated:
+        diags.append(_diag("deprecated_model", "warning", f"{spec.id} is deprecated" + (f"; use {spec.replaced_by}" if spec.replaced_by else "")
+                           + (f" ({spec.deprecation_note})" if spec.deprecation_note else ""), replaced_by=spec.replaced_by))
+    return si, {"inputs": used, "given": given, "outputs": {o.name: o.unit for o in spec.outputs if o.unit}}
+
+
+def _error(name, code, message, diags=None) -> dict:
+    out = {"status": "error", "model": name, "code": code, "message": message}
+    if diags:
+        out["diagnostics"] = diags
+    return out
 
 
 def run(name: str, **params) -> dict:
-    entry = MODELS.get(str(name))
-    if entry is None:
-        return {"status": "error", "message": f"unknown model '{name}'. Available:\n{catalog()}"}
+    spec, entry = SPECS.get(str(name)), MODELS.get(str(name))
+    if entry is None or spec is None:
+        return {"status": "error", "code": "unknown_model", "message": f"unknown model '{name}'. Available:\n{catalog()}"}
+    diags: list = []
     try:
-        out = entry[0](**params)
+        si, units = _normalise(spec, params, diags)
+    except U.UnitError as e:
+        return _error(name, e.code, f"{e}. Usage: {entry[2]}", diags)
+    try:
+        out = entry[0](**si)
+    except U.UnitError as e:
+        return _error(name, e.code, str(e), diags)
     except EngError as e:
-        return {"status": "error", "model": name, "message": str(e)}
+        return _error(name, "invalid_input", str(e), diags)
     except (TypeError, KeyError) as e:
-        return {"status": "error", "model": name, "message": f"wrong or missing parameters ({e}). Usage: {entry[2]}"}
+        return _error(name, "wrong_parameters", f"wrong or missing parameters ({e}). Usage: {entry[2]}", diags)
     except (ValueError, ZeroDivisionError, OverflowError, np.linalg.LinAlgError) as e:
-        return {"status": "error", "model": name, "message": f"numerical problem: {e}"}
-    out = _clean(out)
-    out.update({"status": "success", "model": name, "category": entry[1], "model_version": MODEL_VERSION, "inputs": _clean(params)})
-    out.setdefault("warnings", [])
+        return _error(name, "numerical_problem", f"numerical problem: {e}", diags)
+    nonfinite: list = []
+    out = _clean(out, "", nonfinite)
+    warnings = list(out.get("warnings") or [])
+    diags = [_diag("model_warning", "warning", str(w)) for w in warnings] + diags
+    nan = [p for p, t in nonfinite if t == "nan"]
+    inf = [p for p, t in nonfinite if t != "nan"]
+    if nan:   # an undefined number: something the model could not compute
+        diags.append(_diag("non_finite_output", "warning", "undefined (NaN) values in the output, reported as \"nan\": "
+                           + ", ".join(nan[:10]) + (" …" if len(nan) > 10 else ""), paths=nan))
+    if inf:   # usually meaningful (infinite life, no load so infinite margin), but not a number in JSON
+        diags.append(_diag("infinite_output", "info", "infinite values in the output, reported as \"inf\" / \"-inf\": "
+                           + ", ".join(inf[:10]) + (" …" if len(inf) > 10 else ""), paths=inf))
+    warnings += [d["message"] for d in diags if d["severity"] == "warning" and d["code"] != "model_warning"]
+    out.update({"status": "success", "model": name, "category": spec.category, "model_version": spec.version, "eng_version": MODEL_VERSION,
+                "validation": spec.validation, "inputs": _clean(params), "inputs_si": _clean(si), "units": units,
+                "warnings": warnings, "diagnostics": diags})
     return out
+
+
+# ------------------------------------------------------------------------------ generated validation documentation
+REGISTER_PATH = "docs/validation/MODEL_REGISTER.md"
+SUMMARY_BEGIN = "<!-- model-register:begin (generated by tools/gen_model_register.py from eng/metadata.py; do not edit) -->"
+SUMMARY_END = "<!-- model-register:end -->"
+
+
+def _md(text: Any) -> str:
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def summary_markdown() -> str:
+    """The per-model table placed in docs/VALIDATION.md between the model-register markers."""
+    rows = ["| Model | Version | Category | Validation | Evidence |", "|---|---|---|---|---|"]
+    for n in sorted(SPECS, key=lambda k: (SPECS[k].category, k)):
+        s = SPECS[n]
+        ev = ", ".join(f"`{e}`" for e in s.evidence)
+        val = s.validation + (f" ({_md(s.validation_note)})" if s.validation_note else "")
+        rows.append(f"| `{n}`{' (deprecated)' if s.deprecated else ''} | {s.version} | {s.category} | {val} | {ev} |")
+    return "\n".join(rows)
+
+
+def register_markdown() -> str:
+    """docs/validation/MODEL_REGISTER.md: every model's full metadata."""
+    out = ["# Engineering model register", "",
+           "Generated from `eng/metadata.py` by `python tools/gen_model_register.py`; do not edit by hand. "
+           "The registry (`eng/registry.py`) checks every input against this metadata at run time.", "",
+           "Inputs: a number is read in the unit shown (SI unless the name says otherwise); `{\"value\": x, \"unit\": \"...\"}` is "
+           "converted and checked (incompatible dimensions and unknown units are refused). Ranges are the model's stated "
+           "validity: a value outside gives an `outside_valid_range` warning. Validation classes are defined in "
+           "[`docs/VALIDATION.md`](../VALIDATION.md); no model is hardware tested.", "",
+           f"{len(SPECS)} models.", ""]
+    for n in sorted(SPECS, key=lambda k: (SPECS[k].category, k)):
+        s = SPECS[n]
+        out += [f"## `{n}` — {_md(s.title)}", "",
+                f"* Version **{s.version}** · category {s.category} · validation **{s.validation}**"
+                + (f" ({_md(s.validation_note)})" if s.validation_note else ""),
+                f"* Evidence: {', '.join(f'`{e}`' for e in s.evidence)}"]
+        if s.deprecated:
+            out.append("* **Deprecated**" + (f": use `{s.replaced_by}`" if s.replaced_by else "") + (f". {_md(s.deprecation_note)}" if s.deprecation_note else ""))
+        out += ["", "| Parameter | Unit | Required | Default | Valid range / choices | Description |", "|---|---|---|---|---|---|"]
+        for p in s.params:
+            unit = p.unit or ("; ".join(f"{k}: {v}" for k, v in p.unit_by[1].items()) + f" (by {p.unit_by[0]})" if p.unit_by else "")
+            rng = ", ".join(map(str, p.choices)) if p.choices else (f"{'' if p.range[0] is None else p.range[0]} … {'' if p.range[1] is None else p.range[1]}" if p.range else "")
+            dflt = "" if p.default is None else json_default(p.default)
+            out.append(f"| `{p.name}` | {_md(unit or '—')} | {'yes' if p.required else ''} | {_md(dflt)} | {_md(rng)} | {_md(p.description)} ({p.kind}) |")
+        out += ["", "| Output | Unit | Description |", "|---|---|---|"]
+        out += [f"| `{o.name}` | {_md(o.unit or '—')} | {_md(o.description)} |" for o in s.outputs]
+        out += ["", "Assumptions: " + "; ".join(_md(a) for a in s.assumptions) + ".",
+                "", "Limitations: " + "; ".join(_md(a) for a in s.limitations) + ".",
+                "", "Versions: " + "; ".join(f"{v} {_md(t)}" for v, t in s.changes) + ".", ""]
+    return "\n".join(out)
+
+
+def json_default(v: Any) -> str:
+    import json
+    return json.dumps(_clean(v))
