@@ -363,6 +363,8 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * Known issues (not P2 scope): the Lab's model reference for models with long parameter descriptions (e.g.
   trajectory) pushes the meaning column out of view (P1 table layout). `engineering.convert_units` "kn" consolidation
   stays in P3.
-* CI: see the commit after this one.
+* CI for `a3caa75`: prometheus-tests 52257880857 pass; prometheus-desktop 52257893719 (dispatched, publish off:
+  Windows build, install, upgrade from the previous release, self-test, tests-windows) pass, publish skipped; atlas
+  52257880811 all jobs pass (no atlas files changed).
 * Next action: report to the owner and wait for review before P3.
 
