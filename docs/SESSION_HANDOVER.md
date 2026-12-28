@@ -312,5 +312,7 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   * upgrade gate, same code: ok;
   * upgrade gate across versions: records written by the HEAD-before-P1 code, verified and re-run by the new code: ok;
   * Engineering Lab screenshots 01–09 inspected at 1440×900 and 1280×800.
-* Next action: push; check prometheus-tests.yml; dispatch prometheus-desktop.yml (publish off) and check it. Then
-  report and wait for the owner before P2.
+* CI for `cd3df77`: prometheus-tests 52250266654 pass; prometheus-desktop 52250278733 (Windows build, install, gates;
+  publish skipped) pass; atlas 52250266674 all jobs pass. (atlas 52246908441 for `05c5ea5`: macOS build cancelled by the
+  runner after 4 other jobs passed; the next run on the same code passed on macOS.)
+* Next action: wait for the owner before P2.
