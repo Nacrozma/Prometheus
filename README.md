@@ -250,6 +250,10 @@ Needs an OpenGL 3.3 capable display. Settings, session and crash logs are local 
 
 An installable desktop application around the same core (nothing in the core is duplicated: the UI
 calls `dispatch_tool`, so policy, audit log and undo apply as in the terminal). Sidebar sections:
+Home, **Cockpit** (a command view: live telemetry with sources, the solar reactor showing the real state, an event
+feed, a command dock with Talk, Send and a hard INTERRUPT; a spatial view of conversations, projects, reminders,
+experiments and memory; an optional floating always-on-top orb, off by default; experimental hand gestures, off
+by default and only with consent — see [`docs/PROMETHEUS_COMMAND_VISUAL_REPORT.md`](docs/PROMETHEUS_COMMAND_VISUAL_REPORT.md)),
 Companion (the orb, streaming chat, inline approval cards, voice where installed), Memory,
 Engineering, Forge, Workspace, Reminders & tasks, Obsidian, Robot arm, Reflection,
 Trust & safety, Settings. Ctrl+K command palette, tray, single instance, start at sign-in (optional).

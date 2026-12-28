@@ -1,0 +1,139 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-28T14:07:25Z"
+ },
+ "title": "Prometheus Command cockpit",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Cockpit \u00b7 idle (interactive: Talk, Send, Interrupt, Reactor/Spatial)",
+   "is_interactive": true
+  },
+  "State-listening.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Cockpit \u00b7 listening"
+  },
+  "State-thinking.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Cockpit \u00b7 thinking"
+  },
+  "State-speaking.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Cockpit \u00b7 speaking"
+  },
+  "State-working.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Cockpit \u00b7 working"
+  },
+  "State-fault.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Cockpit \u00b7 fault"
+  },
+  "State-interrupted.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Cockpit \u00b7 interrupted"
+  },
+  "State-disconnected.dc.html": {
+   "x": 4560,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Cockpit \u00b7 disconnected"
+  },
+  "Variant-spatial.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Cockpit \u00b7 spatial workspace",
+   "is_interactive": true
+  },
+  "Variant-camera.dc.html": {
+   "x": 1520,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Cockpit \u00b7 gestures on (CAMERA ON)"
+  },
+  "Variant-compact.dc.html": {
+   "x": 3040,
+   "y": 2040,
+   "w": 1040,
+   "h": 680,
+   "title": "Cockpit \u00b7 minimum window 1040\u00d7680"
+  },
+  "Orb.dc.html": {
+   "x": 0,
+   "y": 3060,
+   "w": 1440,
+   "h": 640,
+   "title": "Floating orb \u00b7 every state + menu"
+  },
+  "Settings.dc.html": {
+   "x": 1520,
+   "y": 3060,
+   "w": 1440,
+   "h": 760,
+   "title": "Settings \u2192 Cockpit \u00b7 camera consent"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "State-listening.dc.html",
+  "State-thinking.dc.html",
+  "State-speaking.dc.html",
+  "State-working.dc.html",
+  "State-fault.dc.html",
+  "State-interrupted.dc.html",
+  "State-disconnected.dc.html",
+  "Variant-spatial.dc.html",
+  "Variant-camera.dc.html",
+  "Variant-compact.dc.html",
+  "Orb.dc.html",
+  "Settings.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "Prometheus Command cockpit \u2014 every state",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "n1": {
+   "x": 4560,
+   "y": 2040,
+   "w": 420,
+   "text": "Sample values. In the app every number on the left is read live from the source named under it; a source that does not exist on the computer says 'not available' instead of showing a number. The event feed is the real notifications, tool results, approvals and state changes. The reactor is the existing GLSL sun (solar.py) with its 11 real states.",
+   "fill": "gray"
+  }
+ },
+ "designSystems": []
+}

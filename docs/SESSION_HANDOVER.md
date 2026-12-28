@@ -3,8 +3,10 @@
 ## Run and test
 * Run: `pip install -r requirements.txt` then `python -m app` (set `PROMETHEUS_HOME`/`PROMETHEUS_WORKSPACE`
   to throwaway folders when testing).
-* Tests: `python -m pytest tests -q` (912 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
+* Tests: `python -m pytest tests -q` (953 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
 * Screenshots: `xvfb-run -s "-screen 0 1600x1000x24" python tools/renaissance_screens.py docs/screenshots/renaissance [names]`.
+  Cockpit: `xvfb-run -a -s "-screen 0 1920x1200x24" python tools/cockpit_screens.py docs/screenshots/prometheus-command`
+  (do not run while another Prometheus instance is open: the single-instance lock makes it exit silently).
 
 ## Done (Renaissance)
 Design system, shell, Home, search, conversations, solar avatar, memory controls, Forge disciplines,
@@ -463,5 +465,27 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   unused import in `app/application.py`); screenshots inspected.
 * Not verified: the AVR build (first CI run of `firmware-avr`), Windows workflow for these changes (dispatch after push),
   anything on hardware.
-* Next action: push, check `prometheus-tests` (incl. `firmware-avr`) and the Windows dispatch, then the command cockpit
-  (Stage A references → Stage B mockup artifact → production matching it). No release or version bump.
+* CI: `prometheus-tests` 52311424721 passed (incl. `firmware-avr`); Windows dispatch 52311434715 passed after the MinGW
+  fix `8793a1e` (the run on `ae688ed` failed loading the host-compiled firmware DLL).
+
+## Command cockpit (2026-12-28) — implemented, no version bump, nothing published
+* Owner's spec "JARVIS / ULTRON command experience": references, mockup with every state, production matching it,
+  parity screenshots. The owner said to build and push to the mockup, so there was no separate Stage C stop (stated in the
+  report).
+* Mockup: design canvas artifact (13 boards); source + board renders in `docs/redesign/prototypes/command-cockpit/`.
+* Files: `app/services/telemetry.py`, `app/services/cockpit.py`, `app/services/gestures.py`, `app/ui/pages/cockpit.py`,
+  `app/ui/orb_window.py`, `app/ui/cockpit_settings.py`, `tools/cockpit_screens.py`, `tests/test_cockpit.py`; changes to
+  `app/settings.py` (`cockpit_*` defaults), `app/ui/icons.py`, `app/ui/pages/companion.py` (new signals: activity,
+  tool_started/result, approval, reply_text, transcribed, audio_level; `interrupt()`, `approval_waiting()`, mic helpers),
+  `app/ui/pages/arm.py` + `arm_controller.py` (`link_status`, `estop_if_connected`), `app/ui/pages/settings.py`
+  (Cockpit section, `show_section`), `app/ui/main_window.py` (nav, orb, gestures, camera pill, nav scroll area),
+  `tests/test_desktop_app.py` (page set includes Cockpit).
+* Decisions: the Cockpit never owns a conversation or approvals; the orb and gestures are off by default; Interrupt
+  e-stops the arm only with an open link and the setting on; telemetry never invents a value (GPU unavailable); the
+  approval state uses the WORKING solar state as in the mockup; compact layout below 1000 × 640.
+* Verified locally: suite 953 passed, 2 skipped; `test_cockpit.py` 42; self-test ok; upgrade gate ok; pyflakes clean on
+  new files (two pre-existing warnings in `app/ui/pages/settings.py`); all 15 screenshots inspected against the boards.
+* Not verified: Windows build of these changes (dispatch after push), real multi-monitor placement, camera gestures
+  (no camera, no opencv/mediapipe here), real microphone/playback levels.
+* Next action: check `prometheus-tests` and the Windows dispatch for the cockpit commits; then the owner's review of
+  the Cockpit on a real Windows desktop. No release or version bump without the owner.

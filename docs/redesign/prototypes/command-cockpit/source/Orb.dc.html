@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Floating orb</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+@keyframes pm-spin{to{transform:rotate(360deg)}}
+.pm-spin{animation:pm-spin 2.4s linear infinite}
+@media (prefers-reduced-motion: reduce){.pm-spin{animation:none}}
+</style>
+</helmet>
+<div style="width: 1440px; height: 640px; box-sizing: border-box; padding: 48px 56px; background: linear-gradient(160deg, #1B2233 0%, #121520 55%, #0C0E15 100%); color: #F4F3EF; font-family: 'Segoe UI Variable Text','Segoe UI',Inter,sans-serif; display: flex; flex-direction: column; gap: 28px; position: relative">
+  <div style="display: flex; flex-direction: column; gap: 6px; max-width: 900px">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 600; font-family: 'Segoe UI Variable Display','Segoe UI',Inter,sans-serif">Floating orb</h1>
+    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #B7BBC7">A frameless, always-on-top window over other apps: 96 px, drag anywhere, remembered per screen. Click opens the Cockpit; right-click for the menu. It shows only states the app really has, and hides when the main window is in front.</p>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 20px">
+    <sc-for list="{{orbs}}" as="o" hint-placeholder-count="8">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+        <div style="position: relative; width: 96px; height: 96px; border-radius: 50%; background: rgba(8,9,14,0.82); box-shadow: 0 8px 28px rgba(0,0,0,0.55), inset 0 0 0 1px {{o.edge}}">
+          <div aria-hidden="true" style="position: absolute; left: 18px; top: 18px; width: 60px; height: 60px; border-radius: 50%; background: {{o.sun}}; box-shadow: 0 0 26px {{o.glow}}; opacity: {{o.opacity}}"></div>
+          <sc-if value="{{o.arc}}" hint-placeholder-val="{{ false }}">
+            <svg aria-hidden="true" class="pm-spin" width="96" height="96" viewBox="0 0 96 96" style="position: absolute; inset: 0"><circle cx="48" cy="48" r="44" fill="none" stroke="{{o.ring}}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="40 237"/></svg>
+          </sc-if>
+          <sc-if value="{{o.level}}" hint-placeholder-val="{{ false }}">
+            <svg aria-hidden="true" width="96" height="96" viewBox="0 0 96 96" style="position: absolute; inset: 0"><circle cx="48" cy="48" r="40" fill="none" stroke="{{o.ring}}" stroke-width="5" stroke-dasharray="2 3 4 2 1 3 5 2" stroke-opacity="0.85"/></svg>
+          </sc-if>
+          <sc-if value="{{o.badge}}" hint-placeholder-val="{{ false }}">
+            <span aria-hidden="true" style="position: absolute; right: 4px; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: {{o.ring}}; color: #1A1204; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{o.badgeText}}</span>
+          </sc-if>
+        </div>
+        <span style="font-size: 12px; letter-spacing: 0.14em; font-weight: 600; color: {{o.ring}}">{{o.name}}</span>
+        <span style="font-size: 12px; color: #B7BBC7; text-align: center; line-height: 1.4">{{o.note}}</span>
+      </div>
+    </sc-for>
+  </div>
+  <div style="display: flex; gap: 40px; align-items: flex-start">
+    <div role="menu" aria-label="Floating orb menu" style="width: 260px; border-radius: 10px; background: #171A23; border: 1px solid #343847; box-shadow: 0 10px 30px rgba(0,0,0,0.5); padding: 6px; display: flex; flex-direction: column">
+      <button type="button" role="menuitem" style="text-align: left; height: 36px; padding: 0 12px; border: none; border-radius: 6px; background: rgba(244,181,44,0.12); color: #F7D98B; font-size: 13px">Open Cockpit</button>
+      <button type="button" role="menuitem" style="text-align: left; height: 36px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #F4F3EF; font-size: 13px">Talk</button>
+      <button type="button" role="menuitem" style="text-align: left; height: 36px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #FF9A90; font-size: 13px; font-weight: 600">Interrupt</button>
+      <div style="height: 1px; background: #242733; margin: 4px 6px"></div>
+      <button type="button" role="menuitem" style="text-align: left; height: 36px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #F4F3EF; font-size: 13px">Move to the primary screen</button>
+      <button type="button" role="menuitem" style="text-align: left; height: 36px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #F4F3EF; font-size: 13px">Hide the orb</button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; max-width: 760px; font-size: 13px; line-height: 1.5; color: #B7BBC7">
+      <span style="font-size: 11px; letter-spacing: 0.12em; color: #9297A6; font-weight: 600">BEHAVIOUR</span>
+      <span>Hide: the orb goes away until you show it again from the Cockpit's top bar or Settings → Cockpit. Quitting from the tray closes it.</span>
+      <span>Screens: the position is saved with the screen it was on. If that screen is gone at the next start, the orb returns to the bottom-right of the primary screen. Sizes follow each screen's scale.</span>
+      <span>Motion: under Reduce motion the ring is drawn still and the orb redraws only when the state changes. Hidden, it draws nothing.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":640}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const SUN = 'radial-gradient(circle at 40% 36%, #FFF6D6 0%, #F8C557 20%, #F4B52C 42%, #FF8A24 68%, #A86B2D 88%, rgba(168,107,45,0) 100%)';
+    const ERR = 'radial-gradient(circle at 40% 36%, #FFE1D6 0%, #FFB08A 22%, #FF8A5E 46%, #C4482F 72%, #5A1E14 92%, rgba(90,30,20,0) 100%)';
+    const OFF = 'radial-gradient(circle at 40% 36%, #C9CBD3 0%, #8A8E9B 30%, #4D5160 64%, #23262F 90%, rgba(35,38,47,0) 100%)';
+    const mk = (name, note, ring, extra) => ({ name, note, ring, sun: SUN, glow: 'rgba(255,138,36,0.35)', edge: '#242733', opacity: 1, arc: false, level: false, badge: false, badgeText: '', ...extra });
+    return {
+      orbs: [
+        mk('IDLE', 'Ready', '#F4B52C'),
+        mk('LISTENING', 'Microphone on', '#F7D98B', { level: true, edge: '#F7D98B' }),
+        mk('THINKING', 'Writing a reply', '#F4B52C', { arc: true }),
+        mk('SPEAKING', 'Real playback level', '#F4B52C', { level: true }),
+        mk('WORKING', 'Tool running · 1 approval', '#FF8A24', { arc: true, badge: true, badgeText: '1', glow: 'rgba(255,138,36,0.5)' }),
+        mk('ERROR', 'Click to see why', '#FF6B5E', { sun: ERR, glow: 'rgba(255,107,94,0.3)', badge: true, badgeText: '!', edge: '#5A2A24' }),
+        mk('INTERRUPTED', 'Stopped by you', '#F7D98B', { glow: 'rgba(247,217,139,0.15)' }),
+        mk('OFFLINE', 'No provider', '#9297A6', { sun: OFF, glow: 'rgba(146,151,166,0.1)', opacity: 0.75 }),
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

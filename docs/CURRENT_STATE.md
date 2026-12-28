@@ -1,6 +1,6 @@
 # Prometheus: current state
 
-**Updated:** 2026-12-28 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.7.0
+**Updated:** 2026-12-28 (Command cockpit) · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.7.0
 (published under the owner's standing release authorisation once every Windows check passes) · Atlas (`atlas/`) is a separate product with its own state file (ATLAS 1.2.0 published 2026-12-28; its state: `atlas/docs/project/CURRENT_STATE.md`).
 
 **Next generation (2026-12-13):** baseline audit `NEXT_GENERATION_AUDIT.md`. **P0 (foundations) implemented**, no
@@ -110,6 +110,32 @@ published. **No bench (HIL) or physical test has been performed; the arm is not 
   "hardware tested" in the experiment store.
 * Tests: suite 912 passed, 2 skipped; self-test `arm_safety` ok (34 bench checks, arm without a person refused, serial
   ports listable via pyserial, now a dependency); upgrade gate same code and seeded by `8ac140f` ok.
+
+* CI for P5 (commit `8793a1e`): `prometheus-tests` run 52311424721 passed (incl. `firmware-avr`, the sketch compiled for
+  Uno/Nano); Windows `prometheus-desktop` dispatch run 52311434715 passed (build, self-test, install, upgrade gate,
+  uninstall). The first Windows run on `ae688ed` failed: the host-compiled firmware DLL did not load under MinGW;
+  fixed in `8793a1e`.
+
+**Command cockpit (2026-12-28), implemented**, no version bump and nothing published
+(`PROMETHEUS_COMMAND_VISUAL_REPORT.md`, mockup in `redesign/prototypes/command-cockpit/`):
+* Overview → **Cockpit**, added after Home (Home unchanged): live telemetry with source, unit and interval (GPU always
+  "not available": no portable source), the solar reactor showing the Companion's real state, an event feed from real
+  signals and notifications, a dock with drop zone (path only, never opened), Talk, Send and a hard INTERRUPT (Esc).
+  It is a front over the Companion: one conversation, worker and approval gate; approvals are shown and can be
+  denied, never approved, from the Cockpit.
+* Interrupt stops reply, tool loop and speech and denies a waiting approval; with a controller link open and the
+  setting on (default) it also sends E-STOP.
+* Spatial view over the real stores (conversations, engineering projects, reminders, experiments, memory);
+  positions in `cockpit_spatial.json`.
+* Floating orb (`app/ui/orb_window.py`): frameless, on top, no focus, drag, menu, position per screen with a primary
+  fallback; **off by default**; shown only while the main window is not in front.
+* Hand gestures (`app/services/gestures.py`): experimental, **off by default**, consent dialog, camera only while the
+  Cockpit is shown, CAMERA ON pill; open palm held 1 s = Interrupt; needs opencv-python + mediapipe (not dependencies,
+  not installed here: the setting says so and stays disabled).
+* Settings → Cockpit. New settings keys `cockpit_*` (defaults keep old behaviour).
+* Tests: `tests/test_cockpit.py` (42, one drives the real window); suite 953 passed, 2 skipped; self-test ok; upgrade gate
+  ok. Screenshots `screenshots/prometheus-command/` (15). Not verified: Windows build of these changes (dispatched after
+  push), real monitors, camera, microphone.
 
 **2.7.0 (2026-12-03), [published](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0)** on the
 owner's instruction ("Release them ALL") after every Windows check passed (run 47165206049, commit `06bc587`): Stellar

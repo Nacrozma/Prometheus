@@ -4,6 +4,7 @@ Every visible control is wired to a real implementation. Screenshots: `screensho
 
 | Section | What it shows | What it does (backend) | Screenshot |
 |---|---|---|---|
+| **Cockpit** | Telemetry (processor, memory, this process, data disk, network, model provider, arm controller, battery when present, graphics processor as unavailable), each with source, unit and interval; the solar reactor with the real state (idle, listening, thinking, speaking, working, approval, fault, interrupted, offline); latest reply; event feed (All / Tools / Approvals / System); dock: task, approval indicator + *Review in Companion*, drop zone (path only, never opened), command input, Talk, Send, INTERRUPT (Esc). *Spatial*: draggable clusters from the real stores | `app/services/telemetry.py` (psutil, router, arm link); `app/services/cockpit.py` (state mapping, `EventFeed`, drop references, orb placement, `SpatialLayout`, `spatial_items`); `app/ui/pages/cockpit.py` driven only by the Companion's signals; Send → `CompanionPage.send`; INTERRUPT → `CompanionPage.interrupt()` (stops reply, tool loop and speech, denies a waiting approval) + controller E-STOP when a link is open and *Interrupt also e-stops the arm* is on. Floating orb: `app/ui/orb_window.py` (off by default; position per screen in `cockpit_orb_pos`). Gestures: `app/services/gestures.py` (off; consent; camera only while the Cockpit is shown; CAMERA ON pill) | `prometheus-command/01`–`14` |
 | **Companion** | Conversation (Markdown, escaped), the OpenGL orb with state, provider/model, voice status | `gui_orb.PrometheusWorker` (same loop as the HUD); approval cards answer `provide_confirmation`; Stop/Esc → `request_stop`; Talk → `WhisperVoiceThread` (only if installed); speech → `TTSManager` | 01, 12 |
 | **Memory** | Recall search or fact list; kind, source, Trust (unverified/verified), confidence, importance; stats | `MemoryGraph.recall/list_facts/stats`, `is_untrusted_source`. Corrections go through the Companion (`update_memory` tool, audited) | 02 |
 | **Engineering** | Calculator picker, typed inputs, JSON result, disclaimer | `dispatch_tool("engineering_calc")` for all 17 calculators | 03 |
@@ -17,6 +18,9 @@ Every visible control is wired to a real implementation. Screenshots: `screensho
 | **Settings** | Provider keys (masked, OS store), router status/reconnect, workspace, tray/notifications/sign-in/reduced motion, auto-approve (warning dialog), voice availability, data folder, import, about | `CredentialStore`, `llm_router.reload()`, `DesktopSettings`, platform adapter, `app.migration` | 11, 14 |
 | **Command palette** (Ctrl+K) | Go to any section, new conversation, stop, reconnect, quit | Navigation and the same actions as the buttons | 13 |
 | **Tray** | Show, New conversation, Stop current request, Quit | Same methods as the window | – (no system tray in the headless CI display) |
+
+Cockpit: Esc interrupts · Ctrl+Shift+Space talks while the Cockpit is open. Settings → Cockpit: open at start, floating
+orb, orb position reset, telemetry Normal/Slow, interrupt also e-stops the arm (on), hand gestures (experimental, off).
 
 Keyboard: Ctrl+K palette · Ctrl+N new conversation · Ctrl+, Settings · Esc stop · Ctrl+Q quit · Enter send.
 Status bar: provider · model (and **AUTO-APPROVE ON** when on) · busy · orb state.

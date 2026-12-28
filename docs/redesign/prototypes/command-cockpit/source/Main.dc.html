@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prometheus Cockpit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#08090E}
+a{color:#F7D98B}a:hover{color:#F8C557}
+@keyframes pm-spin{to{transform:rotate(360deg)}}
+@keyframes pm-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+.pm-spin{animation:pm-spin 2.4s linear infinite}
+.pm-breathe{animation:pm-breathe 5s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.pm-spin,.pm-breathe{animation:none}}
+button{font-family:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid #F7D98B;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: {{W}}px; height: {{H}}px; box-sizing: border-box; display: flex; flex-direction: column; background: #08090E; color: #F4F3EF; font-family: 'Segoe UI Variable Text','Segoe UI',Inter,'Noto Sans',sans-serif; font-size: 13px; overflow: hidden">
+  <div style="flex: 1; min-height: 0; display: flex">
+    <nav aria-label="Sections" style="width: {{navW}}px; flex-shrink: 0; background: #10131B; border-right: 1px solid #242733; display: flex; flex-direction: column; padding: 14px 10px; gap: 2px; box-sizing: border-box">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px">
+        <div aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #FFF3C4 0%, #F4B52C 45%, #FF8A24 75%, rgba(168,107,45,0) 100%)"></div>
+        <sc-if value="{{showNavText}}" hint-placeholder-val="{{ true }}"><span style="font-weight: 600; letter-spacing: 0.08em; font-size: 12px">PROMETHEUS</span></sc-if>
+      </div>
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="10">
+        <sc-if value="{{n.group}}" hint-placeholder-val="{{ false }}"><div style="padding: 12px 8px 4px; font-size: 11px; letter-spacing: 0.1em; color: #9297A6">{{n.groupText}}</div></sc-if>
+        <a href="#" style="{{n.style}}" aria-current="{{n.current}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+      <header style="height: 52px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid #242733; background: #08090E">
+        <div style="display: flex; flex-direction: column">
+          <span style="font-size: 11px; letter-spacing: 0.12em; color: #9297A6">OVERVIEW</span>
+          <span style="font-size: 17px; font-weight: 600; font-family: 'Segoe UI Variable Display','Segoe UI',Inter,sans-serif">Cockpit</span>
+        </div>
+        <div style="flex: 1"></div>
+        <sc-if value="{{cameraOn}}" hint-placeholder-val="{{ false }}">
+          <span role="status" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255,107,94,0.14); color: #FF9A90; font-size: 12px; font-weight: 600; letter-spacing: 0.06em"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #FF6B5E"></span>CAMERA ON · gestures</span>
+        </sc-if>
+        <span style="padding: 4px 10px; border-radius: 999px; font-size: 12px; background: {{routeBg}}; color: {{routeFg}}">{{route}}</span>
+        <button type="button" aria-label="Show the floating orb" style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #343847; background: transparent; color: #F4F3EF; font-size: 12px">Floating orb</button>
+        <button type="button" aria-label="Notifications, 2 unread" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #343847; background: transparent; color: #F4F3EF; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button>
+      </header>
+      <main style="flex: 1; min-height: 0; display: flex; gap: 0">
+        <section aria-label="Telemetry" style="width: {{teleW}}px; flex-shrink: 0; border-right: 1px solid #242733; padding: 16px 16px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; overflow: hidden">
+          <div style="display: flex; align-items: baseline; justify-content: space-between">
+            <h2 style="margin: 0; font-size: 11px; letter-spacing: 0.12em; color: #9297A6; font-weight: 600">TELEMETRY</h2>
+            <span style="font-size: 11px; color: #9297A6">live · this computer</span>
+          </div>
+          <sc-for list="{{tele}}" as="t" hint-placeholder-count="7">
+            <div style="padding: 9px 10px; border-radius: 10px; background: #10131B; border: 1px solid {{t.border}}; display: flex; flex-direction: column; gap: 3px">
+              <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+                <span style="font-size: 12px; color: #9297A6">{{t.label}}</span>
+                <span style="font-family: 'Cascadia Code','JetBrains Mono',Consolas,monospace; font-size: {{t.valueSize}}px; color: {{t.valueColor}}">{{t.value}}<span style="font-size: 11px; color: #9297A6"> {{t.unit}}</span></span>
+              </div>
+              <sc-if value="{{t.bar}}" hint-placeholder-val="{{ true }}">
+                <div aria-hidden="true" style="height: 4px; border-radius: 2px; background: #1E2230; overflow: hidden"><div style="height: 4px; width: {{t.pct}}%; background: {{t.barColor}}"></div></div>
+              </sc-if>
+              <sc-if value="{{t.showSource}}" hint-placeholder-val="{{ true }}"><span style="font-size: 11px; color: #9297A6">{{t.source}}</span></sc-if>
+            </div>
+          </sc-for>
+        </section>
+        <section aria-label="Prometheus" style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 12px 20px 0; box-sizing: border-box; background: radial-gradient(ellipse at 50% 40%, {{atmo}} 0%, rgba(8,9,14,0) 60%); position: relative">
+          <div role="tablist" aria-label="Centre view" style="align-self: flex-end; display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: #10131B; border: 1px solid #242733">
+            <button type="button" role="tab" aria-selected="{{reactorSel}}" onClick="{{showReactor}}" style="height: 28px; padding: 0 12px; border-radius: 7px; border: none; font-size: 12px; background: {{reactorTabBg}}; color: {{reactorTabFg}}">Reactor</button>
+            <button type="button" role="tab" aria-selected="{{spatialSel}}" onClick="{{showSpatial}}" style="height: 28px; padding: 0 12px; border-radius: 7px; border: none; font-size: 12px; background: {{spatialTabBg}}; color: {{spatialTabFg}}">Spatial</button>
+          </div>
+          <sc-if value="{{spatial}}" hint-placeholder-val="{{ false }}">
+            <div style="position: relative; width: 100%; flex: 1; min-height: 0; margin-top: 8px; border-radius: 12px; border: 1px solid #1E2230; background: radial-gradient(circle at 50% 48%, rgba(244,181,44,0.09) 0%, rgba(8,9,14,0) 42%), #0A0C12; overflow: hidden">
+              <svg aria-hidden="true" width="100%" height="100%" style="position: absolute; inset: 0"><circle cx="50%" cy="48%" r="120" fill="none" stroke="#242733" stroke-dasharray="2 8"/><circle cx="50%" cy="48%" r="230" fill="none" stroke="#1E2230" stroke-dasharray="2 8"/></svg>
+              <div aria-hidden="true" style="position: absolute; left: calc(50% - 34px); top: calc(48% - 34px); width: 68px; height: 68px; border-radius: 50%; background: {{sun}}; box-shadow: 0 0 40px {{glow}}"></div>
+              <sc-for list="{{clusters}}" as="c" hint-placeholder-count="5">
+                <div style="position: absolute; left: {{c.x}}; top: {{c.y}}; width: {{c.w}}; display: flex; flex-direction: column; gap: 4px">
+                  <span style="font-size: 11px; letter-spacing: 0.12em; font-weight: 600; color: {{c.color}}">{{c.title}} · {{c.count}}</span>
+                  <sc-for list="{{c.items}}" as="it" hint-placeholder-count="3">
+                    <button type="button" style="text-align: left; padding: 7px 10px; border-radius: 8px; border: 1px solid #242733; background: #10131B; color: #F4F3EF; font-size: 12px; line-height: 1.35">{{it.text}}<span style="display: block; font-size: 11px; color: #9297A6">{{it.meta}}</span></button>
+                  </sc-for>
+                </div>
+              </sc-for>
+              <span style="position: absolute; left: 14px; bottom: 10px; font-size: 11px; color: #9297A6">Drag to arrange · double-click opens · positions are kept on this computer</span>
+            </div>
+          </sc-if>
+          <sc-if value="{{reactorView}}" hint-placeholder-val="{{ true }}">
+          <div style="position: relative; width: {{reactor}}px; height: {{reactor}}px; flex-shrink: 0">
+            <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 400 400" style="position: absolute; inset: 0">
+              <circle cx="200" cy="200" r="194" fill="none" stroke="#242733" stroke-width="1"/>
+              <circle cx="200" cy="200" r="182" fill="none" stroke="{{ringColor}}" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="2 9"/>
+              <circle cx="200" cy="200" r="168" fill="none" stroke="#343847" stroke-width="1"/>
+            </svg>
+            <sc-if value="{{arc}}" hint-placeholder-val="{{ false }}">
+              <svg aria-hidden="true" class="pm-spin" width="100%" height="100%" viewBox="0 0 400 400" style="position: absolute; inset: 0">
+                <circle cx="200" cy="200" r="176" fill="none" stroke="{{ringColor}}" stroke-width="3" stroke-linecap="round" stroke-dasharray="120 986"/>
+              </svg>
+            </sc-if>
+            <sc-if value="{{level}}" hint-placeholder-val="{{ false }}">
+              <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 400 400" style="position: absolute; inset: 0">
+                <circle cx="200" cy="200" r="152" fill="none" stroke="{{ringColor}}" stroke-width="10" stroke-dasharray="3 5 6 4 2 6 8 4 3 7 5 5" stroke-opacity="0.8"/>
+              </svg>
+            </sc-if>
+            <div class="pm-breathe" aria-hidden="true" style="position: absolute; left: 22%; top: 22%; width: 56%; height: 56%; border-radius: 50%; background: {{sun}}; box-shadow: 0 0 90px {{glow}}, 0 0 24px {{glow}}; opacity: {{sunOpacity}}"></div>
+          </div>
+          <div role="status" aria-live="polite" style="display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 6px">
+            <span style="font-size: 12px; letter-spacing: 0.22em; font-weight: 600; color: {{ringColor}}">{{stateName}}</span>
+            <span style="font-size: 15px; color: #F4F3EF; text-align: center">{{stateLine}}</span>
+            <span style="font-size: 12px; color: #9297A6; text-align: center">{{stateHint}}</span>
+          </div>
+          <div style="margin-top: 14px; width: 100%; max-width: 640px; flex: 1; min-height: 0; border-top: 1px solid #242733; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden">
+            <div style="display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 0.1em; color: #9297A6"><span>LATEST REPLY</span><a href="#" style="letter-spacing: 0; font-size: 12px">Open in Companion</a></div>
+            <p style="margin: 0; font-size: 14px; line-height: 1.55; color: {{replyColor}}">{{reply}}</p>
+          </div>
+          </sc-if>
+        </section>
+        <section aria-label="Event feed" style="width: {{feedW}}px; flex-shrink: 0; border-left: 1px solid #242733; padding: 16px 14px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; overflow: hidden">
+          <div style="display: flex; align-items: baseline; justify-content: space-between">
+            <h2 style="margin: 0; font-size: 11px; letter-spacing: 0.12em; color: #9297A6; font-weight: 600">EVENTS</h2>
+            <span style="font-size: 11px; color: #9297A6">newest first</span>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap">
+            <button type="button" style="height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid #4A3A1E; background: rgba(244,181,44,0.12); color: #F7D98B; font-size: 12px">All</button>
+            <button type="button" style="height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid #343847; background: transparent; color: #9297A6; font-size: 12px">Tools</button>
+            <button type="button" style="height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid #343847; background: transparent; color: #9297A6; font-size: 12px">Approvals</button>
+            <button type="button" style="height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid #343847; background: transparent; color: #9297A6; font-size: 12px">System</button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px; overflow: hidden">
+            <sc-for list="{{feed}}" as="e" hint-placeholder-count="8">
+              <div style="display: flex; gap: 10px; padding: 8px 6px; border-bottom: 1px solid #171A23">
+                <span style="font-family: 'Cascadia Code',Consolas,monospace; font-size: 11px; color: #9297A6; padding-top: 2px; flex-shrink: 0">{{e.t}}</span>
+                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                  <span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: {{e.color}}">{{e.src}}</span>
+                  <span style="font-size: 13px; line-height: 1.4; color: #F4F3EF">{{e.text}}</span>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+      </main>
+      <footer aria-label="Command dock" style="flex-shrink: 0; border-top: 1px solid #242733; background: #10131B; padding: 10px 20px 12px; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; align-items: center; gap: 14px; font-size: 12px; color: #9297A6; flex-wrap: wrap">
+          <span>Task: <span style="color: #F4F3EF">{{task}}</span></span>
+          <span aria-hidden="true">·</span>
+          <span style="color: {{approvalColor}}">{{approval}}</span>
+          <sc-if value="{{approvalWaiting}}" hint-placeholder-val="{{ false }}"><a href="#">Review in Companion</a></sc-if>
+          <div style="flex: 1"></div>
+          <span>Esc interrupts · Ctrl+Shift+Space talks</span>
+        </div>
+        <div style="display: flex; align-items: stretch; gap: 10px">
+          <div style="width: {{dropW}}px; flex-shrink: 0; border: 1px dashed {{dropBorder}}; border-radius: 10px; padding: 6px 10px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 2px">
+            <span style="font-size: 12px; color: #F4F3EF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{dropTitle}}</span>
+            <span style="font-size: 11px; color: #9297A6">{{dropNote}}</span>
+          </div>
+          <label for="pm-cmd" style="position: absolute; left: -9999px">Command</label>
+          <input id="pm-cmd" value="{{draft}}" placeholder="{{placeholder}}" style="flex: 1; min-width: 0; height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; border: 1px solid #343847; background: #171A23; color: #F4F3EF; font-size: 14px; font-family: inherit">
+          <button type="button" onClick="{{toggleMic}}" aria-pressed="{{listening}}" style="height: 48px; padding: 0 16px; border-radius: 10px; border: 1px solid {{micBorder}}; background: {{micBg}}; color: {{micFg}}; font-size: 13px; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>{{micLabel}}</button>
+          <button type="button" onClick="{{send}}" disabled="{{sendDisabled}}" style="height: 48px; padding: 0 20px; border-radius: 10px; border: none; background: {{sendBg}}; color: {{sendFg}}; font-size: 13px; font-weight: 600">Send</button>
+          <button type="button" onClick="{{interrupt}}" disabled="{{interruptDisabled}}" style="height: 48px; padding: 0 18px; border-radius: 10px; border: 1px solid {{intBorder}}; background: {{intBg}}; color: {{intFg}}; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>INTERRUPT</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+  <div style="height: 26px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 14px; background: #10131B; border-top: 1px solid #242733; font-size: 12px; color: #9297A6">
+    <span style="flex: 1">{{statusLeft}}</span>
+    <span style="color: {{ringColor}}">● {{statusState}}</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["idle","listening","thinking","speaking","working","fault","interrupted","disconnected"],"default":"idle"},"camera":{"editor":"boolean","default":false},"compact":{"editor":"boolean","default":false},"view":{"editor":"enum","options":["reactor","spatial"],"default":"reactor"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { s: null, draft: '', view: null }; }
+  renderVals() {
+    const s = this.state.s || this.props.state || 'idle';
+    const compact = !!this.props.compact;
+    const camera = !!this.props.camera;
+    const GOLD = '#F4B52C', AMBER = '#FF8A24', CHAMP = '#F7D98B', ERR = '#FF6B5E', MUTED = '#9297A6';
+    const SUN = 'radial-gradient(circle at 40% 36%, #FFF6D6 0%, #F8C557 20%, #F4B52C 42%, #FF8A24 68%, #A86B2D 88%, rgba(168,107,45,0) 100%)';
+    const SUN_ERR = 'radial-gradient(circle at 40% 36%, #FFE1D6 0%, #FFB08A 22%, #FF8A5E 46%, #C4482F 72%, #5A1E14 92%, rgba(90,30,20,0) 100%)';
+    const SUN_OFF = 'radial-gradient(circle at 40% 36%, #C9CBD3 0%, #8A8E9B 30%, #4D5160 64%, #23262F 90%, rgba(35,38,47,0) 100%)';
+    const C = {
+      idle: { name: 'IDLE', line: 'Ready', hint: 'Ask, command or talk. Nothing is running.', ring: GOLD, sun: SUN, glow: 'rgba(255,138,36,0.30)', atmo: 'rgba(244,181,44,0.07)', arc: false, level: false, busy: false, status: 'Idle' },
+      listening: { name: 'LISTENING', line: 'Listening on this computer', hint: 'The words go into the box for you to check. Nothing is sent by itself.', ring: CHAMP, sun: SUN, glow: 'rgba(247,217,139,0.32)', atmo: 'rgba(247,217,139,0.08)', arc: false, level: true, busy: false, status: 'Listening' },
+      thinking: { name: 'THINKING', line: 'Writing a reply · 4.2 s', hint: 'Interrupt stops the reply and the tool loop.', ring: GOLD, sun: SUN, glow: 'rgba(255,138,36,0.38)', atmo: 'rgba(244,181,44,0.10)', arc: true, level: false, busy: true, status: 'Thinking' },
+      speaking: { name: 'SPEAKING', line: 'Speaking the reply', hint: 'The ring follows the real playback level. Interrupt stops the speech.', ring: GOLD, sun: SUN, glow: 'rgba(255,138,36,0.42)', atmo: 'rgba(244,181,44,0.11)', arc: false, level: true, busy: true, status: 'Speaking' },
+      working: { name: 'WORKING', line: 'Running a tool · engineering_lab', hint: 'One approval is waiting: nothing changes until you answer it.', ring: AMBER, sun: SUN, glow: 'rgba(255,138,36,0.48)', atmo: 'rgba(255,138,36,0.12)', arc: true, level: false, busy: true, status: 'Running a tool' },
+      fault: { name: 'ERROR', line: 'The provider did not answer in 60 s', hint: 'Nothing was changed. Retry, or pick another provider in Settings.', ring: ERR, sun: SUN_ERR, glow: 'rgba(255,107,94,0.30)', atmo: 'rgba(255,107,94,0.07)', arc: false, level: false, busy: false, status: 'Something went wrong' },
+      interrupted: { name: 'INTERRUPTED', line: 'You stopped it', hint: 'The reply, the tool loop and the speech were stopped. Nothing is resumed by itself.', ring: CHAMP, sun: SUN, glow: 'rgba(247,217,139,0.18)', atmo: 'rgba(247,217,139,0.05)', arc: false, level: false, busy: false, status: 'Interrupted' },
+      disconnected: { name: 'OFFLINE', line: 'No model provider', hint: 'Add a key in Settings → Providers, or start Ollama.', ring: MUTED, sun: SUN_OFF, glow: 'rgba(146,151,166,0.12)', atmo: 'rgba(146,151,166,0.04)', arc: false, level: false, busy: false, status: 'No provider' },
+    }[s];
+    const offline = s === 'disconnected';
+    const navItems = [['Overview'], ['Home'], ['Cockpit', true], ['Conversation'], ['Companion'], ['ORBIT'], ['Knowledge'], ['Memory'], ['Obsidian'], ['Creation'], ['Engineering'], ['Forge'], ['Workspace'], ['Organisation'], ['Reminders & tasks'], ['Laboratory'], ['Robot arm'], ['Reflection'], ['System'], ['Trust & safety'], ['Settings']];
+    const groups = new Set(['Overview', 'Conversation', 'Knowledge', 'Creation', 'Organisation', 'Laboratory', 'System']);
+    const nav = [];
+    let pending = null;
+    for (const [label, cur] of navItems) {
+      if (groups.has(label)) { pending = label.toUpperCase(); continue; }
+      const style = 'display:block;padding:7px 10px;border-radius:8px;text-decoration:none;font-size:13px;' + (cur ? 'background:rgba(244,181,44,0.12);color:#F7D98B;font-weight:600' : 'color:#C9CCD6');
+      nav.push({ label, group: !!pending, groupText: pending || '', style, current: cur ? 'page' : 'false' });
+      pending = null;
+    }
+    const tele = [
+      { label: 'Processor', value: s === 'thinking' || s === 'working' ? '38' : '12', unit: '%', pct: s === 'thinking' || s === 'working' ? 38 : 12, bar: true, source: 'psutil · all cores · every 1 s' },
+      { label: 'Memory', value: '9.8', unit: 'of 16 GB', pct: 61, bar: true, source: 'psutil · system RAM · every 2 s' },
+      { label: 'Prometheus', value: '412', unit: 'MB', pct: 3, bar: false, source: 'this process, resident · every 2 s' },
+      { label: 'Data disk free', value: '182', unit: 'GB', pct: 64, bar: true, source: 'drive of the data folder · every 30 s' },
+      { label: 'Network', value: compact ? '1.2↓ 0.1↑' : '1.2 ↓ 0.1 ↑', unit: 'MB/s', pct: 0, bar: false, source: 'psutil · all adapters · every 1 s' },
+      { label: 'Model provider', value: offline ? 'none' : 'Groq', unit: '', pct: 0, bar: false, source: offline ? 'no key and no Ollama found' : 'last reply in 1.8 s · llama-3.3-70b', warn: offline },
+      { label: 'Arm controller', value: 'not connected', unit: '', pct: 0, bar: false, source: 'Robot arm → Controller link', small: true },
+      { label: 'Graphics processor', value: 'not available', unit: '', pct: 0, bar: false, source: 'no portable source on this system', small: true },
+    ].slice(0, compact ? 6 : 8).map((t) => ({ ...t, showSource: !compact, valueSize: compact ? 14 : (t.small ? 13 : 17), valueColor: t.warn ? '#F6B44B' : (t.small ? '#9297A6' : '#F4F3EF'), border: t.warn ? '#4A3A1E' : '#1E2230', barColor: t.pct > 85 ? '#F6B44B' : '#A86B2D' }));
+    const base = [
+      { t: '14:02', src: 'REMINDER', text: 'Order M10 8.8 bolts for the bracket', color: CHAMP },
+      { t: '13:58', src: 'TOOL', text: 'engineering_lab · bolted_joint — done', color: '#5FD39A' },
+      { t: '13:57', src: 'COMPANION', text: 'You asked: preload for the bracket bolts', color: GOLD },
+      { t: '13:40', src: 'APPROVAL', text: 'You approved write_file · notes/bracket.md', color: CHAMP },
+      { t: '13:12', src: 'SYSTEM', text: 'Providers reconnected · Groq', color: MUTED },
+      { t: '12:55', src: 'ARM', text: 'Controller link closed · disarmed first', color: MUTED },
+    ];
+    const extra = {
+      thinking: [{ t: '14:06', src: 'COMPANION', text: 'You asked: check the bracket at 2 kN', color: GOLD }],
+      listening: [{ t: '14:06', src: 'VOICE', text: 'Microphone on · local transcription', color: CHAMP }],
+      speaking: [{ t: '14:06', src: 'COMPANION', text: 'Reply finished · 212 words', color: GOLD }, { t: '14:06', src: 'VOICE', text: 'Speaking · Piper (on this computer)', color: CHAMP }],
+      working: [{ t: '14:07', src: 'APPROVAL', text: 'Waiting: write_file · reports/bracket.md', color: '#F6B44B' }, { t: '14:06', src: 'TOOL', text: 'engineering_lab · beam_deflection — running', color: AMBER }],
+      fault: [{ t: '14:07', src: 'ERROR', text: 'Groq timed out after 60 s · nothing was changed', color: ERR }],
+      interrupted: [{ t: '14:07', src: 'YOU', text: 'Interrupted · reply, tools and speech stopped', color: CHAMP }, { t: '14:06', src: 'TOOL', text: 'engineering_lab · beam_deflection — cancelled', color: '#F6B44B' }],
+      disconnected: [{ t: '14:05', src: 'SYSTEM', text: 'No provider could be configured', color: '#F6B44B' }],
+    }[s] || [];
+    const feed = extra.concat(base).slice(0, compact ? 6 : 8);
+    const replies = {
+      idle: 'An M10 8.8 bolt takes a preload of about 34 kN at 75 % of proof load. With two bolts the joint keeps 2.4 kN clamp margin at the 5 kN service load.',
+      listening: 'An M10 8.8 bolt takes a preload of about 34 kN at 75 % of proof load. With two bolts the joint keeps 2.4 kN clamp margin at the 5 kN service load.',
+      thinking: 'Checking the bracket at 2 kN: running the beam model with the bracket section from the project…',
+      speaking: 'At 2 kN the bracket deflects 0.42 mm at the tip and the peak bending stress is 96 MPa, a safety factor of 2.6 on yield for 6061-T6.',
+      working: 'At 2 kN the bracket deflects 0.42 mm at the tip. I would like to save this result to reports/bracket.md.',
+      fault: 'No reply: the request to Groq timed out. Your message is kept; Retry sends it again.',
+      interrupted: 'Checking the bracket at 2 kN: running the beam model with the bracket section… (stopped)',
+      disconnected: 'Nothing can be answered until a model provider is configured. Telemetry and events keep working.',
+    };
+    const mic = s === 'listening';
+    const view = this.state.view || this.props.view || 'reactor';
+    const spatial = view === 'spatial';
+    const clusters = [
+      { title: 'CONVERSATIONS', count: 23, color: '#F4B52C', x: '5%', y: '7%', w: '30%', items: [{ text: 'Bracket stress check', meta: '14 messages · today' }, { text: 'Rocket nozzle sizing', meta: '31 messages · yesterday' }, { text: 'Garden irrigation timer', meta: '9 messages · Tue' }] },
+      { title: 'ENGINEERING PROJECTS', count: 3, color: '#FF8A24', x: '65%', y: '7%', w: '30%', items: [{ text: 'Wall bracket', meta: 'rev 6 · 2 of 2 requirements met' }, { text: 'Hobby arm', meta: 'rev 3 · awaiting physical validation' }] },
+      { title: 'REMINDERS', count: 4, color: '#F7D98B', x: '5%', y: 'calc(93% - 140px)', w: '30%', items: [{ text: 'Order M10 8.8 bolts', meta: 'today 17:00' }, { text: 'Calibrate the scale', meta: 'Fri 09:00 · weekly' }] },
+      { title: 'EXPERIMENTS', count: 41, color: '#5FD39A', x: '65%', y: 'calc(93% - 140px)', w: '30%', items: [{ text: 'bolted_joint · M10 8.8', meta: 'numerically verified · 13:58' }, { text: 'beam_deflection · 2 kN', meta: 'analytically verified · 13:41' }] },
+      { title: 'MEMORY', count: 128, color: '#C9CCD6', x: '38%', y: 'calc(48% + 52px)', w: '24%', items: [{ text: 'Bench supply limited to 3 A', meta: 'fact · confirmed' }] },
+    ];
+    return {
+      spatial, reactorView: !spatial, clusters, reactorSel: spatial ? 'false' : 'true', spatialSel: spatial ? 'true' : 'false',
+      reactorTabBg: spatial ? 'transparent' : 'rgba(244,181,44,0.14)', reactorTabFg: spatial ? '#9297A6' : '#F7D98B',
+      spatialTabBg: spatial ? 'rgba(244,181,44,0.14)' : 'transparent', spatialTabFg: spatial ? '#F7D98B' : '#9297A6',
+      showReactor: () => this.setState({ view: 'reactor' }), showSpatial: () => this.setState({ view: 'spatial' }),
+      W: compact ? 1040 : 1440, H: compact ? 680 : 900,
+      navW: compact ? 176 : 200, showNavText: true, teleW: compact ? 210 : 280, feedW: compact ? 250 : 320, reactor: compact ? 250 : 400, dropW: compact ? 150 : 220,
+      nav, tele, feed, cameraOn: camera,
+      route: offline ? 'No provider' : 'Groq · llama-3.3-70b', routeBg: offline ? 'rgba(246,180,75,0.14)' : 'rgba(95,211,154,0.12)', routeFg: offline ? '#F6B44B' : '#8FE3B8',
+      sun: C.sun, glow: C.glow, atmo: C.atmo, ringColor: C.ring, arc: C.arc, level: C.level, sunOpacity: offline ? 0.75 : 1,
+      stateName: C.name, stateLine: C.line, stateHint: C.hint, statusState: C.status,
+      reply: replies[s], replyColor: s === 'fault' ? '#9297A6' : '#E6E3DA',
+      task: s === 'working' ? 'Bracket stress check · 16 messages' : 'Bracket stress check · 14 messages',
+      approval: s === 'working' ? '1 approval waiting' : 'No approval waiting', approvalColor: s === 'working' ? '#F6B44B' : '#9297A6', approvalWaiting: s === 'working',
+      dropTitle: s === 'idle' || s === 'listening' ? 'bracket_v3.step · 2.1 MB' : 'Drop a file here',
+      dropNote: s === 'idle' || s === 'listening' ? 'Referenced, not opened or run' : 'Its path is added; nothing runs',
+      dropBorder: s === 'idle' || s === 'listening' ? '#A86B2D' : '#343847',
+      draft: mic ? 'check the bracket at two kilo newtons' : (this.state.draft || ''), placeholder: offline ? 'Configure a provider to send' : 'Ask, command, or drop a file…',
+      listening: mic ? 'true' : 'false', micLabel: mic ? 'Stop' : 'Talk', micBorder: mic ? '#F7D98B' : '#343847', micBg: mic ? 'rgba(247,217,139,0.14)' : 'transparent', micFg: mic ? '#F7D98B' : '#F4F3EF',
+      sendDisabled: offline || C.busy, sendBg: offline || C.busy ? '#1E2230' : GOLD, sendFg: offline || C.busy ? '#9297A6' : '#1A1204',
+      interruptDisabled: !C.busy && !mic, intBorder: C.busy || mic ? '#FF6B5E' : '#343847', intBg: C.busy || mic ? 'rgba(255,107,94,0.16)' : 'transparent', intFg: C.busy || mic ? '#FF9A90' : '#9297A6',
+      statusLeft: offline ? 'No provider: add a key in Settings, or start Ollama' : 'Groq · llama-3.3-70b',
+      toggleMic: () => this.setState({ s: mic ? 'thinking' : 'listening' }),
+      send: () => this.setState({ s: 'thinking' }),
+      interrupt: () => this.setState({ s: 'interrupted' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

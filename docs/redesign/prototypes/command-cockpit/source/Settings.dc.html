@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cockpit settings and camera consent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button:focus-visible,input:focus-visible{outline:2px solid #F7D98B;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 760px; box-sizing: border-box; padding: 48px 56px; background: #08090E; color: #F4F3EF; font-family: 'Segoe UI Variable Text','Segoe UI',Inter,sans-serif; display: flex; gap: 48px">
+  <section aria-label="Settings, Cockpit" style="width: 720px; display: flex; flex-direction: column; gap: 14px">
+    <span style="font-size: 11px; letter-spacing: 0.12em; color: #9297A6; font-weight: 600">SETTINGS · COCKPIT</span>
+    <h1 style="margin: 0; font-size: 24px; font-weight: 600">Cockpit</h1>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+      <div style="display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 10px; background: #10131B; border: 1px solid #1E2230">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 14px; font-weight: 600">{{r.title}}</span>
+          <span style="font-size: 12px; line-height: 1.45; color: #B7BBC7">{{r.body}}</span>
+        </div>
+        <sc-if value="{{r.toggle}}" hint-placeholder-val="{{ true }}">
+          <button type="button" role="switch" aria-checked="{{r.on}}" aria-label="{{r.title}}" style="width: 46px; height: 26px; border-radius: 13px; border: 1px solid {{r.edge}}; background: {{r.track}}; position: relative; flex-shrink: 0"><span aria-hidden="true" style="position: absolute; top: 3px; left: {{r.knob}}px; width: 18px; height: 18px; border-radius: 50%; background: {{r.knobColor}}"></span></button>
+        </sc-if>
+        <sc-if value="{{r.choice}}" hint-placeholder-val="{{ false }}">
+          <span style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #343847; display: flex; align-items: center; font-size: 13px; color: #F4F3EF; flex-shrink: 0">{{r.value}}</span>
+        </sc-if>
+        <sc-if value="{{r.button}}" hint-placeholder-val="{{ false }}">
+          <button type="button" style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #343847; background: transparent; color: #F4F3EF; font-size: 13px; flex-shrink: 0">{{r.value}}</button>
+        </sc-if>
+      </div>
+    </sc-for>
+  </section>
+  <section aria-label="Camera consent" style="flex: 1; display: flex; flex-direction: column; justify-content: center">
+    <div role="dialog" aria-labelledby="pm-consent-title" style="width: 540px; border-radius: 14px; background: #171A23; border: 1px solid #343847; box-shadow: 0 20px 60px rgba(0,0,0,0.6); padding: 24px; display: flex; flex-direction: column; gap: 14px">
+      <span style="font-size: 11px; letter-spacing: 0.12em; color: #F6B44B; font-weight: 600">EXPERIMENTAL</span>
+      <h2 id="pm-consent-title" style="margin: 0; font-size: 20px; font-weight: 600">Turn on the camera for hand gestures?</h2>
+      <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: #D5D7DE">
+        <li>The camera stays on while the Cockpit is open and gestures are on. A red CAMERA ON sign shows the whole time.</li>
+        <li>Frames are read on this computer and thrown away. Nothing is recorded, saved or sent.</li>
+        <li>One gesture: an open hand held still for one second presses Interrupt. Gestures never send, approve or run anything.</li>
+        <li>Needs the opencv-python and mediapipe packages. Without them this stays off and says so.</li>
+      </ul>
+      <label style="display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: #F4F3EF"><input type="checkbox" style="margin-top: 3px; width: 16px; height: 16px">I understand the camera will be on while gestures are on.</label>
+      <div style="display: flex; justify-content: flex-end; gap: 10px">
+        <button type="button" style="height: 40px; padding: 0 18px; border-radius: 9px; border: 1px solid #343847; background: transparent; color: #F4F3EF; font-size: 13px">Keep it off</button>
+        <button type="button" disabled="{{true}}" style="height: 40px; padding: 0 18px; border-radius: 9px; border: none; background: #1E2230; color: #9297A6; font-size: 13px; font-weight: 600">Turn the camera on</button>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sw = (on) => ({ toggle: true, on: on ? 'true' : 'false', track: on ? 'rgba(244,181,44,0.25)' : '#1E2230', edge: on ? '#A86B2D' : '#343847', knob: on ? 24 : 3, knobColor: on ? '#F4B52C' : '#9297A6' });
+    return {
+      rows: [
+        { title: 'Open at start', body: 'Start Prometheus on the Cockpit instead of the last section you used.', ...sw(false) },
+        { title: 'Floating orb', body: 'A small always-on-top sun that shows the real state over other apps. Click opens the Cockpit.', ...sw(true) },
+        { title: 'Orb position', body: 'Saved with the screen it is on. Bottom-right of the primary screen if that screen is gone.', button: true, value: 'Reset position' },
+        { title: 'Telemetry refresh', body: 'Processor and network every 1 s; memory every 2 s; disk every 30 s. Paused while the Cockpit is hidden.', choice: true, value: 'Normal' },
+        { title: 'Interrupt also e-stops the arm', body: 'When a controller link is open, Interrupt sends E-STOP too. The arm then needs an acknowledgement and a deliberate arm.', ...sw(true) },
+        { title: 'Hand gestures (experimental)', body: 'Off. Turning it on asks first and shows CAMERA ON while it runs. Not available: opencv-python and mediapipe are not installed.', ...sw(false) },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>
