@@ -2046,12 +2046,18 @@ def _eng_brief(out: dict) -> dict:
 
 
 def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optional[dict] = None, title: str = "", objective: str = "",
-                         record: bool = False, experiment_id: str = "", formats: Optional[list] = None, remember: bool = False) -> dict:
-    """The engineering laboratory (eng/): verified solvers, experiment records, reports. Software only: no action here
-    can power or move hardware (physical tests follow docs/hardware/ARM_BRINGUP.md with a person present)."""
-    from eng import EngError, experiments as eng_exp, registry as eng_reg, report as eng_report
+                         record: bool = False, experiment_id: str = "", formats: Optional[list] = None, remember: bool = False,
+                         project_id: str = "", revision: str = "", requirements: Optional[list] = None) -> dict:
+    """The engineering laboratory (eng/): verified solvers, experiment records, reports, engineering projects. Software
+    only: no action here can power or move hardware (physical tests follow docs/hardware/ARM_BRINGUP.md with a person present).
+
+    Projects (eng/projects.py): this tool reads, assesses and exports them and links experiments and reports to them.
+    Requirements, decisions and other project content are written by the person in the desktop app, not by the tool."""
+    from eng import EngError, experiments as eng_exp, projects as eng_prj, registry as eng_reg, report as eng_report
     act = str(action or "catalog")
     store = eng_exp.ExperimentStore(os.path.join(ENG_DIR, "experiments"))
+    projects = eng_prj.ProjectStore(os.path.join(ENG_DIR, "projects"))
+    pid, rev = str(project_id or ""), (str(revision) if revision else None)
     try:
         if act == "catalog":
             return {"status": "success", "models": eng_reg.catalog(),
@@ -2065,11 +2071,23 @@ def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optio
         if act == "run":
             if params is not None and not isinstance(params, dict):
                 return {"status": "error", "message": "params must be an object of named parameters"}
+            if pid and not record:
+                return {"status": "error", "message": "to add a run to a project, record it (record=true)"}
+            if pid:   # check the project and revision before running, so a failed link leaves no orphan record
+                prj = projects.get(pid)
+                if rev and not any(r["id"] == rev for r in prj["revisions"]):
+                    return {"status": "error", "message": f"no revision {rev} in project {pid}"}
+                if prj.get("read_only"):
+                    return {"status": "error", "message": f"project {pid} is read-only here (written by a newer Prometheus)"}
             if record:
-                rec = store.run(str(model), dict(params or {}), title=title or f"{model} run", objective=objective)
+                rec = store.run(str(model), dict(params or {}), title=title or f"{model} run", objective=objective,
+                                project=pid or None, revision=rev)
                 out = {"status": "success", "experiment_id": rec["id"], "validation_status": rec["validation_status"],
                        "results": rec["outputs"], "assumptions": rec["assumptions"], "model_version": rec.get("model_version"),
                        "units": rec.get("units", {}), "warnings": rec.get("warnings", []), "diagnostics": rec.get("diagnostics", [])}
+                if pid:
+                    projects.link_experiment(pid, store, rec["id"], revision=rev, requirements=requirements, source="engineering_lab tool")
+                    out.update(project_id=pid, revision=rev)
                 if remember:
                     update_memory_fact(f"Engineering experiment {rec['id']}: {rec['title']} ({rec['model']}, {rec['validation_status']})",
                                        kind="fact", source="engineering_lab")
@@ -2086,7 +2104,28 @@ def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optio
             rec = store.get(str(experiment_id))
             fmts = [str(f).lower() for f in (formats or ["md", "html"])]
             files = eng_report.write_all(rec, os.path.join(ENG_DIR, "reports"), pdf="pdf" in fmts)
+            if pid:
+                linked = [rec["id"]] if any(x["id"] == rec["id"] for x in projects.get(pid)["experiments"]) else []
+                for path in files.values():
+                    projects.link_report(pid, path, ENG_DIR, experiment=linked[0] if linked else None, source="engineering_lab tool")
+                return {"status": "success", "files": files, "project_id": pid}
             return {"status": "success", "files": files}
+        if act == "project_list":
+            return {"status": "success", **projects.list()}
+        if act in ("project_get", "project_assess", "project_export", "project_link"):
+            prj = projects.get(pid)
+            if act == "project_get":
+                return {"status": "success", "project": prj}
+            if act == "project_assess":
+                return {"status": "success", "project_id": pid, "current_revision": prj.get("current_revision"),
+                        "requirements": eng_prj.assess(prj, store),
+                        "note": "Assessed from stored experiment outputs; a model result is not a physical measurement."}
+            if act == "project_export":
+                folder = os.path.join(ENG_DIR, "project_exports", f"{pid}-{time.strftime('%Y%m%d-%H%M%S')}")
+                return {"status": "success", "files": eng_prj.export(prj, store, folder, ENG_DIR)}
+            new = projects.link_experiment(pid, store, str(experiment_id), revision=rev, requirements=requirements,
+                                           source="engineering_lab tool")
+            return {"status": "success", "project_id": pid, "linked": str(experiment_id), "project_rev": new["rev"]}
         if act == "validation_status":
             from eng import calibration as eng_cal
             cal = eng_cal.Calibration.load(os.path.join(ENG_DIR, "arm_calibration.json"))
@@ -2106,7 +2145,8 @@ def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optio
                 f.write(arm_benchmark.to_csv(trials))
             return {"status": "success", "sheet": path, "trials": len(trials),
                     "next": "measure the tip at each trial with a calibrated instrument and fill the meas_* columns; nothing has been measured"}
-        return {"status": "error", "message": "action must be catalog, run, list, get, rerun, report, validation_status, hil_simulation or arm_benchmark_sheet"}
+        return {"status": "error", "message": "action must be catalog, describe, run, list, get, rerun, report, project_list, project_get, "
+                                              "project_assess, project_export, project_link, validation_status, hil_simulation or arm_benchmark_sheet"}
     except EngError as e:
         return {"status": "error", "message": str(e)}
 
@@ -3934,8 +3974,11 @@ _RAW_TOOL_SPECS: List[Dict[str, Any]] = [
                         "Soderberg, shafts, bolted joints, design optimisation with Pareto front, 1976 atmosphere to 86 km, "
                         "isentropic/normal/oblique shocks, Prandtl-Meyer, ideal nozzles, RK4 3-DOF trajectories with convergence "
                         "studies, PID/state-feedback control sandbox, arm dynamic torques, GUM/Monte Carlo uncertainty), experiment "
-                        "records that can be re-run, and reports (md/html/json/csv/pdf). action: catalog | describe (model) | run (model, params, "
-                        "record, title, objective, remember) | list | get | rerun | report (experiment_id, formats) | validation_status | "
+                        "records that can be re-run, reports (md/html/json/csv/pdf) and engineering projects (requirements, decisions, revisions, "
+                        "linked experiments). action: catalog | describe (model) | run (model, params, record, title, objective, remember; "
+                        "project_id, revision, requirements to add the run to a project) | list | get | rerun | report (experiment_id, formats, "
+                        "project_id) | project_list | project_get | project_assess | project_export (project_id) | project_link (project_id, "
+                        "experiment_id, revision, requirements) | validation_status | "
                         "hil_simulation | arm_benchmark_sheet. Software only: it never powers or moves hardware. Report results with their "
                         "assumptions and validation status; never call a simulation a measurement.",
         "parameters": {"type": "object", "properties": {
@@ -3944,7 +3987,10 @@ _RAW_TOOL_SPECS: List[Dict[str, Any]] = [
                                                         "name says otherwise), or give {\"value\": 30, \"unit\": \"km\"} to convert"},
             "title": {"type": "string"}, "objective": {"type": "string"}, "record": {"type": "boolean"},
             "experiment_id": {"type": "string"}, "formats": {"type": "array", "items": {"type": "string"}},
-            "remember": {"type": "boolean", "description": "also add a memory note pointing to the experiment (only when the user wants it)"}}}
+            "remember": {"type": "boolean", "description": "also add a memory note pointing to the experiment (only when the user wants it)"},
+            "project_id": {"type": "string", "description": "engineering project id (PRJ-...)"},
+            "revision": {"type": "string", "description": "project revision id (V1, V2, ...)"},
+            "requirements": {"type": "array", "items": {"type": "string"}, "description": "requirement ids (R1, ...) the run is evidence for"}}}
     },
     {
         "name": "arm_plan",
@@ -4308,7 +4354,8 @@ def _dispatch_tool_inner(name: str, arguments: Union[Dict[str, Any], str]) -> Di
         elif name == "engineering_lab":
             return tool_engineering_lab(arguments.get("action", "catalog"), arguments.get("model", ""), arguments.get("params"),
                                         arguments.get("title", ""), arguments.get("objective", ""), bool(arguments.get("record", False)),
-                                        arguments.get("experiment_id", ""), arguments.get("formats"), bool(arguments.get("remember", False)))
+                                        arguments.get("experiment_id", ""), arguments.get("formats"), bool(arguments.get("remember", False)),
+                                        arguments.get("project_id", ""), arguments.get("revision", ""), arguments.get("requirements"))
 
         elif name == "arm_plan":
             return tool_arm_plan(arguments.get("x"), arguments.get("y"), arguments.get("z"), arguments.get("pitch_deg"),

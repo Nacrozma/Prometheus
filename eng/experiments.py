@@ -20,6 +20,9 @@ Schema history (records are never rewritten; every version stays readable):
     prometheus.experiment/2   adds model_version (per model), inputs_si, warnings and diagnostics; `units` is filled
                               for model runs: {"inputs": {param: unit used}, "given": {param: unit supplied},
                               "outputs": {output: unit}}
+                              Optional since P2 (additive, older readers ignore them): `project` and `revision`, set
+                              only on records created inside an engineering project (eng/projects.py). Linking an
+                              existing experiment to a project never edits its file; the project holds the link.
 """
 import csv
 import datetime as _dt
@@ -99,7 +102,8 @@ class ExperimentStore:
     def create(self, title: str, kind: str, objective: str = "", model: str = "", inputs: Optional[dict] = None,
                outputs: Optional[dict] = None, assumptions: Optional[List[str]] = None, units: Optional[dict] = None,
                validation_status: str = "simulation tested", hypothesis: str = "", uncertainty: Optional[dict] = None,
-               evidence: str = "", tags: Optional[List[str]] = None, parent: Optional[str] = None) -> dict:
+               evidence: str = "", tags: Optional[List[str]] = None, parent: Optional[str] = None,
+               project: Optional[str] = None, revision: Optional[str] = None) -> dict:
         if not str(title).strip():
             raise EngError("an experiment needs a title")
         eid = f"EXP-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}"
@@ -109,6 +113,9 @@ class ExperimentStore:
                "uncertainty": uncertainty or {}, "evidence": evidence, "tags": tags or [], "parent": parent,
                "data_files": [], "notes": [], "created_at": _now(), "software": _software(),
                "input_hash": input_hash(model, inputs or {}), "model_version": None, "warnings": [], "diagnostics": []}
+        if project:
+            rec["project"] = str(project)
+            rec["revision"] = str(revision) if revision else None
         return self.save(rec)
 
     def get(self, eid: str) -> dict:
@@ -125,7 +132,7 @@ class ExperimentStore:
                 try:
                     with open(os.path.join(self.root, name), encoding="utf-8") as f:
                         r = json.load(f)
-                    out.append({k: r.get(k) for k in ("id", "title", "kind", "model", "validation_status", "created_at")})
+                    out.append({k: r.get(k) for k in ("id", "title", "kind", "model", "validation_status", "created_at", "project", "revision")})
                 except (OSError, json.JSONDecodeError):
                     continue
         return out
@@ -164,7 +171,8 @@ class ExperimentStore:
 
     # --- model runs ---
     def run(self, model: str, params: dict, title: str = "", objective: str = "", validation_status: str = "simulation tested",
-            kind: Optional[str] = None, tags: Optional[List[str]] = None, parent: Optional[str] = None) -> dict:
+            kind: Optional[str] = None, tags: Optional[List[str]] = None, parent: Optional[str] = None,
+            project: Optional[str] = None, revision: Optional[str] = None) -> dict:
         from . import registry
         out = registry.run(model, **params)
         if out.get("status") != "success":
@@ -172,7 +180,7 @@ class ExperimentStore:
         k = kind or ("simulation" if out.get("category") in ("aerospace", "control", "arm") and "series" in out else "calculation")
         rec = self.create(title or f"{model} run", k, objective, model, params, outputs=out.get("results", {}),
                           assumptions=out.get("assumptions", []), units=out.get("units", {}), validation_status=validation_status,
-                          tags=tags, parent=parent)
+                          tags=tags, parent=parent, project=project, revision=revision)
         rec.update({"model_version": out.get("model_version"), "inputs_si": out.get("inputs_si", {}), "warnings": out.get("warnings", []),
                     "diagnostics": out.get("diagnostics", [])})
         if out.get("series"):
