@@ -493,6 +493,9 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   width now follows the font). Fixed in `17b99b4`: Windows run 52321972498 then had one failure left (the drop-zone note
   still elided; the test showed the zone as a top-level window and the fit assumed 22 px of chrome). The next commit
   measures margins and frame, polishes the labels first, and tests the zone inside a parent as in the dock; the
-  test message now records the measurements.
+  test message now records the measurements. Windows run 52323027639 (`1171abb`) showed why: Qt's headless platform on
+  the Windows runner falls back to a "Sans Serif" about twice as wide as Segoe UI (253 px for the short note), so the
+  code correctly elided it. The test now checks font-independent rules (shown text always fits, short note chosen when
+  the full one does not fit, whole when it fits). How the note looks in Segoe UI on a real Windows desktop is not verified.
 * Next action: check `prometheus-tests` and the Windows dispatch for the fix commit; then the owner's review of
   the Cockpit on a real Windows desktop. No release or version bump without the owner.

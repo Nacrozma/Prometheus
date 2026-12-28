@@ -609,18 +609,30 @@ class DropZoneWidget(unittest.TestCase):
         why = (f"zone {d.width()} px, room {room}, note label {d.note.width()} px, font {d.note.font().family()} "
                f"{d.note.font().pixelSize()} px, short {fm.horizontalAdvance(DropZone.EMPTY_NOTE_SHORT)}, "
                f"full {fm.horizontalAdvance(DropZone.EMPTY_NOTE)}")
-        # the full note does not fit a compact zone in any common font; the short one always does
-        self.assertGreater(fm.horizontalAdvance(DropZone.EMPTY_NOTE), room, why)
-        self.assertEqual(d.note.text(), DropZone.EMPTY_NOTE_SHORT, why)
-        self.assertLessEqual(fm.horizontalAdvance(d.note.text()), room, why)
+        # Font-independent rules (Qt's headless platform on Windows falls back to a "Sans Serif" about twice as wide as
+        # Segoe UI, so exact text cannot be assumed): what is shown always fits; the short note replaces the full one
+        # when that does not fit; the short note is shown whole when it fits, otherwise elided from its start.
+        shown = d.note.text()
+        self.assertLessEqual(fm.horizontalAdvance(shown), room, why)
+        if fm.horizontalAdvance(DropZone.EMPTY_NOTE) > room:
+            if fm.horizontalAdvance(DropZone.EMPTY_NOTE_SHORT) <= room:
+                self.assertEqual(shown, DropZone.EMPTY_NOTE_SHORT, why)
+            else:
+                self.assertTrue(shown.endswith("…") and DropZone.EMPTY_NOTE_SHORT.startswith(shown[:-1]), why)
+        else:
+            self.assertEqual(shown, DropZone.EMPTY_NOTE, why)
+        self.assertIn("not opened or run", d.toolTip())
+        self.assertGreaterEqual(d.width(), 150)
         p = os.path.join(tempfile.mkdtemp(), "a_very_long_file_name_for_the_bracket_revision_three.step")
         open(p, "w").write("x")
         d.show_ref(C.reference_for(p))
         self.assertIn("…", d.title.text())
         self.assertIn(p, d.toolTip())
+        self.assertLessEqual(d.title.fontMetrics().horizontalAdvance(d.title.text()), d.width() - d._chrome())
         d.setFixedWidth(220)
         d.show_ref(None)
-        self.assertEqual(d.note.text(), DropZone.EMPTY_NOTE)
+        full_fits = d.note.fontMetrics().horizontalAdvance(DropZone.EMPTY_NOTE) <= 220 - d._chrome()
+        self.assertTrue(d.note.text() == DropZone.EMPTY_NOTE or not full_fits)
 
 
 class PlainReply(unittest.TestCase):

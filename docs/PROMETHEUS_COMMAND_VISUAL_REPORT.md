@@ -124,5 +124,7 @@ The GL frame time was not measured separately: the shader sun is the existing `S
   synthetic screen geometry, not on real monitors.
 * Hand gestures with a real camera. opencv-python and mediapipe are not installed here and no camera is present.
   The detector and the camera thread are tested only with fakes.
+* The Cockpit's text on a real Windows desktop font. The Windows CI tests run on Qt's headless platform, whose fallback
+  font is about twice as wide as Segoe UI, so they check that text always fits rather than exact wording.
 * Voice levels from a real microphone or real playback. The level ring is driven by the same `audio_level` signal the
   Companion uses, which was staged here.
