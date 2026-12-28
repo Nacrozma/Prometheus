@@ -101,6 +101,72 @@ def _conversion_text(name: str, out: dict, given_unit: str, unit: str) -> str:
     return f"{name} from {given_unit} to {unit}"
 
 
+STUDIES = ("parameter_sweep", "sensitivity", "model_uncertainty")
+
+
+def _u(unit, name: str = "") -> str:
+    """' unit' for display, or '' when dimensionless or when the name already ends in it (apogee_m, max_accel_m_s2)."""
+    if unit in (None, "", "-", "1"):
+        return ""
+    if name and name.endswith("_" + str(unit).replace("/", "_").replace("^", "").replace(" ", "_")):
+        return ""
+    return f" {unit}"
+
+
+def study_html(out: dict) -> str:
+    """A study's result as tables: every number is a run of the studied model (named, with its version and validation)."""
+    e = html.escape
+    r = out.get("results") or {}
+    cell = "padding:2px 12px 2px 0;"
+    head = (f"<p style='margin:4px 0 6px 0;'>Each number below is a run of <b>{e(str(r.get('model')))}</b> "
+            f"v{e(str(r.get('model_version')))} · {e(str(r.get('model_validation')))}</p>")
+    if out.get("model") == "parameter_sweep":
+        outs = list((r.get("outputs") or {}).items())
+        front = set(r.get("pareto_front") or [])
+        th = "".join(f"<th style='{cell} text-align:left; color:{T.TEXT_SECONDARY};'>{e(o)}{e(_u(u, o))}</th>" for o, u in outs)
+        rows = ""
+        for row in (r.get("table") or [])[:60]:
+            star = f" <span style='color:{T.HIGHLIGHT};'>◆</span>" if row["value"] in front else ""
+            rows += (f"<tr><td style='{cell} font-weight:600;'>{e(_fmt(row['value']))}{star}</td>"
+                     + "".join(f"<td style='{cell}'>{e(_fmt(row['outputs'].get(o)))}</td>" for o, _u2 in outs) + "</tr>")
+        body = (f"<table><tr><th style='{cell} text-align:left; color:{T.TEXT_SECONDARY};'>{e(str(r.get('parameter')))}"
+                f"{e(_u(r.get('parameter_unit'), str(r.get('parameter'))))}</th>{th}</tr>{rows}</table>")
+        if front:
+            obj = ", ".join(f"{o} {s}" for o, s in r.get("pareto_objectives") or [])
+            body += f"<p style='color:{T.TEXT_SECONDARY};'>◆ Pareto front ({e(obj)}): {len(front)} of {r.get('evaluated')} points</p>"
+        for f in r.get("failed") or []:
+            body += f"<p style='color:{T.WARN};'>⚠ {e(_fmt(f['value']))}: {e(str(f['message']))}</p>"
+        return head + body
+    if out.get("model") == "sensitivity":
+        rows = "".join(
+            f"<tr><td style='{cell}'>{e(x['parameter'])}{e(_u(x.get('parameter_unit')))}</td><td style='{cell}'>{e(x['output'])}</td>"
+            f"<td style='{cell} font-weight:600;'>{e(_fmt(x['normalised']) if x['normalised'] is not None else '—')}</td>"
+            f"<td style='{cell} color:{T.TEXT_SECONDARY};'>{e(_fmt(x['derivative']))}</td></tr>" for x in (r.get("sensitivities") or [])[:40])
+        return head + (f"<p style='color:{T.TEXT_SECONDARY};'>Normalised sensitivity: % change of the output for 1 % change of the "
+                       f"input, around the base point (ranked).</p><table><tr>"
+                       + "".join(f"<th style='{cell} text-align:left; color:{T.TEXT_SECONDARY};'>{h}</th>" for h in
+                                 ("Input", "Output", "Normalised", "dOutput/dInput")) + f"</tr>{rows}</table>")
+    lin, mc, unit = r.get("linear") or {}, r.get("monte_carlo") or {}, _u(r.get("output_unit"))
+    contrib = sorted((lin.get("contribution_pct") or {}).items(), key=lambda kv: -kv[1])
+    rows = "".join(f"<tr><td style='{cell}'>{e(k)}</td><td style='{cell}'>{e(_fmt((r.get('inputs') or {}).get(k, {}).get('value')))}"
+                   f" ± {e(_fmt((r.get('inputs') or {}).get(k, {}).get('standard_uncertainty')))}{e(_u((r.get('inputs') or {}).get(k, {}).get('unit')))}</td>"
+                   f"<td style='{cell} font-weight:600;'>{v:.1f} %</td></tr>" for k, v in contrib)
+    agree = r.get("agreement")
+    return head + (
+        f"<table><tr><td style='{cell} color:{T.TEXT_SECONDARY};'>{e(str(r.get('output')))}</td><td style='{cell} font-weight:600;'>"
+        f"{e(_fmt(lin.get('y')))}{e(unit)}</td></tr>"
+        f"<tr><td style='{cell} color:{T.TEXT_SECONDARY};'>standard uncertainty (GUM, first order)</td><td style='{cell} font-weight:600;'>"
+        f"{e(_fmt(lin.get('u_y')))}{e(unit)}</td></tr>"
+        f"<tr><td style='{cell} color:{T.TEXT_SECONDARY};'>standard deviation (Monte Carlo, {e(str(mc.get('n')))} runs)</td>"
+        f"<td style='{cell} font-weight:600;'>{e(_fmt(mc.get('std')))}{e(unit)}</td></tr>"
+        f"<tr><td style='{cell} color:{T.TEXT_SECONDARY};'>95 % interval (Monte Carlo)</td><td style='{cell}'>"
+        f"{e(_fmt(mc.get('p2_5')))} … {e(_fmt(mc.get('p97_5')))}{e(unit)}</td></tr></table>"
+        + (f"<p style='color:{T.OK if agree < 0.1 else T.WARN};'>The two methods agree within {agree * 100:.1f} %"
+           + ("." if agree < 0.1 else ": the model is not linear over this spread; trust the Monte Carlo.") + "</p>"
+           if isinstance(agree, (int, float)) else "")
+        + f"<p style='color:{T.TEXT_SECONDARY}; margin-top:8px;'>Contribution to the variance</p><table>{rows}</table>")
+
+
 def result_html(out: dict) -> str:
     from eng.report import _flat
 
@@ -122,7 +188,7 @@ def result_html(out: dict) -> str:
     conv = [_conversion_text(k, out, given[k], u) for k, u in units_used.items() if k in given]
     if conv:   # provenance: what was converted at the registry boundary (the full unit record is kept with the result)
         parts.append(f"<p style='color:{T.TEXT_FAINT}; margin:2px 0 4px 0;'>Converted (eng.units): {e('; '.join(conv))}</p>")
-    parts.append(f"<table>{rows}</table>")
+    parts.append(study_html(out) if out.get("model") in STUDIES else f"<table>{rows}</table>")
     if out.get("formula"):
         parts.append(f"<p style='color:{T.TEXT_SECONDARY}; margin-top:10px;'>Equations</p><pre style='color:{T.HIGHLIGHT}; white-space:pre-wrap;'>{e(str(out['formula']))}</pre>")
     if out.get("assumptions"):
@@ -133,6 +199,19 @@ def result_html(out: dict) -> str:
         if d.get("severity") == "info" and d.get("code") != "legacy_si_assumed":
             parts.append(f"<p style='color:{T.TEXT_FAINT};'>ⓘ {e(str(d.get('message', '')))}</p>")
     return "".join(parts)
+
+
+def guide_html(g: dict) -> str:
+    """The steps of a guided calculation (eng.advisor.guide): text from the catalogue, no numbers invented."""
+    e = html.escape
+    parts = [f"<p style='color:{T.HIGHLIGHT}; font-weight:600; margin:0 0 4px 0;'>Guided calculation · {e(g['title'])}</p>"]
+    if g.get("target"):
+        t = g["target"]
+        parts.append(f"<p style='margin:0 0 6px 0;'>Aim: <b>{e(str(t['output']))} {e(t['comparator'])} {t['target']:g}"
+                     f"{e(_u(t['unit']))}</b>" + ("" if t["produced_by_model"] else
+                     f" <span style='color:{T.WARN};'>(this model has no output of that name)</span>") + "</p>")
+    parts.append("<ol style='margin-top:0;'>" + "".join(f"<li><b>{e(s['title'])}</b> — {e(s['text'])}</li>" for s in g["steps"]) + "</ol>")
+    return parts[0] + "".join(parts[1:]) + f"<hr style='border:0; border-top:1px solid {T.BORDER};'>"
 
 
 class EngineeringLab(QWidget):
@@ -370,6 +449,24 @@ class EngineeringLab(QWidget):
         self.last = None
         self.ask_btn.setEnabled(False)
         self._load_plots({})
+
+    def open_for(self, model: str, project_id: str = "", revision: str = "", requirement: Optional[dict] = None) -> None:
+        """Guided workflow (P4): select the model with its example inputs, aim Run & record at the project and revision, and
+        show the steps (inputs with units, how the requirement will be judged, follow-up studies)."""
+        from eng import advisor
+        for i in range(self.models.count()):
+            if self.models.item(i).data(Qt.ItemDataRole.UserRole) == model:
+                self.models.setCurrentRow(i)
+                break
+        self.refresh_projects()
+        if project_id:
+            self.project_pick.setCurrentIndex(max(0, self.project_pick.findData(project_id)))
+            self._fill_revisions()
+            if revision:
+                self.revision_pick.setCurrentIndex(max(0, self.revision_pick.findData(revision)))
+        if requirement:
+            self.exp_title.setText(f"{model} for {requirement.get('id')}: {str(requirement.get('text', ''))[:60]}")
+        self.out.setHtml(guide_html(advisor.guide(model, requirement)) + spec_html(self.registry.describe(model)))
 
     def refresh_experiments(self) -> None:
         self.exps.clear()

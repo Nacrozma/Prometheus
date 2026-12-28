@@ -401,3 +401,30 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   `d2d9c8b` ok (28 checks); `gen_model_register.py --check` ok; pyflakes: no new warnings; screenshots inspected at
   1440×900 and 1280×800.
 * Known issues: the studio's "Ask Prometheus to check this" button text is clipped at 1440 wide (pre-existing).
+
+## Prometheus P4: engineering intelligence (2026-12-28) — implemented, no version bump, nothing published
+* Scope (original programme text): requirements-to-model suggestions; guided calculation workflows; parameter sweeps and
+  Pareto analysis; sensitivity and uncertainty; decision records; evidence-backed technical reports; AI interpretation
+  separated visually and structurally. Acceptance: displayed numbers originate from registry execution; AI suggestions
+  need confirmation before becoming project facts; reports keep units, assumptions, versions and validation status;
+  experiments can be rerun and compared. Details: `docs/ENGINEERING_INTELLIGENCE.md`.
+* Changes:
+  * `eng/studies.py` (new): `parameter_sweep`, `sensitivity`, `model_uncertainty`, `pareto_nd`, time budget; registered in
+    `eng/registry.py` (`_study`, EXAMPLES) with specs in `eng/metadata.py` (`_STUDIES`);
+  * `eng/advisor.py` (new): `suggest_models`, `guide`;
+  * `eng/projects.py`: `PROPOSAL_KINDS`, `MACHINE_SOURCES`; `propose`, `accept_proposal`, `reject_proposal` (refused for
+    source `assistant`; `add` refused for it too); `save_comparison`, `remove_comparison`, decision `comparisons`;
+    `verify_comparisons`; the Markdown export gains a reading guide, results by experiment, saved comparisons and
+    assistant proposals;
+  * `prometheus.py` `engineering_lab`: actions `suggest`, `guide`, `propose`; args `kind`, `data`, `rationale`, `text`;
+  * desktop: `app/ui/eng_lab.py` (`study_html`, `guide_html`, `open_for`); `app/ui/eng_projects.py` (Proposals tab,
+    Suggest models, Save last comparison, saved comparisons list, decision comparisons field, `proposal_html`,
+    `suggestions_html`, tighter tabs without scroll arrows); `app/ui/pages/engineering.py` (`_open_in_lab`);
+  * `app/application.py` self-test keys `study_ran`, `model_suggested`, `proposal_needs_a_person`;
+    `packaging/upgrade_gate.py` check on a copy of the seeded project; `packaging/prometheus.spec` adds `eng.studies`,
+    `eng.advisor`; `tools/eng_screens.py` shots 20-27.
+* Decisions: suggestions are deterministic (no LLM); proposals validated like real items but stored apart; schema stays
+  /1 (optional lists); a saved comparison stores basis + summary, not numbers; studies are registry models so they record,
+  rerun and compare for free.
+* Known issues: the proposals list shows long text on one line (horizontal scroll); suggestions for vague requirements can
+  be weak (stated in the doc); the Lab plot area stays empty for models without series (pre-existing layout).

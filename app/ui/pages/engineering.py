@@ -138,10 +138,16 @@ class EngineeringPage(Page):
         self.projects = EngineeringProjects(core)
         self.stack.addWidget(self.projects)
         self.lab.projects_source = self.projects
+        self.projects.open_in_lab = self._open_in_lab
         self.stack.addWidget(self._intel())
         self.mode.idClicked.connect(self._mode)
         self.content.addWidget(self.stack, 1)
         self._pick_first()
+
+    def _open_in_lab(self, model: str, project_id: str = "", revision: str = "", requirement=None) -> None:
+        self.mode.button(1).setChecked(True)
+        self._mode(1)
+        self.lab.open_for(model, project_id, revision, requirement)
 
     def _mode(self, i: int) -> None:
         self.stack.setCurrentIndex(i)

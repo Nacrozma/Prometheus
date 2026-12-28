@@ -115,8 +115,8 @@ that has a run). The `engineering_lab` tool does the same (`action: "compare"` w
 ## Boundaries (deliberately not in P2)
 
 * The assistant can read, assess, export and link through `engineering_lab`, but does **not** create requirements,
-  decisions or other project facts. Under the programme, AI suggestions need confirmation before becoming project
-  facts (P4). Every history entry records its source.
+  decisions or other project facts. Since P4 it can *propose* them; a proposal stays pending until a person accepts it
+  (`ENGINEERING_INTELLIGENCE.md`). Every history entry records its source.
 * Revision comparison and catalogue unification were added in P3 (above, and `validation/CATALOGUE.md`).
 * Nothing here powers or moves hardware, and no verdict here is a physical validation.
 

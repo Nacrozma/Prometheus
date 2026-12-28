@@ -295,6 +295,20 @@ def verify(manifest_path: str) -> dict:
               f"rev {got.get('rev')}")
         check("engineering project links resolve", all(store.get(eid)["id"] == eid for eid in want["experiments"]))
         check("engineering project assessment", [a["verdict"] for a in eng_prj.assess(got, store)] == want["verdicts"], str(want["verdicts"]))
+        if hasattr(eng_prj.ProjectStore, "propose"):   # P4, on a copy: the user's project file is never changed by the gate
+            import shutil
+            import tempfile
+            with tempfile.TemporaryDirectory() as tmp:
+                copy_root = os.path.join(tmp, "projects")
+                os.makedirs(copy_root)
+                shutil.copy2(os.path.join(prj_root, want["id"] + ".json"), copy_root)
+                cs = eng_prj.ProjectStore(copy_root)
+                cs.propose(want["id"], "assumption", {"text": "upgrade-gate proposal"}, source="assistant")
+                after = cs.accept_proposal(want["id"], "P1", source="upgrade-gate")
+                md = open(eng_prj.export(after, store, os.path.join(tmp, "export"))["md"], encoding="utf-8").read()
+                check("old project takes proposals and exports the technical report",
+                      after["assumptions"][-1]["origin"]["proposal"] == "P1" and "## Assistant proposals (not project facts)" in md
+                      and "## Results by experiment" in md and after["requirements"] == want["requirements"])
 
     jobs = {j["id"]: j for j in p.scheduler_engine.list_jobs()}
     job = jobs.get(m["reminder"]["id"])

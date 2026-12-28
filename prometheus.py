@@ -2048,12 +2048,14 @@ def _eng_brief(out: dict) -> dict:
 def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optional[dict] = None, title: str = "", objective: str = "",
                          record: bool = False, experiment_id: str = "", formats: Optional[list] = None, remember: bool = False,
                          project_id: str = "", revision: str = "", requirements: Optional[list] = None,
-                         experiment_ids: Optional[list] = None, revisions: Optional[list] = None, baseline: int = 0) -> dict:
+                         experiment_ids: Optional[list] = None, revisions: Optional[list] = None, baseline: int = 0,
+                         kind: str = "", data: Optional[dict] = None, rationale: str = "", text: str = "") -> dict:
     """The engineering laboratory (eng/): verified solvers, experiment records, reports, engineering projects. Software
     only: no action here can power or move hardware (physical tests follow docs/hardware/ARM_BRINGUP.md with a person present).
 
     Projects (eng/projects.py): this tool reads, assesses and exports them and links experiments and reports to them.
-    Requirements, decisions and other project content are written by the person in the desktop app, not by the tool."""
+    Requirements, decisions and other project content are written by the person in the desktop app. The tool may only
+    *propose* them (action propose): a proposal stays pending, apart from the project's facts, until the person accepts it."""
     from eng import EngError, experiments as eng_exp, projects as eng_prj, registry as eng_reg, report as eng_report
     act = str(action or "catalog")
     store = eng_exp.ExperimentStore(os.path.join(ENG_DIR, "experiments"))
@@ -2142,6 +2144,32 @@ def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optio
             new = projects.link_experiment(pid, store, str(experiment_id), revision=rev, requirements=requirements,
                                            source="engineering_lab tool")
             return {"status": "success", "project_id": pid, "linked": str(experiment_id), "project_rev": new["rev"]}
+        if act in ("suggest", "guide"):   # deterministic catalogue look-ups; nothing is run or recorded
+            from eng import advisor as eng_adv
+            req = None
+            if pid and requirements:
+                if not (isinstance(requirements, list) and requirements and isinstance(requirements[0], str)):
+                    return {"status": "error", "message": "requirements must be a list of requirement ids (R1, ...)"}
+                req = next((r for r in projects.get(pid)["requirements"] if r["id"] == requirements[0]), None)
+                if req is None:
+                    return {"status": "error", "message": f"no requirement {requirements[0]} in project {pid}"}
+            if act == "suggest":
+                words = text or (req or {}).get("text", "")
+                return {"status": "success", "requirement": (req or {}).get("id"),
+                        "suggestions": eng_adv.suggest_models(words, (req or {}).get("acceptance"), limit=5),
+                        "note": "Suggestions from the model catalogue (matching outputs, units and words); nothing was run. "
+                                "Offer them as options, then run the chosen model to get numbers."}
+            return {"status": "success", "guide": eng_adv.guide(str(model), req)}
+        if act == "propose":
+            if not pid:
+                return {"status": "error", "message": "propose needs a project_id"}
+            if data is not None and not isinstance(data, dict):
+                return {"status": "error", "message": "data must be an object with the item's fields"}
+            new = projects.propose(pid, str(kind or ""), dict(data or {}), rationale=str(rationale or ""), source="assistant")
+            prop = new["proposals"][-1]
+            return {"status": "success", "project_id": pid, "proposal": prop["id"], "kind": prop["kind"], "state": "pending",
+                    "note": "Stored as a pending proposal, not as a project fact. Tell the person it is waiting in Engineering "
+                            "projects → Proposals for them to accept or reject."}
         if act == "validation_status":
             from eng import calibration as eng_cal
             cal = eng_cal.Calibration.load(os.path.join(ENG_DIR, "arm_calibration.json"))
@@ -2162,7 +2190,8 @@ def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optio
             return {"status": "success", "sheet": path, "trials": len(trials),
                     "next": "measure the tip at each trial with a calibrated instrument and fill the meas_* columns; nothing has been measured"}
         return {"status": "error", "message": "action must be catalog, describe, run, list, get, rerun, report, project_list, project_get, "
-                                              "project_assess, project_export, project_link, compare, validation_status, hil_simulation or arm_benchmark_sheet"}
+                                              "project_assess, project_export, project_link, compare, suggest, guide, propose, "
+                                              "validation_status, hil_simulation or arm_benchmark_sheet"}
     except EngError as e:
         return {"status": "error", "message": str(e)}
 
@@ -3989,13 +4018,18 @@ _RAW_TOOL_SPECS: List[Dict[str, Any]] = [
         "description": "Prometheus's engineering laboratory: verified solvers (direct-stiffness trusses and frames, fatigue/Goodman/"
                         "Soderberg, shafts, bolted joints, design optimisation with Pareto front, 1976 atmosphere to 86 km, "
                         "isentropic/normal/oblique shocks, Prandtl-Meyer, ideal nozzles, RK4 3-DOF trajectories with convergence "
-                        "studies, PID/state-feedback control sandbox, arm dynamic torques, GUM/Monte Carlo uncertainty), experiment "
+                        "studies, PID/state-feedback control sandbox, arm dynamic torques, GUM/Monte Carlo uncertainty; studies over any model: "
+                        "parameter_sweep with Pareto front, sensitivity, model_uncertainty), experiment "
                         "records that can be re-run, reports (md/html/json/csv/pdf) and engineering projects (requirements, decisions, revisions, "
                         "linked experiments). action: catalog | describe (model) | run (model, params, record, title, objective, remember; "
                         "project_id, revision, requirements to add the run to a project) | list | get | rerun | report (experiment_id, formats, "
                         "project_id) | project_list | project_get | project_assess | project_export (project_id) | project_link (project_id, "
                         "experiment_id, revision, requirements) | compare (experiment_ids, or project_id with optional revisions; "
-                        "baseline; computed from stored runs, no model is run) | validation_status | "
+                        "baseline; computed from stored runs, no model is run) | suggest (text, or project_id + requirements [R1]: "
+                        "catalogue models that could judge a requirement) | guide (model, optional project_id + requirements: the "
+                        "steps of a calculation) | propose (project_id, kind requirement|constraint|assumption|decision|risk, data, "
+                        "rationale: stored as a PENDING proposal the person must accept; you cannot add project facts) | "
+                        "validation_status | "
                         "hil_simulation | arm_benchmark_sheet. Software only: it never powers or moves hardware. Report results with their "
                         "assumptions and validation status; never call a simulation a measurement.",
         "parameters": {"type": "object", "properties": {
@@ -4010,7 +4044,12 @@ _RAW_TOOL_SPECS: List[Dict[str, Any]] = [
             "requirements": {"type": "array", "items": {"type": "string"}, "description": "requirement ids (R1, ...) the run is evidence for"},
             "experiment_ids": {"type": "array", "items": {"type": "string"}, "description": "experiments to compare (action compare)"},
             "revisions": {"type": "array", "items": {"type": "string"}, "description": "revision ids to compare (action compare with project_id)"},
-            "baseline": {"type": "integer", "description": "index of the run the others are compared with (default 0)"}}}
+            "baseline": {"type": "integer", "description": "index of the run the others are compared with (default 0)"},
+            "kind": {"type": "string", "description": "what to propose: requirement, constraint, assumption, decision or risk"},
+            "data": {"type": "object", "description": "the proposed item's fields (requirement: text, priority, acceptance "
+                                                      "{output, comparator, target, unit}; decision: title, decision, rationale, ...)"},
+            "rationale": {"type": "string", "description": "why you propose it (shown to the person)"},
+            "text": {"type": "string", "description": "a requirement in words (action suggest)"}}}
     },
     {
         "name": "arm_plan",
@@ -4376,7 +4415,9 @@ def _dispatch_tool_inner(name: str, arguments: Union[Dict[str, Any], str]) -> Di
                                         arguments.get("title", ""), arguments.get("objective", ""), bool(arguments.get("record", False)),
                                         arguments.get("experiment_id", ""), arguments.get("formats"), bool(arguments.get("remember", False)),
                                         arguments.get("project_id", ""), arguments.get("revision", ""), arguments.get("requirements"),
-                                        arguments.get("experiment_ids"), arguments.get("revisions"), arguments.get("baseline", 0))
+                                        arguments.get("experiment_ids"), arguments.get("revisions"), arguments.get("baseline", 0),
+                                        arguments.get("kind", ""), arguments.get("data"), arguments.get("rationale", ""),
+                                        arguments.get("text", ""))
 
         elif name == "arm_plan":
             return tool_arm_plan(arguments.get("x"), arguments.get("y"), arguments.get("z"), arguments.get("pitch_deg"),

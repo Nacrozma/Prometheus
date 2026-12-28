@@ -73,6 +73,16 @@ nothing published. Details in `docs/validation/UNIT_MIGRATION.md`, `docs/validat
   units and assumptions, with a reproducible `comparison_id` and `verify`.
 * §11 item 6: the optimisation models record solver settings, constraints and every infeasible candidate.
 Plan item 5 of §12 is done. P4 (engineering intelligence) builds on this.
+
+**Status update (2026-12-28, P4 implemented: engineering intelligence):** no version bump, nothing published. Details in
+`docs/ENGINEERING_INTELLIGENCE.md`.
+* Requirements-to-model suggestions and guided calculation workflows (`eng/advisor.py`), deterministic.
+* Parameter sweeps with Pareto fronts, sensitivity and uncertainty over any registered model (`eng/studies.py`), recorded
+  and comparable like other runs.
+* Decision records cite saved, verifiable comparisons; the export is an evidence-backed technical report.
+* AI interpretation is separated structurally (pending proposals, never facts until a person accepts; the store refuses
+  confirmation from the assistant) and visually (Proposals tab, ASSISTANT SUGGESTION banner, its own report section).
+P5 (hardware safety) has not started.
 Results are recorded in `CURRENT_STATE.md` and `SESSION_HANDOVER.md`. The rest of this report is the original baseline,
 unchanged.
 

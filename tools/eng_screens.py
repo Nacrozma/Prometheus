@@ -193,6 +193,71 @@ def run(win):
         projects.compare_revisions()
     steps.append(("18-projects-compare", projects_compare))
 
+    def lab_sweep():                      # P4: a sweep of a real model with a Pareto front between two outputs
+        import json
+        page.mode.button(1).setChecked(True)
+        page._mode(1)
+        lab.project_pick.setCurrentIndex(0)
+        select("parameter_sweep")
+        params = {"model": "trajectory", "parameter": "propellant_kg", "values": [15, 20, 25, 30, 35],
+                  "base": lab.registry.EXAMPLES["trajectory"], "outputs": ["apogee_m", "max_q_Pa", "max_accel_m_s2"],
+                  "pareto": {"apogee_m": "max", "max_q_Pa": "min"}}
+        lab.params.setPlainText(json.dumps(params, indent=2))
+        lab._done(lab.registry.run("parameter_sweep", **params))
+        idx = lab.plot_pick.findData("apogee_m")
+        if idx >= 0:
+            lab.plot_pick.setCurrentIndex(idx)
+    steps.append(("20-lab-sweep-pareto", lab_sweep))
+
+    def lab_uncertainty():                # P4: uncertainty through a registered model, two methods side by side
+        import json
+        select("model_uncertainty")
+        params = lab.registry.EXAMPLES["model_uncertainty"]
+        lab.params.setPlainText(json.dumps(params, indent=2))
+        lab._done(lab.registry.run("model_uncertainty", **params))
+    steps.append(("21-lab-uncertainty", lab_uncertainty))
+
+    def projects_suggest():               # P4: catalogue models for a requirement (nothing is run)
+        page.mode.button(2).setChecked(True)
+        page._mode(2)
+        projects.tabs.setCurrentIndex(0)
+        projects.lists["requirement"].setCurrentRow(1)
+        projects.suggest_models()
+    steps.append(("22-projects-suggest", projects_suggest))
+
+    def lab_guided():                     # P4: the guided calculation the suggestion opens
+        from PyQt6.QtCore import QUrl
+        projects._link(QUrl("lab:trajectory"))
+    steps.append(("23-lab-guided", lab_guided))
+
+    def projects_proposal():              # P4: an assistant proposal through the audited tool, waiting for the person
+        pid = projects.projects_for_picker()[0]["id"]
+        lab.core.engineering_lab("propose", project_id=pid, kind="requirement",
+                                 data={"text": "Peak acceleration at most 120 m/s² during the burn", "priority": "should",
+                                       "acceptance": {"output": "max_accel_m_s2", "comparator": "<=", "target": 120, "unit": "m/s^2"}},
+                                 rationale="The payload's datasheet lists 12 g; R3 asks for 100 m/s², which may be stricter than needed.")
+        page.mode.button(2).setChecked(True)
+        page._mode(2)
+        projects.refresh()
+        projects._select(pid)
+        projects.tabs.setCurrentIndex(projects.proposals_tab)
+        projects.lists["proposal"].setCurrentRow(0)
+    steps.append(("24-projects-proposal", projects_proposal))
+
+    def projects_saved_comparison():      # P4: a saved comparison, verified against the stored runs, cited by a decision
+        pid = projects.projects_for_picker()[0]["id"]
+        projects.tabs.setCurrentIndex(2)
+        projects.lists["revision"].setCurrentRow(1)
+        projects.compare_revisions()
+        projects.save_comparison()
+        projects.store.add(pid, "decision", {"title": "Burn profile", "decision": "Study the longer burn further before choosing",
+                                             "rationale": "Apogee +31 % but max-q rises; R2 is still not met (see Q1).",
+                                             "status": "proposed", "comparisons": ["Q1"]})
+        projects.open(pid)
+        projects.tabs.setCurrentIndex(2)
+        projects.lists["comparison"].setCurrentRow(0)
+    steps.append(("25-projects-saved-comparison", projects_saved_comparison))
+
     def at_1280():
         page.mode.button(1).setChecked(True)
         page._mode(1)
@@ -212,6 +277,15 @@ def run(win):
         projects.lists["revision"].setCurrentRow(1)
         projects.compare_revisions()
     steps.append(("19-projects-compare-1280x800", compare_1280))
+
+    def proposal_1280():
+        projects.tabs.setCurrentIndex(projects.proposals_tab)
+        projects.lists["proposal"].setCurrentRow(0)
+    steps.append(("26-projects-proposal-1280x800", proposal_1280))
+
+    def sweep_1280():
+        lab_sweep()
+    steps.append(("27-lab-sweep-1280x800", sweep_1280))
     steps.append(("16-lab-unit-converted", unit_converted))   # last: the error toast of 15 would cover later shots
     steps.append(("15-lab-unit-error", unit_error))
 

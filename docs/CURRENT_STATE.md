@@ -66,6 +66,23 @@ published (`validation/UNITS.md`, `validation/UNIT_MIGRATION.md`, `validation/CA
 * Tests: `test_units_registry.py`, `test_eng_catalogue.py`, `test_eng_compare.py`; suite 765 passed, 2 skipped; self-test
   ok (comparison round trip); upgrade gate 28 checks, same-code and seeded by `d2d9c8b`.
 
+**P4 — engineering intelligence (2026-12-28), implemented**, no version bump and nothing published
+(`ENGINEERING_INTELLIGENCE.md`):
+* **Studies over any registered model** (`eng/studies.py`, registered as `parameter_sweep` with a Pareto front,
+  `sensitivity` and `model_uncertainty` with GUM and Monte Carlo side by side): every number is a run of the named model
+  and version; studies are recorded, re-run and compared like other runs; an over-long study is refused up front.
+* **Requirements-to-model suggestions and guided workflows** (`eng/advisor.py`): deterministic catalogue matching on
+  the acceptance output, its physical dimension and words; Projects → Requirements → *Suggest models* opens the chosen
+  model in the Lab aimed at the project revision, with the steps.
+* **Assistant proposals need a person:** the `engineering_lab` tool can only *propose* requirements, constraints,
+  assumptions, decisions and risks (stored apart as pending); the store refuses accept/reject/add from the assistant;
+  accepted items carry their origin. Desktop: *Proposals* tab, labelled ASSISTANT SUGGESTION.
+* **Decision records cite saved comparisons** (verified against the stored runs whenever shown or exported).
+* **Technical report** (Export): results by experiment with units, versions, validation and assumptions; saved
+  comparisons with verification; assistant proposals in their own section, accepted items marked.
+* Tests: `test_eng_studies.py`, `test_eng_intelligence.py`; self-test (study, suggestion, proposal guard); upgrade gate 29
+  checks (same code and seeded by `7eb2dfb`); screenshots 20-27. Project schema unchanged (additive optional lists).
+
 **2.7.0 (2026-12-03), [published](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0)** on the
 owner's instruction ("Release them ALL") after every Windows check passed (run 47165206049, commit `06bc587`): Stellar
 Genesis start-up sequence with the launch sun ported from the approved mockup (`app/ui/launch.py`,

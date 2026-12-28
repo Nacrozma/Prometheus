@@ -101,8 +101,23 @@ def _self_test_projects(core) -> dict:
             other = exps.run("isentropic", {"M": 2.5}, title="self-test 2")
             cmp = compare.compare_experiments(exps, [rec["id"], other["id"]])
             compared = cmp["changed_inputs"] == ["M"] and compare.verify(cmp, exps)["reproduced"] is True
-        return {"ok": verdict == "met" and exported and compared, "user_projects": len(listing["projects"]), "unreadable": len(listing["unreadable"]),
-                "round_trip_verdict": verdict, "comparison_reproduced": compared}
+            # P4: a study runs through the registry, a suggestion comes from the catalogue, a proposal needs a person
+            from eng import advisor, registry
+            sweep = registry.run("parameter_sweep", model="isentropic", parameter="M", values=[1.0, 2.0], outputs=["T0_over_T"])
+            studied = sweep.get("status") == "success" and abs(sweep["results"]["table"][1]["outputs"]["T0_over_T"] - 1.8) < 1e-12
+            suggested = advisor.suggest_models("stagnation pressure ratio", {"output": "p0_over_p", "comparator": ">=",
+                                                                             "target": 7, "unit": "-"})[0]["model"] == "isentropic"
+            store.propose(p["id"], "assumption", {"text": "calorically perfect air"}, source="assistant")
+            try:
+                store.accept_proposal(p["id"], "P1", source="assistant")
+                guarded = False
+            except Exception:
+                guarded = True
+            accepted = store.accept_proposal(p["id"], "P1", source="self-test")["assumptions"][0]["origin"]["proposal"] == "P1"
+            intelligence = studied and suggested and guarded and accepted
+        return {"ok": verdict == "met" and exported and compared and intelligence, "user_projects": len(listing["projects"]),
+                "unreadable": len(listing["unreadable"]), "round_trip_verdict": verdict, "comparison_reproduced": compared,
+                "study_ran": studied, "model_suggested": suggested, "proposal_needs_a_person": guarded and accepted}
     except Exception as e:  # reported, not hidden
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 

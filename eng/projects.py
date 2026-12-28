@@ -53,6 +53,10 @@ DECISION_STATUSES = ("proposed", "accepted", "rejected", "superseded")
 RISK_LEVELS = ("low", "medium", "high")
 RISK_STATUSES = ("open", "mitigated", "accepted", "closed")
 EVIDENCE_KINDS = ("experiment", "test", "document", "review", "hardware")
+# P4: what the assistant may propose. A proposal is not a project fact until a person accepts it (accept_proposal).
+PROPOSAL_KINDS = ("requirement", "constraint", "assumption", "decision", "risk")
+PROPOSAL_STATUSES = ("pending", "accepted", "rejected")
+MACHINE_SOURCES = ("assistant",)   # sources that may propose but never confirm
 
 # item kinds: list key in the record, id prefix
 KINDS = {"requirement": ("requirements", "R"), "constraint": ("constraints", "C"), "assumption": ("assumptions", "A"),
@@ -320,7 +324,8 @@ class ProjectStore:
                     "status": _choice(g("status", "proposed"), "status", DECISION_STATUSES),
                     "supersedes": g("supersedes") or None,
                     "requirements": self._refs(rec, "requirement", g("requirements")),
-                    "experiments": self._exp_refs(rec, g("experiments"))}
+                    "experiments": self._exp_refs(rec, g("experiments")),
+                    "comparisons": self._cmp_refs(rec, g("comparisons"))}
             if item["supersedes"] and not any(d["id"] == item["supersedes"] for d in rec["decisions"]):
                 raise EngError(f"no decision {item['supersedes']} to supersede")
         elif kind == "revision":
@@ -369,11 +374,22 @@ class ProjectStore:
             raise EngError(f"experiment {', '.join(bad)} is not linked to this project")
         return list(dict.fromkeys(ids))
 
+    @staticmethod
+    def _cmp_refs(rec: dict, ids: Any) -> List[str]:
+        ids = [str(i) for i in (ids or [])]
+        known = {c["id"] for c in rec.get("comparisons") or []}
+        bad = [i for i in ids if i not in known]
+        if bad:
+            raise EngError(f"no saved comparison {', '.join(bad)} in this project")
+        return list(dict.fromkeys(ids))
+
     def add(self, pid: str, kind: str, data: dict, source: str = "desktop", expected_rev: Optional[int] = None) -> dict:
         if kind not in KINDS:
             raise EngError(f"unknown item kind '{kind}'")
         if not isinstance(data, dict):
             raise EngError("item data must be an object")
+        if str(source) in MACHINE_SOURCES:
+            raise EngError("the assistant cannot add project facts directly; it can propose them (propose), and a person accepts them")
 
         def fn(rec):
             item = self._clean_item(kind, rec, data)
@@ -432,10 +448,124 @@ class ProjectStore:
             refs += [x["id"] for x in rec["experiments"] if item_id in x.get("requirements", [])]
         elif kind == "decision":
             refs += [d["id"] for d in rec["decisions"] if d.get("supersedes") == item_id]
+        elif kind == "comparison":
+            refs += [d["id"] for d in rec["decisions"] if item_id in (d.get("comparisons") or [])]
         elif kind == "revision":
             refs += [r["id"] for r in rec["revisions"] if r.get("parent") == item_id]
             refs += [x["id"] for x in rec["experiments"] if x.get("revision") == item_id]
         return refs
+
+    # ------------------------------------------------------------------ proposals (P4): suggestions that need a person
+    @staticmethod
+    def _new_id(rec: dict, key: str, prefix: str) -> str:
+        n = int(rec.setdefault("counters", {}).get(key, 0))
+        n = max(n, *(int(i["id"][len(prefix):]) for i in rec.get(key) or [] if re.fullmatch(prefix + r"[0-9]+", i.get("id", ""))), 0) + 1
+        rec["counters"][key] = n
+        return f"{prefix}{n}"
+
+    def propose(self, pid: str, kind: str, data: dict, rationale: str = "", source: str = "assistant",
+                expected_rev: Optional[int] = None) -> dict:
+        """Store a suggested item as a pending proposal. It is checked like the real item (so it can be accepted as is) but
+        it is not a requirement, decision, ... of the project, is not assessed and is listed apart until a person accepts it."""
+        if kind not in PROPOSAL_KINDS:
+            raise EngError(f"only {', '.join(PROPOSAL_KINDS)} can be proposed")
+        if not isinstance(data, dict):
+            raise EngError("proposal data must be an object")
+        why = _text(rationale, "rationale", 2000)
+
+        def fn(rec):
+            item = self._clean_item(kind, rec, data)
+            if kind == "decision":
+                item["status"] = "proposed"   # a proposed decision is never accepted by proposing it
+            prop = {"id": self._new_id(rec, "proposals", "P"), "kind": kind, "data": item, "rationale": why,
+                    "source": _text(source, "source", 40) or "unknown", "status": "pending", "created_at": _now()}
+            rec.setdefault("proposals", []).append(prop)
+            return {"proposal": prop}
+        return self._change(pid, fn, f"proposed {kind}", source, expected_rev)
+
+    def _decide(self, pid: str, prop_id: str, source: str, expected_rev: Optional[int], accept: bool,
+                edits: Optional[dict] = None, reason: str = "") -> dict:
+        if str(source) in MACHINE_SOURCES:
+            raise EngError("a proposal must be accepted or rejected by a person, not by the assistant that made it")
+
+        def fn(rec):
+            prop = next((x for x in rec.get("proposals") or [] if x["id"] == prop_id), None)
+            if prop is None:
+                raise EngError(f"no proposal {prop_id}")
+            if prop["status"] != "pending":
+                raise EngError(f"proposal {prop_id} was already {prop['status']}")
+            prop["decided_at"], prop["decided_by"] = _now(), _text(source, "source", 40)
+            if not accept:
+                prop["status"], prop["reason"] = "rejected", _text(reason, "reason", 1000)
+                return {"rejected": prop_id, "proposal": prop}
+            data = dict(prop["data"])
+            if edits:
+                if not isinstance(edits, dict):
+                    raise EngError("edits must be an object")
+                data.update(edits)
+            item = self._clean_item(prop["kind"], rec, data)
+            item = {"id": self._next_id(rec, prop["kind"]), **item, "created_at": _now(),
+                    "origin": {"proposal": prop_id, "proposed_by": prop["source"], "accepted_by": prop["decided_by"],
+                               "edited_before_accepting": bool(edits)}}
+            rec[KINDS[prop["kind"]][0]].append(item)
+            if prop["kind"] == "decision" and item.get("supersedes") and item["status"] == "accepted":
+                for d in rec["decisions"]:
+                    if d["id"] == item["supersedes"]:
+                        d["status"], d["superseded_by"] = "superseded", item["id"]
+            prop["status"], prop["item"] = "accepted", item["id"]
+            return {"accepted": prop_id, "kind": prop["kind"], "item": item}
+        return self._change(pid, fn, "accepted proposal" if accept else "rejected proposal", source, expected_rev)
+
+    def accept_proposal(self, pid: str, prop_id: str, source: str = "desktop", expected_rev: Optional[int] = None,
+                        edits: Optional[dict] = None) -> dict:
+        return self._decide(pid, prop_id, source, expected_rev, True, edits=edits)
+
+    def reject_proposal(self, pid: str, prop_id: str, reason: str = "", source: str = "desktop",
+                        expected_rev: Optional[int] = None) -> dict:
+        return self._decide(pid, prop_id, source, expected_rev, False, reason=reason)
+
+    # ------------------------------------------------------------------ saved comparisons (P4): evidence for decisions
+    def save_comparison(self, pid: str, comparison: dict, title: str = "", note: str = "", source: str = "desktop",
+                        expected_rev: Optional[int] = None) -> dict:
+        """Keep a comparison (eng.compare) in the project so a decision can cite it. What is stored is enough to recompute
+        and verify it from the experiment records (basis, baseline) plus a summary; the numbers stay in the records."""
+        if not isinstance(comparison, dict) or not comparison.get("basis") or not comparison.get("comparison_id"):
+            raise EngError("not a comparison (eng.compare) result")
+        if not str(comparison.get("schema", "")).startswith("prometheus.comparison/"):
+            raise EngError("not a comparison (eng.compare) result")
+
+        def fn(rec):
+            linked = {x["id"] for x in rec["experiments"]}
+            outside = [b["id"] for b in comparison["basis"] if b.get("id") not in linked]
+            if outside:
+                raise EngError(f"experiment {', '.join(outside)} is not linked to this project; link it before saving a comparison")
+            for c in rec.get("comparisons") or []:
+                if c["comparison_id"] == comparison["comparison_id"]:
+                    return {"already_saved": c["id"]}
+            label = _text(title, "title", 200) or " → ".join(f"{r['id']} {r.get('name') or ''}".strip()
+                                                             for r in comparison.get("revisions") or []) or "comparison"
+            entry = {"id": self._new_id(rec, "comparisons", "Q"), "title": label, "note": _text(note, "note", 1000),
+                     "comparison_id": comparison["comparison_id"], "schema": comparison["schema"],
+                     "baseline": int(comparison.get("baseline", 0)), "basis": comparison["basis"],
+                     "revisions": comparison.get("revisions") or [], "comparable": bool(comparison.get("comparable")),
+                     "notes": list(comparison.get("notes") or [])[:20],
+                     "changed_inputs": list(comparison.get("changed_inputs") or [])[:50],
+                     "changed_outputs": list(comparison.get("changed_outputs") or [])[:50], "saved_at": _now()}
+            rec.setdefault("comparisons", []).append(entry)
+            return {"saved": entry["id"], "comparison_id": entry["comparison_id"]}
+        return self._change(pid, fn, "saved comparison", source, expected_rev)
+
+    def remove_comparison(self, pid: str, cid: str, source: str = "desktop", expected_rev: Optional[int] = None) -> dict:
+        def fn(rec):
+            entry = next((c for c in rec.get("comparisons") or [] if c["id"] == cid), None)
+            if entry is None:
+                raise EngError(f"no saved comparison {cid}")
+            refs = self._references(rec, "comparison", cid)
+            if refs:
+                raise EngError(f"{cid} is cited by {', '.join(refs)}; edit those decisions first")
+            rec["comparisons"].remove(entry)
+            return {"removed": entry}
+        return self._change(pid, fn, "removed comparison", source, expected_rev)
 
     # ------------------------------------------------------------------ links
     def link_experiment(self, pid: str, experiments, eid: str, revision: Optional[str] = None, requirements: Any = None,
@@ -643,14 +773,16 @@ def export(project: dict, experiments, outdir: str, eng_dir: Optional[str] = Non
         full = os.path.join(eng_dir, rp["path"]) if eng_dir else None
         reports.append({**rp, "exists": bool(full and os.path.isfile(full)), "sha256_now": _file_sha256(full) if full else None})
     assessment = assess(project, experiments)
+    comparisons = verify_comparisons(project, experiments)
     bundle = {"schema": EXPORT_SCHEMA, "exported_at": _now(), "software": {**_software(), "eng_model_version": MODEL_VERSION},
               "project": {k: v for k, v in project.items() if k != "read_only"}, "assessment": assessment,
-              "experiments": recs, "missing_experiments": missing, "reports": reports, "data_files": copied}
+              "experiments": recs, "missing_experiments": missing, "reports": reports, "data_files": copied,
+              "comparisons": comparisons}
     jpath = os.path.join(outdir, f"{pid}-export.json")
     if not state_io.atomic_write_json(jpath, bundle):
         raise EngError("could not write the export")
     mpath = os.path.join(outdir, f"{pid}-export.md")
-    if not state_io.atomic_write_text(mpath, markdown(project, assessment, recs, missing, reports)):
+    if not state_io.atomic_write_text(mpath, markdown(project, assessment, recs, missing, reports, comparisons)):
         raise EngError("could not write the export")
     return {"json": jpath, "md": mpath, "folder": outdir}
 
@@ -659,11 +791,35 @@ def _md(s: Any) -> str:
     return str(s if s is not None else "").replace("|", "\\|").replace("\n", " ")
 
 
-def markdown(project: dict, assessment: List[dict], recs: dict, missing: List[dict], reports: List[dict]) -> str:
+def verify_comparisons(project: dict, experiments) -> List[dict]:
+    """Each saved comparison checked against the stored runs it was computed from (eng.compare.verify)."""
+    from . import compare
+    out = []
+    for c in project.get("comparisons") or []:
+        try:
+            v = compare.verify({"basis": c["basis"], "baseline": c.get("baseline", 0)}, experiments)
+        except EngError as e:
+            v = {"reproduced": False, "message": str(e)}
+        out.append({"id": c["id"], "comparison_id": c["comparison_id"], **v})
+    return out
+
+
+def _fmt_num(v: Any) -> str:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return str(v)
+    return f"{v:.6g}"
+
+
+def markdown(project: dict, assessment: List[dict], recs: dict, missing: List[dict], reports: List[dict],
+             comparisons: Optional[List[dict]] = None) -> str:
     p = project
     L = [f"# {p['title']}", "", f"Engineering project `{p['id']}` · status {p.get('status')} · record revision {p.get('rev')} · "
          f"exported {_now()}", "", "Numbers in this export come from stored experiment records (model runs), not from measurements, "
-         "unless an experiment is a hardware experiment with measured data attached.", ""]
+         "unless an experiment is a hardware experiment with measured data attached.", "",
+         "**How to read this report.** Every number comes from executing a registered model; each is shown with its unit, the "
+         "model version and validation class that produced it, and the assumptions it rests on. Text suggested by the assistant "
+         "is never mixed in: it appears only under *Assistant proposals (not project facts)*, and items a person accepted from "
+         "a proposal are marked *(from proposal P…)*.", ""]
     if p.get("brief"):
         L += ["## Brief", "", p["brief"], ""]
     if p.get("objectives"):
@@ -678,7 +834,8 @@ def markdown(project: dict, assessment: List[dict], recs: dict, missing: List[di
             verdict = a.get("verdict", "")
             if a.get("strongest_validation"):
                 verdict += f" ({a['strongest_validation']})"
-            L.append(f"| {r['id']} | {_md(r['text'])} | {r.get('priority')} | {_md(crit)} | {_md(verdict)} |")
+            mark = f" *(from proposal {r['origin']['proposal']})*" if r.get("origin") else ""
+            L.append(f"| {r['id']} | {_md(r['text'])}{mark} | {r.get('priority')} | {_md(crit)} | {_md(verdict)} |")
         L.append("")
         for a in assessment:
             for ev in a["evidence"]:
@@ -695,12 +852,17 @@ def markdown(project: dict, assessment: List[dict], recs: dict, missing: List[di
         L += [f"## {title}", ""] + ([fmt(x) for x in p.get(key, [])] or ["None recorded."]) + [""]
     L += ["## Decisions", ""]
     for d in p.get("decisions", []) or []:
-        L += [f"### {d['id']} — {d['title']} ({d['status']})", "", f"**Decision:** {d['decision']}", "", f"**Rationale:** {d['rationale']}", ""]
+        mark = f" *(from proposal {d['origin']['proposal']})*" if d.get("origin") else ""
+        L += [f"### {d['id']} — {d['title']} ({d['status']}){mark}", "", f"**Decision:** {d['decision']}", "", f"**Rationale:** {d['rationale']}", ""]
         if d.get("alternatives"):
             L += ["Alternatives considered: " + "; ".join(d["alternatives"]), ""]
         refs = [f"supersedes {d['supersedes']}"] if d.get("supersedes") else []
         refs += [f"requirements {', '.join(d['requirements'])}"] if d.get("requirements") else []
         refs += [f"experiments {', '.join(d['experiments'])}"] if d.get("experiments") else []
+        cver = {c["id"]: c for c in comparisons or []}
+        refs += [f"comparison {c}" + (" (reproduced from the stored runs)" if cver.get(c, {}).get("reproduced") else
+                                      " (NOT reproduced: the stored runs changed)" if c in cver else "")
+                 for c in d.get("comparisons") or []]
         if refs:
             L += ["Links: " + "; ".join(refs), ""]
     if not p.get("decisions"):
@@ -729,6 +891,49 @@ def markdown(project: dict, assessment: List[dict], recs: dict, missing: List[di
         L += ["", "Full records (inputs, units, outputs, diagnostics) are in the JSON export."]
     else:
         L += ["None linked."]
+    L += ["", "## Results by experiment", "",
+          "Outputs as stored by the model run (first 12 numeric values), with the unit recorded for each."]
+    for link in p.get("experiments", []):
+        r = (recs.get(link["id"]) or {}).get("record")
+        if r is None:
+            continue
+        sw = r.get("software") or {}
+        units = (r.get("units") or {}).get("outputs") or {}
+        L += ["", f"### `{r['id']}` — {_md(r.get('title'))}", "",
+              f"{r.get('model')} v{r.get('model_version') or sw.get('eng_model_version', '?')} · {r.get('validation_status')}"
+              + (f" · revision {link['revision']}" if link.get("revision") else "")]
+        nums = [(k, v) for k, v in (r.get("outputs") or {}).items() if isinstance(v, (int, float)) and not isinstance(v, bool)][:12]
+        if nums:
+            L += ["", "| Output | Value | Unit |", "|---|---|---|"]
+            L += [f"| {k} | {_fmt_num(v)} | {units.get(k) or ''} |" for k, v in nums]
+        if r.get("assumptions"):
+            L += ["", "Assumptions: " + "; ".join(_md(a) for a in r["assumptions"][:10])]
+        if r.get("warnings"):
+            L += ["", f"Warnings ({len(r['warnings'])}): " + "; ".join(_md(w) for w in r["warnings"][:5])]
+    L += ["", "## Saved comparisons", ""]
+    cver = {c["id"]: c for c in comparisons or []}
+    for c in p.get("comparisons") or []:
+        v = cver.get(c["id"], {})
+        runs = ", ".join(f"`{b['id']}` ({b.get('model')} v{b.get('model_version')})" for b in c["basis"])
+        L += [f"* **{c['id']} {c['title']}** · `{c['comparison_id'][:12]}` · runs {runs} · "
+              + ("like for like" if c.get("comparable") else "not like for like")
+              + (f" · inputs changed: {', '.join(c['changed_inputs'][:8])}" if c.get("changed_inputs") else "")
+              + (f" · outputs changed: {len(c.get('changed_outputs') or [])}")
+              + (" · reproduced from the stored runs" if v.get("reproduced") else f" · NOT reproduced ({v.get('message', 'not checked')})" if v else "")]
+        L += [f"  * note: {n}" for n in c.get("notes") or []]
+    if not p.get("comparisons"):
+        L += ["None saved."]
+    L += ["", "## Assistant proposals (not project facts)", "",
+          "Suggestions made by the assistant. They are not requirements, decisions or other facts of this project unless a person "
+          "accepted them; accepted ones are listed with the item they became."]
+    props = p.get("proposals") or []
+    for x in props:
+        d = x.get("data") or {}
+        head = d.get("text") or d.get("title") or ""
+        state = {"accepted": f"accepted as {x.get('item')}", "rejected": "rejected" + (f": {x['reason']}" if x.get("reason") else "")}.get(x["status"], "pending")
+        L += [f"* {x['id']} ({x['kind']}, {state}, by {x.get('source')}): {_md(head)}" + (f" — why: {_md(x['rationale'])}" if x.get("rationale") else "")]
+    if not props:
+        L += ["", "None."]
     L += ["", "## Reports", ""] + ([f"* `{r['path']}`" + ("" if r.get("exists") else " (missing)") for r in reports] or ["None linked."])
     L += ["", "## Risks", ""]
     L += [f"* {k['id']} ({k['likelihood']} likelihood, {k['impact']} impact, {k['status']}): {k['text']}" + (f" Mitigation: {k['mitigation']}" if k.get("mitigation") else "")

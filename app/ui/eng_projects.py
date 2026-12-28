@@ -148,6 +148,56 @@ def comparison_html(cmp: dict) -> str:
     return "".join(parts)
 
 
+def proposal_html(x: dict) -> str:
+    """An assistant proposal, visibly apart from project facts: a labelled banner, the assistant's reasoning marked as
+    unverified, then the item exactly as it would be added."""
+    e = html.escape
+    tone = {"pending": T.WARN, "accepted": T.OK, "rejected": T.TEXT_FAINT}.get(x["status"], T.TEXT)
+    state = {"pending": "Waiting for you: not a project fact", "accepted": f"Accepted as {x.get('item')}",
+             "rejected": "Rejected" + (f": {x['reason']}" if x.get("reason") else "")}.get(x["status"], x["status"])
+    parts = [f"<p style='color:{T.TEXT_FAINT}; margin:0;'>{x['id']} · proposed {e(x['created_at'][:16].replace('T', ' '))} by "
+             f"{e(str(x.get('source')))}</p>",
+             f"<table width='100%' cellpadding='7' style='margin:6px 0;'><tr><td style='background:{T.SURFACE_RAISED}; color:{tone};'>"
+             f"<b>ASSISTANT SUGGESTION</b> · {e(state)}</td></tr></table>"]
+    if x.get("rationale"):
+        parts.append(f"<p style='color:{T.TEXT_SECONDARY}; margin-bottom:0;'>Assistant's reasoning (AI text, not verified)</p>"
+                     f"<p style='font-style:italic; margin-top:2px;'>{e(x['rationale'])}</p>")
+    parts.append(f"<p style='color:{T.TEXT_SECONDARY};'>Proposed {e(x['kind'])}</p><table>")
+    for k, v in (x.get("data") or {}).items():
+        if v in (None, "", []):
+            continue
+        if k == "acceptance" and isinstance(v, dict):
+            from eng.projects import describe_acceptance
+            v = describe_acceptance(v)
+        parts.append(f"<tr><td style='color:{T.TEXT_SECONDARY}; padding:3px 12px 3px 0;'>{e(str(k).replace('_', ' '))}</td>"
+                     f"<td>{e(', '.join(map(str, v)) if isinstance(v, list) else str(v))}</td></tr>")
+    parts.append("</table>")
+    if x["status"] == "pending":
+        parts.append(f"<p style='color:{T.TEXT_FAINT};'>Accept adds it to the project (marked as coming from {x['id']}); "
+                     "Reject keeps it only in the history.</p>")
+    return "".join(parts)
+
+
+def suggestions_html(req: dict, sugg: List[dict], criterion: str) -> str:
+    e = html.escape
+    parts = [f"<p style='color:{T.TEXT_FAINT}; margin:0;'>Model suggestions for {e(req['id'])} · from the model catalogue "
+             "(outputs, units, words); nothing was run</p>",
+             f"<p style='font-size:11pt; margin-bottom:2px;'><b>{e(req['text'])}</b></p>"]
+    if criterion:
+        parts.append(f"<p style='color:{T.TEXT_SECONDARY}; margin-top:0;'>{e(criterion)}</p>")
+    for i, sg in enumerate(sugg):
+        outs = ", ".join(f"{o['name']}" + (f" [{o['unit']}]" if o.get("unit") not in (None, "-", "1") else "") for o in sg["outputs"][:3])
+        parts.append(f"<p style='margin:10px 0 0 0;'><b>{e(sg['title'])}</b> <span style='color:{T.TEXT_FAINT};'>· {e(sg['model'])} "
+                     f"v{e(sg['version'])} · {e(sg['validation'])}</span></p>"
+                     + "".join(f"<p style='margin:0; color:{T.TEXT_SECONDARY};'>– {e(r)}</p>" for r in sg["reasons"][:3])
+                     + (f"<p style='margin:0; color:{T.TEXT_FAINT};'>outputs: {e(outs)}</p>" if outs else "")
+                     + f"<p style='margin:2px 0 0 0;'><a href='lab:{e(sg['model'])}' style='color:{T.HIGHLIGHT};'>"
+                     f"{'Open guided calculation in the Lab →' if i == 0 else 'Open in the Lab →'}</a></p>")
+    parts.append(f"<p style='color:{T.TEXT_FAINT}; margin-top:12px;'>The Lab opens with the model's example inputs, this project "
+                 "and its current revision selected for Run &amp; record, and the steps to judge the requirement.</p>")
+    return "".join(parts)
+
+
 def _ids(text: object) -> List[str]:
     return [x.strip() for x in str(text or "").replace(";", ",").split(",") if x.strip()]
 
@@ -177,6 +227,9 @@ class EngineeringProjects(QWidget):
         self.exps = experiments.ExperimentStore(os.path.join(core.p.ENG_DIR, "experiments"))
         self.project: Optional[dict] = None
         self.assessment: Dict[str, dict] = {}
+        self.last_comparison: Optional[dict] = None
+        self.open_in_lab: Optional[Callable] = None   # set by the Engineering page: (model, project_id, revision, requirement)
+        self.suggestion_req: Optional[dict] = None
 
         split = QSplitter(self)
         split.setHandleWidth(1)
@@ -228,6 +281,8 @@ class EngineeringProjects(QWidget):
         self.detail.setObjectName("conversation")
         self.detail.setAccessibleName("Selected item")
         self.detail.setOpenExternalLinks(False)
+        self.detail.setOpenLinks(False)
+        self.detail.anchorClicked.connect(self._link)
         rr.addWidget(self.detail, 1)
         split.addWidget(right)
         split.setStretchFactor(1, 1)
@@ -260,16 +315,18 @@ class EngineeringProjects(QWidget):
         lay.addWidget(self.summary)
 
         self.tabs = QTabWidget()
-        self.tabs.setStyleSheet("QTabBar::tab { padding: 8px 11px; }")
+        self.tabs.setStyleSheet("QTabBar::tab { padding: 8px 8px; }")
+        self.tabs.setUsesScrollButtons(False)   # six tabs fit at 1280 px; scroll arrows would hide the first one
         self.lists: Dict[str, QListWidget] = {}
         tab_defs = [
             ("Requirements", "Requirements and their acceptance criteria",
-             [("requirement", "Requirements", [("Add", self.add_requirement)])]),
+             [("requirement", "Requirements", [("Add", self.add_requirement), ("Suggest models", self.suggest_models)])]),
             ("Decisions", "Engineering decisions and their rationale",
              [("decision", "Decisions", [("Record", lambda: self.add_item("decision"))])]),
             ("Revisions", "Named design states; experiments can be linked to a revision",
              [("revision", "Revisions (design states)", [("Add", lambda: self.add_item("revision")), ("Make current", self.make_current),
-                                                         ("Compare", self.compare_revisions)])]),
+                                                         ("Compare", self.compare_revisions)]),
+              ("comparison", "Saved comparisons (evidence for decisions)", [("Save last comparison", self.save_comparison)])]),
             ("Evidence", "Linked experiments and reports, and other validation evidence",
              [("link", "Linked experiments", [("Link experiment", self.link_experiment)]), ("report", "Linked reports", []),
               ("evidence", "Validation evidence", [("Add", lambda: self.add_item("evidence"))])]),
@@ -277,6 +334,9 @@ class EngineeringProjects(QWidget):
              [("constraint", "Constraints", [("Add", lambda: self.add_item("constraint"))]),
               ("assumption", "Assumptions", [("Add", lambda: self.add_item("assumption"))]),
               ("risk", "Risks", [("Add", lambda: self.add_item("risk"))])]),
+            ("Proposals", "Suggestions from the assistant: not project facts until you accept them",
+             [("proposal", "Assistant proposals", [("Accept", lambda: self.decide_proposal(True)),
+                                                   ("Reject", lambda: self.decide_proposal(False))])]),
         ]
         for tab_name, tab_tip, sections in tab_defs:
             page = QWidget()
@@ -291,7 +351,7 @@ class EngineeringProjects(QWidget):
                     b.setObjectName("ghost")
                     b.clicked.connect(fn)
                     row.addWidget(b)
-                if key not in ("report",):
+                if key not in ("report", "proposal"):
                     ed = QPushButton("Edit")
                     ed.setObjectName("ghost")
                     ed.clicked.connect(lambda _=False, k=key: self.edit_selected(k))
@@ -299,7 +359,7 @@ class EngineeringProjects(QWidget):
                     rm.setObjectName("ghost")
                     rm.setToolTip("Removed items stay in the project history" if key != "link" else "The experiment record itself is not changed")
                     rm.clicked.connect(lambda _=False, k=key: self.remove_selected(k))
-                    if key != "link":
+                    if key not in ("link", "comparison"):
                         row.addWidget(ed)
                     row.addWidget(rm)
                 pl.addLayout(row)
@@ -309,8 +369,13 @@ class EngineeringProjects(QWidget):
                 lst.currentItemChanged.connect(lambda it, _p, k=key: self._show(k, it))
                 lst.itemDoubleClicked.connect(lambda _it, k=key: self.edit_selected(k))
                 self.lists[key] = lst
+                if key == "proposal":
+                    pl.addWidget(label("The assistant can suggest requirements, decisions, assumptions, constraints and risks. They "
+                                       "stay here, outside the project, until you accept (they become project items, marked with "
+                                       "their origin) or reject them.", "faint"))
                 pl.addWidget(lst, 1)
             self.tabs.setTabToolTip(self.tabs.addTab(page, tab_name), tab_tip)
+        self.proposals_tab = self.tabs.count() - 1
         lay.addWidget(self.tabs, 1)
         return w
 
@@ -399,6 +464,13 @@ class EngineeringProjects(QWidget):
         fill("assumption", [(a["id"], f"{a['id']} · {a['text']}") for a in p.get("assumptions", [])])
         fill("risk", [(k["id"], f"{k['id']} · {k['likelihood']}/{k['impact']} · {k['status']} · {k['text']}") for k in p.get("risks", [])])
         fill("evidence", [(x["id"], f"{x['id']} · {x['kind']} · {x['text']}") for x in p.get("evidence", [])])
+        fill("comparison", [(c["id"], f"{c['id']} · {c['title']}\n    {'like for like' if c.get('comparable') else 'not like for like'} · "
+                             f"{len(c.get('changed_outputs') or [])} outputs changed") for c in p.get("comparisons", [])])
+        props = p.get("proposals", [])
+        fill("proposal", [(x["id"], f"{x['id']} · {x['status']} · {x['kind']} · "
+                           f"{(x.get('data') or {}).get('text') or (x.get('data') or {}).get('title') or ''}") for x in reversed(props)])
+        pending = sum(1 for x in props if x["status"] == "pending")
+        self.tabs.setTabText(self.proposals_tab, f"Proposals ({pending})" if pending else "Proposals")
         self.detail.setHtml(self._overview_html())
 
     def _overview_html(self) -> str:
@@ -416,7 +488,7 @@ class EngineeringProjects(QWidget):
 
     def _item(self, key: str, rid: str) -> Optional[dict]:
         p = self.project or {}
-        coll = {"link": "experiments", "report": "reports"}.get(key) or self.P.KINDS[key][0]
+        coll = {"link": "experiments", "report": "reports", "proposal": "proposals", "comparison": "comparisons"}.get(key) or self.P.KINDS[key][0]
         return next((x for x in p.get(coll, []) if x.get("id", x.get("path")) == rid), None)
 
     def _show(self, key: str, it: Optional[QListWidgetItem]) -> None:
@@ -460,6 +532,22 @@ class EngineeringProjects(QWidget):
                             "record a run from the Engineering lab with this project selected.</p>")
             self.detail.setHtml("".join(rows))
             return
+        if key == "proposal":
+            self.detail.setHtml(proposal_html(x))
+            return
+        if key == "comparison":
+            v = next(iter(self.P.verify_comparisons({"comparisons": [x]}, self.exps)), {})
+            runs = "".join(f"<li>{e(b['id'])} · {e(str(b.get('model')))} v{e(str(b.get('model_version')))}</li>" for b in x["basis"])
+            cited = [d["id"] for d in (self.project or {}).get("decisions", []) if x["id"] in (d.get("comparisons") or [])]
+            self.detail.setHtml(
+                f"<p style='color:{T.TEXT_FAINT}; margin:0;'>{x['id']} · comparison {e(x['comparison_id'][:12])} · saved "
+                f"{e(x['saved_at'][:16].replace('T', ' '))}</p><p style='font-size:11pt;'><b>{e(x['title'])}</b></p><ul>{runs}</ul>"
+                + f"<p style='color:{T.OK if v.get('reproduced') else T.ERR};'>{e(v.get('message', ''))}</p>"
+                + (f"<p style='color:{T.TEXT_SECONDARY};'>Inputs changed</p><p>{e(', '.join(x['changed_inputs']))}</p>" if x.get("changed_inputs") else "")
+                + (f"<p style='color:{T.TEXT_SECONDARY};'>Outputs changed</p><p>{e(', '.join(x['changed_outputs'][:20]))}</p>" if x.get("changed_outputs") else "")
+                + "".join(f"<p style='color:{T.WARN}; margin:2px 0;'>⚠ {e(n)}</p>" for n in x.get("notes") or [])
+                + f"<p style='color:{T.TEXT_FAINT};'>{'Cited by ' + ', '.join(cited) if cited else 'Not cited by a decision yet: record a decision and list ' + x['id'] + ' under comparisons.'}</p>")
+            return
         if key == "decision":
             self.detail.setHtml(
                 f"<p style='color:{T.TEXT_FAINT}; margin:0;'>{x['id']} · {e(x['status'])}" + (f" · supersedes {x['supersedes']}" if x.get("supersedes") else "")
@@ -468,7 +556,9 @@ class EngineeringProjects(QWidget):
                 f"<p style='color:{T.TEXT_SECONDARY};'>Rationale</p><p>{e(x['rationale'])}</p>"
                 + (f"<p style='color:{T.TEXT_SECONDARY};'>Alternatives considered</p><ul>" + "".join(f"<li>{e(a)}</li>" for a in x["alternatives"]) + "</ul>" if x.get("alternatives") else "")
                 + (f"<p style='color:{T.TEXT_FAINT};'>Requirements {e(', '.join(x['requirements']))}</p>" if x.get("requirements") else "")
-                + (f"<p style='color:{T.TEXT_FAINT};'>Experiments {e(', '.join(x['experiments']))}</p>" if x.get("experiments") else ""))
+                + (f"<p style='color:{T.TEXT_FAINT};'>Experiments {e(', '.join(x['experiments']))}</p>" if x.get("experiments") else "")
+                + (f"<p style='color:{T.TEXT_FAINT};'>Comparisons {e(', '.join(x['comparisons']))}</p>" if x.get("comparisons") else "")
+                + (f"<p style='color:{T.TEXT_FAINT};'>Accepted from assistant proposal {e(x['origin']['proposal'])}</p>" if x.get("origin") else ""))
             return
         if key == "link":
             try:
@@ -585,7 +675,8 @@ class EngineeringProjects(QWidget):
             "decision": [("title", "Title", "line", None), ("decision", "Decision", "text", None), ("rationale", "Rationale", "text", None),
                          ("alternatives", "Alternatives (one per line)", "text", None), ("status", "Status", "choice", self.P.DECISION_STATUSES),
                          ("supersedes", "Supersedes", "choice", dec_ids), ("requirements", "Requirements (ids)", "line", "R1, R2"),
-                         ("experiments", "Experiments (linked ids)", "line", "EXP-…")],
+                         ("experiments", "Experiments (linked ids)", "line", "EXP-…"),
+                         ("comparisons", "Saved comparisons (ids)", "line", "Q1")],
             "revision": [("name", "Name", "line", "e.g. Baseline, Longer burn"), ("description", "What changed", "text", None),
                          ("parameters", "Parameters (JSON)", "text", None), ("parent", "From revision", "choice", rev_ids),
                          ("make_current", "Make it the current revision", "check", True)],
@@ -600,6 +691,7 @@ class EngineeringProjects(QWidget):
         d = dict(v)
         if kind == "decision":
             d["requirements"], d["experiments"] = _ids(v["requirements"]), _ids(v["experiments"])
+            d["comparisons"] = _ids(v.get("comparisons", ""))
             d["alternatives"] = str(v["alternatives"])
             d["supersedes"] = v["supersedes"] or None
         if kind == "revision":
@@ -619,7 +711,7 @@ class EngineeringProjects(QWidget):
         pid = self.project["id"]
         vals: Dict[str, object] = dict(existing or {})
         if existing:
-            for k in ("requirements", "experiments", "supports"):
+            for k in ("requirements", "experiments", "supports", "comparisons"):
                 if isinstance(vals.get(k), list):
                     vals[k] = ", ".join(vals[k])  # type: ignore[arg-type]
             if isinstance(vals.get("alternatives"), list):
@@ -677,7 +769,61 @@ class EngineeringProjects(QWidget):
         if res.get("status") != "success":
             notify(self, "Could not compare", "warn", str(res.get("message", ""))[:240])
             return
-        self.detail.setHtml(comparison_html(res["comparison"]))
+        self.last_comparison = res["comparison"]
+        self.detail.setHtml(comparison_html(res["comparison"])
+                            + f"<p style='color:{T.TEXT_FAINT};'>Save it (Saved comparisons → Save last comparison) to cite it in a decision.</p>")
+
+    def save_comparison(self) -> None:
+        if not self.project:
+            return
+        cmp = self.last_comparison
+        if not cmp or (cmp.get("project") or {}).get("id") != self.project["id"]:
+            notify(self, "Compare first", "warn", "Compare two revisions (Revisions → Compare), then save the comparison.")
+            return
+        pid = self.project["id"]
+        self._apply(lambda rev: self.store.save_comparison(pid, cmp, expected_rev=rev), "Comparison saved")
+
+    def decide_proposal(self, accept: bool) -> None:
+        it = self.lists["proposal"].currentItem()
+        if not it or not self.project:
+            notify(self, "Select a proposal", "warn", "Choose one in the list first.")
+            return
+        x = self._item("proposal", it.data(Qt.ItemDataRole.UserRole))
+        if not x or x["status"] != "pending":
+            notify(self, "Already decided", "warn", f"{x['id'] if x else ''} was {x['status'] if x else 'not found'}.")
+            return
+        pid = self.project["id"]
+        if accept:
+            self._apply(lambda rev: self.store.accept_proposal(pid, x["id"], expected_rev=rev),
+                        f"{x['id']} accepted as a project {x['kind']}")
+            return
+        FormDialog("Reject proposal", "The proposal stays in the project history with your reason.",
+                   [("reason", "Reason (optional)", "line", None)], {},
+                   lambda v: self._apply(lambda rev: self.store.reject_proposal(pid, x["id"], str(v["reason"]), expected_rev=rev),
+                                         f"{x['id']} rejected"), self).exec()
+
+    def suggest_models(self) -> None:
+        """Models from the catalogue that could judge the selected requirement (deterministic; nothing is run)."""
+        from eng import EngError, advisor
+        p = self.project
+        if not p:
+            return
+        it = self.lists["requirement"].currentItem()
+        req = self._item("requirement", it.data(Qt.ItemDataRole.UserRole)) if it else None
+        if req is None:
+            notify(self, "Select a requirement", "warn", "Choose the requirement to find models for.")
+            return
+        try:
+            sugg = advisor.suggest_models(req["text"], req.get("acceptance"), limit=5)
+        except EngError as err:
+            notify(self, "No suggestion", "warn", str(err))
+            return
+        self.suggestion_req = req
+        self.detail.setHtml(suggestions_html(req, sugg, self.P.describe_acceptance(req.get("acceptance"))))
+
+    def _link(self, url) -> None:
+        if url.scheme() == "lab" and self.open_in_lab and self.project:
+            self.open_in_lab(url.path() or url.host(), self.project["id"], self.project.get("current_revision") or "", self.suggestion_req)
 
     def make_current(self) -> None:
         it = self.lists["revision"].currentItem()
@@ -695,6 +841,8 @@ class EngineeringProjects(QWidget):
             return
         if key == "requirement":
             self.add_requirement(x)
+        elif key == "proposal":
+            return
         elif key in self.P.KINDS:
             self.add_item(key, x)
 
@@ -708,6 +856,8 @@ class EngineeringProjects(QWidget):
         try:
             if key == "link":
                 self._apply(lambda rev: self.store.unlink_experiment(pid, rid, expected_rev=rev), f"{rid} unlinked")
+            elif key == "comparison":
+                self._apply(lambda rev: self.store.remove_comparison(pid, rid, expected_rev=rev), f"{rid} removed (kept in the history)")
             else:
                 self._apply(lambda rev: self.store.remove(pid, key, rid, expected_rev=rev), f"{rid} removed (kept in the history)")
         except EngError as e:
