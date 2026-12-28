@@ -739,6 +739,10 @@ class DropZone(QFrame):
         self._fit()
         self._style(False)
 
+    def compact_width(self) -> int:
+        """At least 150 px, and wide enough for the short note in this platform's font (Windows' is wider)."""
+        return max(150, min(200, self.note.fontMetrics().horizontalAdvance(self.EMPTY_NOTE_SHORT) + 24))
+
     def _fit(self) -> None:
         """Fit both lines to the zone's width (it narrows in compact windows); the tooltip keeps the full text."""
         room = max(40, self.width() - 22)
@@ -1075,6 +1079,10 @@ class CockpitPage(Page):
         super().resizeEvent(e)
         self._fit()
 
+    def compact_width(self) -> int:
+        """At least 150 px, and wide enough for the short note in this platform's font (Windows' is wider)."""
+        return max(150, min(200, self.note.fontMetrics().horizontalAdvance(self.EMPTY_NOTE_SHORT) + 24))
+
     def _fit(self) -> None:
         w, h = self.width(), self.height()
         compact = w < 1000 or h < 640
@@ -1082,7 +1090,7 @@ class CockpitPage(Page):
             self.compact = compact
             self.tele.setFixedWidth(210 if compact else 280)
             self.events.setFixedWidth(250 if compact else 320)
-            self.drop.setFixedWidth(150 if compact else 220)
+            self.drop.setFixedWidth(self.drop.compact_width() if compact else 220)
             self.tele.set_compact(compact)
             self.events.set_compact(compact)
             self.keys_lbl.setVisible(not compact or w >= 1000)

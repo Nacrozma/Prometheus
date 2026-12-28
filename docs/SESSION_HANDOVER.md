@@ -3,7 +3,7 @@
 ## Run and test
 * Run: `pip install -r requirements.txt` then `python -m app` (set `PROMETHEUS_HOME`/`PROMETHEUS_WORKSPACE`
   to throwaway folders when testing).
-* Tests: `python -m pytest tests -q` (953 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
+* Tests: `python -m pytest tests -q` (955 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
 * Screenshots: `xvfb-run -s "-screen 0 1600x1000x24" python tools/renaissance_screens.py docs/screenshots/renaissance [names]`.
   Cockpit: `xvfb-run -a -s "-screen 0 1920x1200x24" python tools/cockpit_screens.py docs/screenshots/prometheus-command`
   (do not run while another Prometheus instance is open: the single-instance lock makes it exit silently).
@@ -483,9 +483,13 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * Decisions: the Cockpit never owns a conversation or approvals; the orb and gestures are off by default; Interrupt
   e-stops the arm only with an open link and the setting on; telemetry never invents a value (GPU unavailable); the
   approval state uses the WORKING solar state as in the mockup; compact layout below 1000 × 640.
-* Verified locally: suite 953 passed, 2 skipped; `test_cockpit.py` 42; self-test ok; upgrade gate ok; pyflakes clean on
+* Verified locally: suite 955 passed, 2 skipped; `test_cockpit.py` 43; self-test ok; upgrade gate ok; pyflakes clean on
   new files (two pre-existing warnings in `app/ui/pages/settings.py`); all 15 screenshots inspected against the boards.
 * Not verified: Windows build of these changes (dispatch after push), real multi-monitor placement, camera gestures
   (no camera, no opencv/mediapipe here), real microphone/playback levels.
-* Next action: check `prometheus-tests` and the Windows dispatch for the cockpit commits; then the owner's review of
+* CI for `517c82d`: `prometheus-tests` 52320486193 passed; Windows 52320494333 build/install passed but `tests-windows`
+  failed 2 tests: `time.localtime` raises OSError on Windows for a negative timestamp (the event feed now shows "--:--"
+  for any timestamp the platform cannot format), and the wider Windows font elided the compact drop-zone note (the compact
+  width now follows the font). Fixed in the next commit; Windows re-dispatched.
+* Next action: check `prometheus-tests` and the Windows dispatch for the fix commit; then the owner's review of
   the Cockpit on a real Windows desktop. No release or version bump without the owner.

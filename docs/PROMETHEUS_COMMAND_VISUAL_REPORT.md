@@ -66,13 +66,16 @@ Companion's avatar overlay; the Cockpit names the approval in the caption and hi
 * The navigation was squeezed at 680 px (a pre-existing fault, made worse by the new item). It now scrolls.
 * A dropped file put a long path into the input. The reference is now kept in the drop zone and appended at send.
 * The drop-zone text was cut off in compact windows. It now fits the width, and the tooltip keeps the full text.
+* On Windows (CI run 52320494333), the compact drop-zone note was elided because the Windows font is wider. The compact
+  width now follows the platform font. In the same run, a timestamp Windows cannot format raised an error in the event feed;
+  such timestamps now show as "--:--".
 * Settings rows clipped their wrapped descriptions. They now grow to fit the text.
 * Notifications had their arguments in the wrong order, so toasts read "Reminder · accent".
 * Markdown in the latest reply. Bold, lists and headings are now stripped, and `2 * 3` is kept.
 
 ## Behaviour verified (tests)
 
-`tests/test_cockpit.py`: 42 tests. One of them drives the **real window in a subprocess** and makes 27 checks:
+`tests/test_cockpit.py`: 43 tests. One of them drives the **real window in a subprocess** and makes 27 checks:
 * the nav item sits after Home, and the Ctrl+N shortcuts are unchanged;
 * telemetry runs only while the Cockpit is shown;
 * a real approval card shows as the approval state, and Interrupt denies it and stops the worker;
@@ -96,7 +99,7 @@ Service tests cover:
 * the gesture hold detector and camera thread cleanup with fakes;
 * consent gating.
 
-Full suite: **953 passed, 2 skipped** (Linux). Desktop self-test: ok. Upgrade gate (same code): ok.
+Full suite: **955 passed, 2 skipped** (Linux). Desktop self-test: ok. Upgrade gate (same code): ok.
 
 ## Performance (Linux build machine, offscreen)
 

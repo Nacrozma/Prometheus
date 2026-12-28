@@ -56,7 +56,7 @@ class FakePs:
 
 class Clock:
     def __init__(self):
-        self.t = 100.0
+        self.t = 1_798_000_000.0                         # a real time: Windows cannot format negative timestamps
 
     def __call__(self):
         return self.t
@@ -231,6 +231,16 @@ class Feed(unittest.TestCase):
         f.add("tool", "too old", at=clock.t - 999)        # full, and older than everything kept
         self.assertEqual(len(f.events), 3)
         self.assertNotIn("too old", [e["text"] for e in f.items()])
+
+    def test_timestamps_the_platform_cannot_format_do_not_break_the_feed(self):
+        f = C.EventFeed()
+        ev = f.add("system", "far future", at=1e20)          # out of range on every platform
+        self.assertEqual(ev["time"], "--:--")
+        with mock.patch.object(C.time, "localtime", side_effect=OSError(22, "Invalid argument")):  # Windows, negative
+            ev = f.add("system", "before 1970", at=-20.0)
+        self.assertEqual(ev["time"], "--:--")
+        self.assertEqual(len(f.events), 2)
+        self.assertEqual(C.clock_text(1_798_000_000.0), time.strftime("%H:%M", time.localtime(1_798_000_000.0)))
 
     def test_filters_and_unknown_kind(self):
         f = C.EventFeed()
@@ -585,11 +595,14 @@ class DropZoneWidget(unittest.TestCase):
         from app.ui.pages.cockpit import DropZone
 
         d = DropZone()
-        d.setFixedWidth(150)
+        d.setFixedWidth(d.compact_width())
         d.show()
         fm = d.note.fontMetrics()
+        room = d.width() - 22
+        # the full note does not fit a compact zone in any common font; the short one always does
+        self.assertGreater(fm.horizontalAdvance(DropZone.EMPTY_NOTE), room)
         self.assertEqual(d.note.text(), DropZone.EMPTY_NOTE_SHORT)
-        self.assertLessEqual(fm.horizontalAdvance(d.note.text()), 150 - 22)
+        self.assertLessEqual(fm.horizontalAdvance(d.note.text()), room)
         p = os.path.join(tempfile.mkdtemp(), "a_very_long_file_name_for_the_bracket_revision_three.step")
         open(p, "w").write("x")
         d.show_ref(C.reference_for(p))

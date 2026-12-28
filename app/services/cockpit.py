@@ -80,6 +80,15 @@ FILTERS = ("all", "tools", "approvals", "system")
 MAX_EVENTS = 200
 
 
+def clock_text(at: float) -> str:
+    """HH:MM for a timestamp, or "--:--" for one the platform cannot convert (Windows refuses negative and very
+    large values; an audit entry may carry either)."""
+    try:
+        return time.strftime("%H:%M", time.localtime(at))
+    except (OSError, OverflowError, ValueError):
+        return "--:--"
+
+
 class EventFeed:
     """What happened in this session, newest first, bounded. Listeners are called with each new event."""
 
@@ -104,7 +113,7 @@ class EventFeed:
             ev = last
         else:
             ev = {"kind": kind, "label": label, "tone": tone, "group": group, "text": text, "detail": str(detail)[:300],
-                  "at": when, "time": time.strftime("%H:%M", time.localtime(when)), "count": 1}
+                  "at": when, "time": clock_text(when), "count": 1}
             i = 0
             while i < len(self.events) and self.events[i]["at"] > when:
                 i += 1

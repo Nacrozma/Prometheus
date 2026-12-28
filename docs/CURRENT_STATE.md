@@ -133,7 +133,7 @@ published. **No bench (HIL) or physical test has been performed; the arm is not 
   Cockpit is shown, CAMERA ON pill; open palm held 1 s = Interrupt; needs opencv-python + mediapipe (not dependencies,
   not installed here: the setting says so and stays disabled).
 * Settings → Cockpit. New settings keys `cockpit_*` (defaults keep old behaviour).
-* Tests: `tests/test_cockpit.py` (42, one drives the real window); suite 953 passed, 2 skipped; self-test ok; upgrade gate
+* Tests: `tests/test_cockpit.py` (43, one drives the real window); suite 955 passed, 2 skipped; self-test ok; upgrade gate
   ok. Screenshots `screenshots/prometheus-command/` (15). Not verified: Windows build of these changes (dispatched after
   push), real monitors, camera, microphone.
 
