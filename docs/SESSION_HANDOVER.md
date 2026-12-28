@@ -497,5 +497,7 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   the Windows runner falls back to a "Sans Serif" about twice as wide as Segoe UI (253 px for the short note), so the
   code correctly elided it. The test now checks font-independent rules (shown text always fits, short note chosen when
   the full one does not fit, whole when it fits). How the note looks in Segoe UI on a real Windows desktop is not verified.
-* Next action: check `prometheus-tests` and the Windows dispatch for the fix commit; then the owner's review of
+* **CI green on `44376df`:** Windows `prometheus-desktop` 52323948930 passed (build, self-test, install, upgrade gate,
+  uninstall, tests-windows); `prometheus-tests` 52323951112 passed (tests-linux, firmware-avr).
+* Next action: the owner's review of
   the Cockpit on a real Windows desktop. No release or version bump without the owner.

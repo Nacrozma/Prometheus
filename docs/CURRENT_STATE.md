@@ -134,8 +134,10 @@ published. **No bench (HIL) or physical test has been performed; the arm is not 
   not installed here: the setting says so and stays disabled).
 * Settings → Cockpit. New settings keys `cockpit_*` (defaults keep old behaviour).
 * Tests: `tests/test_cockpit.py` (43, one drives the real window); suite 955 passed, 2 skipped; self-test ok; upgrade gate
-  ok. Screenshots `screenshots/prometheus-command/` (15). Not verified: Windows build of these changes (dispatched after
-  push), real monitors, camera, microphone.
+  ok. Screenshots `screenshots/prometheus-command/` (15). CI green on `44376df`: Windows run 52323948930 (build, install,
+  upgrade gate, uninstall, Windows tests) and `prometheus-tests` 52323951112. The Windows test run found two real faults
+  (timestamps Windows cannot format; text fitting with a wider font), fixed in `17b99b4`/`1171abb`/`44376df`.
+  Not verified: a physical Windows desktop (Segoe UI text, real monitors), camera, microphone.
 
 **2.7.0 (2026-12-03), [published](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0)** on the
 owner's instruction ("Release them ALL") after every Windows check passed (run 47165206049, commit `06bc587`): Stellar

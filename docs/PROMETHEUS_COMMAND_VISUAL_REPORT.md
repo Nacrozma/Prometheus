@@ -99,7 +99,8 @@ Service tests cover:
 * the gesture hold detector and camera thread cleanup with fakes;
 * consent gating.
 
-Full suite: **955 passed, 2 skipped** (Linux). Desktop self-test: ok. Upgrade gate (same code): ok.
+Full suite: **955 passed, 2 skipped** (Linux). Windows CI run 52323948930 (commit `44376df`): build, self-test, install,
+upgrade gate, uninstall and the Windows test suite passed. Desktop self-test: ok. Upgrade gate (same code): ok.
 
 ## Performance (Linux build machine, offscreen)
 
@@ -118,8 +119,6 @@ The GL frame time was not measured separately: the shader sun is the existing `S
 
 ## Not verified
 
-* The Windows build of these changes: the workflow is dispatched after the push, and its result is recorded in
-  `CURRENT_STATE.md`.
 * A physical Windows desktop, including real multi-monitor orb placement. The placement logic is unit-tested with
   synthetic screen geometry, not on real monitors.
 * Hand gestures with a real camera. opencv-python and mediapipe are not installed here and no camera is present.
