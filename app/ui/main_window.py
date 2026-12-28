@@ -33,6 +33,7 @@ from ..services.conversations import ConversationStore
 from . import icons
 from . import theme as T
 from .pages.arm import ArmPage
+from .pages.cockpit import CockpitPage
 from .pages.companion import CompanionPage
 from .pages.engineering import EngineeringPage
 from .pages.forge import ForgePage
@@ -52,7 +53,7 @@ REMINDER_POLL_MS = 15_000
 
 #: The sections, in groups. Names are stable identifiers (settings, tests and the palette use them).
 NAV: List[Tuple[str, List[Tuple[str, str]]]] = [
-    ("Overview", [("Home", "home")]),
+    ("Overview", [("Home", "home"), ("Cockpit", "cockpit")]),
     ("Conversation", [("Companion", "chat"), ("ORBIT", "orbit")]),
     ("Knowledge", [("Memory", "memory"), ("Obsidian", "obsidian")]),
     ("Creation", [("Engineering", "engineering"), ("Forge", "forge"), ("Workspace", "workspace")]),
@@ -249,6 +250,22 @@ class NavBar(QWidget):
         top.addWidget(self.brand, 1)
         lay.addLayout(top)
         lay.addSpacing(10)
+        # the sections scroll when the window is too short for all of them (instead of squeezing the text)
+        from PyQt6.QtWidgets import QScrollArea
+
+        self.scroll = QScrollArea()
+        self.scroll.setObjectName("navScroll")
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setStyleSheet("QScrollArea#navScroll, QScrollArea#navScroll > QWidget > QWidget { background: transparent; }")
+        host = QWidget()
+        items_lay = QVBoxLayout(host)
+        items_lay.setContentsMargins(0, 0, 0, 0)
+        items_lay.setSpacing(2)
+        self.scroll.setWidget(host)
+        lay.addWidget(self.scroll, 1)
+        outer, lay = lay, items_lay
         self.group = QButtonGroup(self)
         self.group.setExclusive(True)
         for gname, items in NAV:
@@ -273,6 +290,7 @@ class NavBar(QWidget):
                 self.buttons[name] = b
                 lay.addWidget(b)
         lay.addStretch(1)
+        lay = outer
         self.hint = label("Ctrl+K search · Esc stop", "faint", wrap=False)
         lay.addWidget(self.hint)
         self.toggle = QToolButton()
@@ -301,6 +319,8 @@ class NavBar(QWidget):
         b = self.buttons.get(name)
         if b is not None and not b.isChecked():
             b.setChecked(True)
+        if b is not None:
+            self.scroll.ensureWidgetVisible(b, 0, 8)
 
 
 class MainWindow(QMainWindow):
@@ -341,6 +361,10 @@ class MainWindow(QMainWindow):
             "Trust & safety": TrustPage(core, settings),
             "Settings": SettingsPage(core, settings, creds, platform, paths),
         }
+        # the Cockpit is added last so the Ctrl+1…9 section shortcuts keep their places
+        self.cockpit = CockpitPage(core, settings, self.conversations, self.companion, paths.data_dir, arm_page=self.pages["Robot arm"],
+                                   notifications=self.notifications, open_item=self.open_spatial_item, go=self.go)
+        self.pages["Cockpit"] = self.cockpit
         self.settings_page: SettingsPage = self.pages["Settings"]  # type: ignore[assignment]
         self.settings_page.attach_speech(self.speech)
 
@@ -383,6 +407,18 @@ class MainWindow(QMainWindow):
         self.companion.state_changed.connect(self._state)
         self.companion.busy_changed.connect(lambda b: self.sb_busy.setText("Working…" if b else ""))
         self._state("IDLE")
+        self._setup_orb()
+        self._gesture_cam = None
+        from PyQt6.QtCore import QObject, pyqtSignal
+
+        class _GestureBridge(QObject):
+            event = pyqtSignal(str, str)          # crosses from the camera thread to the window's thread
+
+        self._gesture_bridge = _GestureBridge(self)
+        self._gesture_bridge.event.connect(self._gesture_event)
+        app = QApplication.instance()
+        if app is not None:
+            app.applicationStateChanged.connect(lambda _s: self._sync_orb())
         self._update_provider()
 
         # settings → behaviour
@@ -431,7 +467,7 @@ class MainWindow(QMainWindow):
         if isinstance(geo, list) and len(geo) == 4 and all(isinstance(v, int) for v in geo) and geo[2] >= 800 and geo[3] >= 500:
             self.setGeometry(*geo)
         last = LEGACY_SECTIONS.get(settings.get("last_section"), settings.get("last_section"))
-        start = last if last in self.pages else "Home"
+        start = "Cockpit" if settings.get("cockpit_open_at_start") else last if last in self.pages else "Home"
         self.go(start)
 
     # ----- launch -----
@@ -497,8 +533,21 @@ class MainWindow(QMainWindow):
         search.setCursor(Qt.CursorShape.PointingHandCursor)
         search.clicked.connect(self.open_palette)
         lay.addWidget(search)
+        self.camera_pill = label("●  CAMERA ON · gestures", "pill", wrap=False)
+        self.camera_pill.setStyleSheet("background: rgba(255,107,94,0.14); color: #FF9A90; border: 1px solid rgba(255,107,94,0.4); font-weight: 600;")
+        self.camera_pill.setToolTip("The camera is on for hand gestures. Frames stay on this computer and are not kept. Settings → Cockpit turns it off.")
+        self.camera_pill.setAccessibleName("Camera on for hand gestures")
+        self.camera_pill.hide()
+        lay.addWidget(self.camera_pill)
         self.route_pill = label("", "pill", wrap=False)
         lay.addWidget(self.route_pill)
+        self.orb_btn = QPushButton("Floating orb")
+        self.orb_btn.setCheckable(True)
+        self.orb_btn.setChecked(bool(self.settings.get("cockpit_orb")))
+        self.orb_btn.setAccessibleName("Floating orb: show a small always-on-top sun when you switch to another app")
+        self.orb_btn.setToolTip("A small always-on-top sun that shows the real state while you are in other apps. Click it to come back.")
+        self.orb_btn.toggled.connect(self._orb_toggled)
+        lay.addWidget(self.orb_btn)
         self.auto_pill = label("AUTO-APPROVE ON", "pill", wrap=False)
         self.auto_pill.setStyleSheet(T.pill_style("err"))
         self.auto_pill.setToolTip("Tools with real-world effects run without asking. Turn it off in Settings.")
@@ -561,6 +610,8 @@ class MainWindow(QMainWindow):
         name = LEGACY_SECTIONS.get(name, name)
         if name not in self.pages:
             return
+        if hasattr(self, "_gesture_bridge"):
+            QTimer.singleShot(0, self._sync_gestures)
         if name != "ORBIT" and getattr(self, "orbit", None) is not None and self.orbit.immersive:
             self.orbit.set_immersive(False)
         page = self.pages[name]
@@ -587,6 +638,9 @@ class MainWindow(QMainWindow):
             ("Plan this conversation in ORBIT", self.plan_in_orbit, "command"),
             ("New ORBIT session", lambda: (self.go("ORBIT"), self.orbit.new_session()), "command"),
             ("Stop current request", self.companion.stop, "command"),
+            ("Open the Cockpit", lambda: self.go("Cockpit"), "command"),
+            ("Interrupt everything (reply, tools, speech, arm E-STOP)", self.cockpit.interrupt, "command"),
+            ("Show or hide the floating orb", lambda: self.orb_btn.toggle(), "command"),
             ("Reconnect providers", self._reconnect, "command"),
             ("Toggle navigation", lambda: self.nav.set_collapsed(not self.nav.collapsed, notify=True), "command"),
             ("Quit Prometheus", self.quit, "command"),
@@ -618,6 +672,9 @@ class MainWindow(QMainWindow):
 
     # ----- ORBIT -----
     def _orbit_talk(self) -> None:
+        if self.current_section() == "Cockpit":
+            self.cockpit.toggle_talk()                 # in the Cockpit, Ctrl+Shift+Space talks there
+            return
         self.go("ORBIT")
         self.orbit.talk_shortcut()
 
@@ -683,6 +740,17 @@ class MainWindow(QMainWindow):
         home = self.pages.get("Home")
         if hasattr(home, "set_reduced_motion"):
             home.set_reduced_motion(reduced)
+        self.cockpit.set_reduced_motion(reduced)
+        self.cockpit.set_telemetry_rate(self.settings.get("cockpit_telemetry") == "slow")
+        if getattr(self, "orb", None) is not None:
+            self.orb.set_reduced_motion(reduced)
+            if self.orb_btn.isChecked() != bool(self.settings.get("cockpit_orb")):
+                self.orb_btn.blockSignals(True)
+                self.orb_btn.setChecked(bool(self.settings.get("cockpit_orb")))
+                self.orb_btn.blockSignals(False)
+            self._sync_orb()
+        if hasattr(self, "_gesture_bridge"):
+            self._sync_gestures()
         self._update_provider()
 
     def _restart_needed(self) -> None:
@@ -711,17 +779,118 @@ class MainWindow(QMainWindow):
     def changeEvent(self, e: QEvent) -> None:
         if e.type() == QEvent.Type.WindowStateChange:
             self.companion.pause_animation(self.isMinimized())
+            self._sync_orb()
+            if hasattr(self, "_gesture_bridge"):
+                self._sync_gestures()
         elif e.type() == QEvent.Type.ActivationChange:
             self.companion.set_window_active(self.isActiveWindow())
+            self._sync_orb()
         super().changeEvent(e)
 
     def hideEvent(self, e) -> None:
         self.companion.pause_animation(True)
         super().hideEvent(e)
+        self._sync_orb()
+        if hasattr(self, "_gesture_bridge"):
+            self._sync_gestures()
 
     def showEvent(self, e) -> None:
         self.companion.pause_animation(False)
         super().showEvent(e)
+        self._sync_orb()
+
+    # ----- the floating orb -----
+    def _setup_orb(self) -> None:
+        from .orb_window import FloatingOrb
+
+        self.orb = FloatingOrb(self.settings)
+        self.orb.open_cockpit.connect(lambda: (self.show_and_raise(), self.go("Cockpit")))
+        self.orb.talk.connect(lambda: (self.show_and_raise(), self.go("Cockpit"), self.cockpit.toggle_talk()))
+        self.orb.interrupt.connect(self.cockpit.interrupt)
+        self.orb.hide_requested.connect(lambda: self.orb_btn.setChecked(False))
+        self.settings_page.cockpit.reset_orb.connect(self.orb.place)
+        self.cockpit.state_changed.connect(self._orb_state)
+        self.companion.approval.connect(lambda *_a: self._orb_state(self.cockpit.cstate))
+        self.companion.audio_level.connect(self.orb.set_level)
+        self.orb.set_reduced_motion(bool(self.settings.get("reduced_motion")))
+        self._orb_state(self.cockpit.cstate)
+
+    def _orb_state(self, state: str) -> None:
+        if getattr(self, "orb", None) is not None:
+            self.orb.set_state(state, 1 if self.companion.approval_waiting() else 0)
+
+    def _orb_toggled(self, on: bool) -> None:
+        self.settings.set("cockpit_orb", on)
+        if on:
+            self.orb.place()
+            self.notify("Floating orb on", "ok", "It appears when you switch to another app; click it to come back.", "Cockpit")
+        self._sync_orb()
+
+    def _sync_orb(self) -> None:
+        orb = getattr(self, "orb", None)
+        if orb is None:
+            return
+        from .orb_window import application_active, orb_should_show
+
+        # "in front": one of Prometheus's own windows is the active one (the orb never takes focus)
+        show = orb_should_show(bool(self.settings.get("cockpit_orb")) and not self._quitting,
+                               application_active() or self.isActiveWindow(), self.isVisible(), self.isMinimized())
+        if show and not orb.isVisible():
+            orb.show()
+        elif not show and orb.isVisible():
+            orb.hide()
+
+    # ----- hand gestures (experimental) -----
+    def _sync_gestures(self) -> None:
+        """The camera runs only while gestures are on (with consent), the Cockpit is on screen and the window
+        is not minimised or hidden. Anything else closes it."""
+        from ..services import gestures
+
+        want = (bool(self.settings.get("cockpit_gestures")) and bool(self.settings.get("cockpit_gesture_consent"))
+                and self.current_section() == "Cockpit" and self.isVisible() and not self.isMinimized() and not self._quitting)
+        if want and gestures.availability()[0]:
+            if self._gesture_cam is None:
+                self._gesture_cam = gestures.GestureCamera(lambda name, detail: self._gesture_bridge.event.emit(name, detail))
+                self._gesture_cam.start()
+        elif self._gesture_cam is not None:
+            cam, self._gesture_cam = self._gesture_cam, None
+            cam.stop()
+            self.camera_pill.hide()
+
+    def _gesture_event(self, name: str, detail: str) -> None:
+        if name == "camera_on":
+            self.camera_pill.show()
+        elif name == "camera_off":
+            self.camera_pill.hide()
+        elif name == "interrupt":
+            self.cockpit.feed.add("you", "Gesture: open hand held for one second")
+            self.cockpit.interrupt()
+        elif name == "error":
+            self.camera_pill.hide()
+            self._gesture_cam = None
+            self.cockpit.feed.add("error", f"Gestures stopped: {detail}")
+            self.notify("Hand gestures stopped", "warn", detail, "Cockpit")
+
+    def open_spatial_item(self, item: dict) -> None:
+        """Double-click on the Cockpit's spatial workspace: open the item in its own section."""
+        kind, iid = item.get("kind"), item.get("id", "")
+        if kind == "conversation":
+            self.go("Companion")
+            self.companion.open_conversation(iid)
+        elif kind in ("project", "experiment"):
+            self.go("Engineering")
+            page = self.pages["Engineering"]
+            if kind == "project" and hasattr(page, "projects"):
+                page.mode.button(2).setChecked(True)
+                page._mode(2)
+                page.projects._select(iid)
+        elif kind == "reminder":
+            self.go("Reminders & tasks")
+        elif kind == "memory":
+            self.go("Memory")
+            page = self.pages["Memory"]
+            if hasattr(page, "show_query"):
+                page.show_query(str(item.get("text", ""))[:60])
 
     def closeEvent(self, e: QCloseEvent) -> None:
         if not self._quitting and self.tray is not None and self.settings.get("close_to_tray"):
@@ -739,6 +908,13 @@ class MainWindow(QMainWindow):
 
     def _shutdown(self) -> None:
         self.reminder_timer.stop()
+        self._quitting = True
+        if getattr(self, "_gesture_cam", None) is not None:
+            self._gesture_cam.stop()
+            self._gesture_cam = None
+        if getattr(self, "orb", None) is not None:
+            self.orb.hide()
+            self.orb.close()
         try:
             g = self.geometry()
             self.settings.set("window_geometry", [g.x(), g.y(), g.width(), g.height()])

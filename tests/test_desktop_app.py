@@ -555,8 +555,8 @@ class TestWindowSmoke(unittest.TestCase):
         line = next((l for l in r.stdout.splitlines() if l.startswith("RESULT")), None)
         self.assertIsNotNone(line, f"no result; exit {r.returncode}\n{r.stdout[-2000:]}\n{r.stderr[-3000:]}")
         out = json.loads(line[6:])
-        # the 11 original sections are all still there, plus Home (Renaissance)
-        self.assertEqual(set(out["pages"]), {"Home", "Companion", "ORBIT", "Memory", "Engineering", "Forge", "Workspace", "Reminders & tasks", "Obsidian", "Robot arm", "Reflection", "Trust & safety", "Settings"})
+        # the 11 original sections are all still there, plus Home (Renaissance) and the Cockpit
+        self.assertEqual(set(out["pages"]), {"Home", "Cockpit", "Companion", "ORBIT", "Memory", "Engineering", "Forge", "Workspace", "Reminders & tasks", "Obsidian", "Robot arm", "Reflection", "Trust & safety", "Settings"})
         self.assertEqual(out["errors"], [])
         self.assertTrue(out["card"])
         self.assertTrue(out["denied_passed"])

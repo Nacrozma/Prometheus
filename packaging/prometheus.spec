@@ -16,6 +16,10 @@ CORE_MODULES = [
     "eng.machine", "eng.optimize", "eng.atmosphere", "eng.compressible", "eng.propulsion", "eng.trajectory", "eng.control",
     "eng.uncertainty", "eng.experiments", "eng.plots", "eng.report", "eng.registry", "eng.metadata", "eng.units", "eng.projects", "eng.compare", "eng.studies", "eng.advisor",
     "eng.firmware_native", "eng.arm_validation", "app.services.arm_link",
+    # the Cockpit (imported by the window; the orb, settings and gestures lazily). cv2/mediapipe are NOT bundled:
+    # gestures say they are unavailable without them
+    "app.services.cockpit", "app.services.telemetry", "app.services.gestures", "app.ui.pages.cockpit", "app.ui.orb_window",
+    "app.ui.cockpit_settings", "psutil",
     # pyserial: the Robot arm → Controller link lists and opens serial ports (P5); pure Python, ~100 KB
     "serial", "serial.tools", "serial.tools.list_ports", "serial.tools.list_ports_windows", "serial.serialwin32",
     "PyQt6.QtSvg", "PyQt6.QtSvgWidgets",

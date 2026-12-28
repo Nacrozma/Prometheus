@@ -252,6 +252,14 @@ class CompanionPage(Page):
     margins = (20, 14, 20, 12)
     state_changed = pyqtSignal(str)
     busy_changed = pyqtSignal(bool)
+    #: for the Cockpit (and anything else that follows the conversation): what happened, as it happens
+    activity = pyqtSignal(str, str)          # kind, text: "you", "companion", "error", "system"
+    tool_started = pyqtSignal(str)           # tool name, when the tool loop starts running it
+    tool_result = pyqtSignal(str, str)       # tool, status
+    approval = pyqtSignal(str, str)          # "waiting" | "approved" | "denied", tool
+    reply_text = pyqtSignal(str)             # the reply so far (raw markdown), then the final reply
+    transcribed = pyqtSignal(str)            # a voice transcript was put in the box
+    audio_level = pyqtSignal(float)          # the real microphone or playback level, 0..1
 
     def __init__(self, core, settings, conversations=None, parent=None, speech=None):
         super().__init__(core, parent)
@@ -802,6 +810,7 @@ class CompanionPage(Page):
         self.add("You", text)
         self.messages.append({"role": "user", "content": text})
         self._save()
+        self.activity.emit("you", f"You asked: {text}")
         self._start()
 
     def regenerate(self) -> None:
@@ -847,10 +856,13 @@ class CompanionPage(Page):
     def _status(self, text: str, _colour: str = "") -> None:
         t = (text or "").strip()
         if t.startswith("ADAPTING SYSTEM LOGIC:"):
-            self.set_state(tool_state(t.split(":", 1)[1].strip()))
+            tool = t.split(":", 1)[1].strip()
+            self.tool_started.emit(tool)
+            self.set_state(tool_state(tool))
         if t.startswith("CORE ERROR:"):
             self.last_error = t.split(":", 1)[1].strip()
             self.add("System", f"Something went wrong: {self.last_error}", T.ERR)
+            self.activity.emit("error", self.last_error)
             self.entries[-1] = self.entries[-1].replace("</div>", f' &nbsp;<a href="retry:" style="color:{T.ACCENT};">Retry</a></div>', 1)
             self._render()
             self.set_state("ERROR")
@@ -859,6 +871,7 @@ class CompanionPage(Page):
         self.state_lbl.setText(calm_status(t)[:60] if not t.startswith("CORE ERROR") else "Something went wrong")
 
     def _delta(self, raw: str) -> None:
+        self.reply_text.emit(raw)
         entry = self._entry("Prometheus", self._md(raw), T.ACCENT)
         if self.streaming is None:
             self.entries.append(entry)
@@ -876,6 +889,9 @@ class CompanionPage(Page):
         self.entries[idx] = self._entry("Prometheus", self._md(text), T.ACCENT, self._actions(idx, False))
         self.streaming = None
         self._render()
+        self.reply_text.emit(text)
+        if text.strip():
+            self.activity.emit("companion", f"Reply finished · {len(text.split())} words")
         if self.tts.enabled and not self.spoke and text.strip():
             self._speech_mine = self.tts.speak(text) or self._speech_mine
 
@@ -913,6 +929,7 @@ class CompanionPage(Page):
         colour = T.OK if status == "success" else T.WARN if status in ("refused", "denied", "cancelled") else T.ERR if status in ("error", "execution_error") else T.TEXT_SECONDARY
         word = {"success": "done", "refused": "refused", "denied": "denied", "cancelled": "cancelled", "error": "failed", "execution_error": "failed"}.get(status, status or "done")
         self.add("Tool", f"{tool} — {word}", colour)
+        self.tool_result.emit(tool, status)
 
     def _confirm(self, tool: str, args_json: str) -> None:
         m = self.conv.get("mission")
@@ -937,6 +954,7 @@ class CompanionPage(Page):
         self.card = ApprovalCard(tool, args_json, workspace=self.core.paths()["workspace"], reason=reason)
         self.card.answered.connect(lambda ok, t=tool: self._answer(t, ok))
         self.card_slot.addWidget(self.card)
+        self.approval.emit("waiting", tool)
         self.window().activateWindow()
 
     def _answer(self, tool: str, approved: bool) -> None:
@@ -944,6 +962,7 @@ class CompanionPage(Page):
         if self.worker is not None:
             self.worker.provide_confirmation(approved)
         self.add("System", f"You {'approved' if approved else 'denied'} {tool}.", T.OK if approved else T.ERR)
+        self.approval.emit("approved" if approved else "denied", tool)
         self.set_state(tool_state(tool) if approved else "THINKING")
 
     def _clear_card(self) -> None:
@@ -1068,13 +1087,38 @@ class CompanionPage(Page):
         if text.strip():
             self.input.setText(text.strip())
             self.input.setFocus()
+            self.transcribed.emit(text.strip())
         self.set_state("IDLE")
 
     def _audio_level(self, level: float) -> None:
+        self.audio_level.emit(float(level))
         if self.orb is not None:
             self.orb.set_audio_level(level)
         if self.glyph is not None:
             self.glyph.set_audio_level(level)
+
+    # ----- used by the Cockpit -----
+    def approval_waiting(self) -> bool:
+        return self.card is not None
+
+    def mic_available(self) -> bool:
+        return self.mic.isEnabled()
+
+    def listening(self) -> bool:
+        return self.mic.isChecked()
+
+    def set_listening(self, on: bool) -> None:
+        if self.mic.isEnabled() and self.mic.isChecked() != on:
+            self.mic.setChecked(on)
+
+    def interrupt(self) -> bool:
+        """Stop everything this conversation is doing: the reply and its tool loop (a pending approval is
+        denied), speech, and the microphone. Returns whether anything was running."""
+        was = self.busy() or bool(self._speech_mine) or self.mic.isChecked()
+        if self.mic.isChecked():
+            self.mic.setChecked(False)
+        self.stop()
+        return was
 
     def shutdown(self) -> None:
         if self.busy():

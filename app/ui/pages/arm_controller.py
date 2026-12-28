@@ -435,6 +435,23 @@ class ControllerView(QWidget):
                 return
             self._run("connect", target)
 
+    def link_status(self) -> dict:
+        """For the Cockpit's telemetry: the link as the controller last reported it (read only)."""
+        if self.worker is None:
+            return {"connected": False}
+        snap = self.worker.snapshot()
+        sev = snap.get("severity", "neutral")
+        return {"connected": bool(snap.get("connected")), "label": snap.get("label", ""), "target": "simulated controller" if snap.get("simulated") else str(snap.get("target", "")),
+                "tone": SEVERITY_TONE.get(sev, "neutral"), "simulated": bool(snap.get("simulated"))}
+
+    def estop_if_connected(self) -> Optional[dict]:
+        """The Cockpit's Interrupt: E-STOP when a link is open; nothing (None) when there is no link."""
+        if self.worker is None or not self.worker.snapshot().get("connected"):
+            return None
+        res = self.worker.estop()
+        self._tick(force=True)
+        return res
+
     def _estop(self) -> None:
         w = self._ensure_worker()
         res = w.estop()

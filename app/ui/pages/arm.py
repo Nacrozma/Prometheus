@@ -199,6 +199,8 @@ class ArmPage(Page):
         self.views.addWidget(split)
         from .arm_controller import ControllerView
 
+        self.link_listeners: list = []          # the Cockpit follows the link state (text, tone)
+        self._last_link = ""
         self.controller = ControllerView(core)
         self.controller.on_state = self._link_state
         self.views.addWidget(self.controller)
@@ -212,6 +214,16 @@ class ArmPage(Page):
     def _link_state(self, text: str, tone: str) -> None:
         self.link_pill.setText(text.upper())
         self.link_pill.setStyleSheet(T.pill_style(tone))
+        if text != self._last_link:
+            self._last_link = text
+            for fn in list(self.link_listeners):
+                fn(text, tone)
+
+    def link_status(self) -> dict:
+        return self.controller.link_status()
+
+    def estop_if_connected(self):
+        return self.controller.estop_if_connected()
 
     def shutdown(self) -> None:
         """Disarm and close the controller link (called when the window closes)."""

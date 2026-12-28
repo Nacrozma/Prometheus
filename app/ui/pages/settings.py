@@ -186,6 +186,16 @@ class SettingsPage(Page):
         ap.body.addWidget(replay, 0, Qt.AlignmentFlag.AlignLeft)
         ap.body.addWidget(label("Reduce motion is under Desktop. Home sections are chosen with Customize on Home. Conversation and context panels are toggled in the Companion and remembered.", "faint"))
         add('Appearance', 'sun', 'How Prometheus looks and how much it moves.', ap)
+
+        # ---- cockpit ----
+        from ..cockpit_settings import CockpitSettings
+
+        ck = Card("")
+        self.cockpit = CockpitSettings(settings)
+        self.cockpit.changed.connect(lambda _k: self.behaviour_changed.emit())
+        self.cockpit.reset_orb.connect(self.behaviour_changed.emit)
+        ck.body.addWidget(self.cockpit)
+        add('Cockpit', 'cockpit', 'The Cockpit screen, the floating orb, what Interrupt does, and experimental hand gestures.', ck)
         add('Privacy & autonomy', 'shield', 'How much Prometheus may do without asking you.', au)
 
         # ---- voice ----
@@ -255,6 +265,13 @@ class SettingsPage(Page):
         if cool:
             text += " · Cooling down: " + ", ".join(f"{k} ({int(v)} s)" for k, v in cool.items())
         self.router_lbl.setText(text)
+
+    def show_section(self, name: str) -> bool:
+        for i in range(self.rail.count()):
+            if self.rail.item(i).text() == name:
+                self.rail.setCurrentRow(i)
+                return True
+        return False
 
     def _test(self) -> None:
         from ...services import providers

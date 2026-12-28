@@ -65,6 +65,15 @@ DEFAULTS: Dict[str, Any] = {
     "orbit_intro_seen": False,
     #: ORBIT: the last session, reopened when you return.
     "orbit_session": "",
+    #: Cockpit (Overview → Cockpit; Settings → Cockpit)
+    "cockpit_open_at_start": False,
+    #: the floating orb is off until you turn it on: an always-on-top window is never opened unasked
+    "cockpit_orb": False,
+    "cockpit_orb_pos": {},          # {"screen", "dx", "dy"}: relative to the screen it was on
+    "cockpit_telemetry": "normal",  # "normal" or "slow" (five times less often)
+    "cockpit_interrupt_estop": True,
+    "cockpit_gestures": False,      # experimental; needs opencv-python and mediapipe, and consent
+    "cockpit_gesture_consent": False,
 }
 
 TYPES = {k: type(v) for k, v in DEFAULTS.items()}
