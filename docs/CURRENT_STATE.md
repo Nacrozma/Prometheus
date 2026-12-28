@@ -1,7 +1,7 @@
 # Prometheus: current state
 
-**Updated:** 2026-12-13 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.7.0
-(published under the owner's standing release authorisation once every Windows check passes) · Atlas (`atlas/`) is a separate product with its own state file (ATLAS 1.1.0 published 2026-12-05; its state: `atlas/docs/project/CURRENT_STATE.md`).
+**Updated:** 2026-12-28 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.7.0
+(published under the owner's standing release authorisation once every Windows check passes) · Atlas (`atlas/`) is a separate product with its own state file (ATLAS 1.2.0 published 2026-12-28; its state: `atlas/docs/project/CURRENT_STATE.md`).
 
 **Next generation (2026-12-13):** baseline audit `NEXT_GENERATION_AUDIT.md`. **P0 (foundations) implemented**, no
 version bump and nothing published:
@@ -19,6 +19,17 @@ version bump and nothing published:
   The prompt opens with a "PROMETHEUS" line: ATLAS's sibling integration test recognises Prometheus's prompt by it (the
   first P0 version dropped it and broke that test; fixed in `e65b36b`).
 * **ATLAS** (separate product): A0 and A1 were done in the same session; see `atlas/docs/project/CURRENT_STATE.md`.
+
+**P1 — engineering registry 2.0 (2026-12-28), implemented**, no version bump and nothing published:
+* Every engineering model has metadata (`eng/metadata.py`): its own version, parameters with units and valid ranges,
+  outputs with units, assumptions, limitations, validation class and evidence. The Engineering Lab shows it, and
+  `docs/validation/MODEL_REGISTER.md` plus the model table in `VALIDATION.md` are generated from it (a test fails if stale).
+* Inputs may be `{"value": 30, "unit": "km"}` and are converted centrally (`eng/units.py`); incompatible dimensions and
+  unknown units are refused; bare numbers keep working in the declared (SI) units with an info diagnostic; values
+  outside the stated range give a warning; non-finite inputs are refused and non-finite outputs are flagged.
+* The atmosphere ambiguity is explicit: `altitude_type` geometric | geopotential, each calculator keeping its old default.
+* Experiment records (schema /2, /1 still read) keep units, per-model version, warnings and diagnostics; old records
+  still load and reproduce (outputs added later are listed, not counted as differences).
 
 **2.7.0 (2026-12-03), [published](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0)** on the
 owner's instruction ("Release them ALL") after every Windows check passed (run 47165206049, commit `06bc587`): Stellar

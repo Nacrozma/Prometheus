@@ -23,6 +23,27 @@ assigned P0 (foundations) first. Done in that change, with no version bump and n
 * T-7: `CURRENT_STATE.md` and the other CI claims were corrected;
 * the system prompt no longer claims unrestricted OS authority. (Its first version dropped the "PROMETHEUS" name that
   ATLAS's sibling integration test looks for; restored in `e65b36b`. Lesson: a Prometheus change can break `atlas.yml`.)
+
+**Status update (2026-12-28, P1 implemented: engineering registry 2.0):** no version bump, nothing published.
+* N-3, N-5, P-4: every registered model has structured metadata in `eng/metadata.py` (stable id, own version, parameter
+  descriptions, units and valid ranges, outputs with units, assumptions, limitations, validation class, evidence,
+  deprecation fields). `eng/registry.py` converts explicit `{"value": x, "unit": "..."}` inputs centrally
+  (`eng/units.py`, case-sensitive, dimension-checked), reads bare numbers in the declared units (SI unless the name
+  says otherwise) with an info diagnostic, refuses incompatible dimensions and unknown units, and warns outside the
+  stated range. Experiment records (schema `prometheus.experiment/2`; `/1` still read) keep the units, the per-model
+  version, the inputs as passed to the model, warnings and diagnostics.
+* N-4: both calculators now take `altitude_type`; each keeps its earlier reading by default (eng: geometric,
+  `engineering_calc`: geopotential) and says which it used. They agree once told the same altitude type (tested).
+* N-7: non-finite inputs are refused (`non_finite_input`); non-finite outputs carry `infinite_output` (info) or
+  `non_finite_output` (warning, NaN) diagnostics with their paths.
+* P-5: each model has its own version; the package `MODEL_VERSION` is frozen at 1.0.0 (what old records hold).
+  `standard_atmosphere_1976` and `truss_sizing` are 1.1.0. `truss_sizing` records stored no outputs before (its
+  results came back beside an empty `results`); fixed, and an old empty record re-runs as "nothing stored to compare".
+* `rerun` compares only the outputs a record stored and lists outputs added since, so old records still reproduce.
+* `docs/validation/MODEL_REGISTER.md` and the model table in `VALIDATION.md` are generated from the metadata
+  (`python tools/gen_model_register.py`); a test fails when they are stale. The Engineering Lab shows the metadata.
+Plan items 2 and 3 of §12 are done; T-2 (two catalogues) remains for P3.
+
 Results are recorded in `CURRENT_STATE.md` and `SESSION_HANDOVER.md`. The rest of this report is the original baseline,
 unchanged.
 

@@ -3,7 +3,7 @@
 ## Run and test
 * Run: `pip install -r requirements.txt` then `python -m app` (set `PROMETHEUS_HOME`/`PROMETHEUS_WORKSPACE`
   to throwaway folders when testing).
-* Tests: `python -m pytest tests -q` (644 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
+* Tests: `python -m pytest tests -q` (685 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
 * Screenshots: `xvfb-run -s "-screen 0 1600x1000x24" python tools/renaissance_screens.py docs/screenshots/renaissance [names]`.
 
 ## Done (Renaissance)
@@ -274,3 +274,43 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * CI: atlas.yml 52155883390 for `9425467`. All five jobs pass; Windows e2e 28 of 28 plus restart, orb included.
 * Open: the voice reduced-motion e2e test is intermittent (KNOWN_ISSUES).
 * Next action: report to the owner. Releasing needs separate authorisation.
+* **Released 2026-12-28 as ATLAS 1.2.0** on the owner's "go ahead": `05c5ea5` bumps 1.2.0 (package.json, tauri.conf.json,
+  Cargo), CHANGELOG, `atlas/docs/releases/ATLAS_1.2.0.md`. atlas-release.yml run 52246941584 passed (checks, build,
+  no-test-hooks, fresh install, upgrade 1.1.0 → 1.2.0 with schema 11 → 12 backup, uninstall) and published
+  [atlas-v1.2.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.2.0). Setup SHA-256
+  `13e39fe5166c72ee97ffce37b017b9e5a7859ac652eae684820ef8cece25d361`, MSI
+  `9a277853c9b19b5113fb9356dcc078476628b23ba22e1865df463e13d21367d3`. READMEs, INSTALL.md and ATLAS state updated.
+
+## Prometheus P1: engineering registry 2.0 (2026-12-28) — implemented, no version bump, nothing published
+* Scope: the programme's Phase P1 (owner's "get started w Prometheus").
+* New:
+  * `eng/units.py`: case-sensitive unit table, dimension check, offset temperatures, readable quantity names;
+  * `eng/metadata.py`: a `ModelSpec` for each of the 24 models;
+  * `tools/gen_model_register.py`, which writes `docs/validation/MODEL_REGISTER.md` and the marked table in `VALIDATION.md`;
+  * `tests/test_eng_registry2.py`: 41 tests.
+* Changed:
+  * `eng/registry.py`: boundary conversion, diagnostics, `describe`, doc generators; `MODELS` is kept as a compatibility
+    view;
+  * `eng/experiments.py`: schema /2, units, `model_version`, `inputs_si`, warnings and diagnostics; `rerun` compares
+    stored keys only;
+  * `eng/atmosphere.py` and `engineering.py`: `altitude_type`;
+  * `prometheus.py`: the tool's `describe` action, units note and record fields;
+  * `app/ui/eng_lab.py`: model reference before a run, version and validation, conversions;
+  * `packaging/upgrade_gate.py`: seeds an atmosphere experiment;
+  * `tools/eng_screens.py`: shots 08 and 09.
+* Decisions:
+  * a bare number is read in the declared unit (SI unless the name says `_deg`, `_C`, `dps`…);
+  * a range violation is a warning, never an error, so old experiments still re-run;
+  * unknown parameters still reach the function: a fixed signature errors as before; an open (`**p`) model gets an
+    `unknown_parameter` warning;
+  * `±inf` outputs give an info diagnostic (infinite life is meaningful); NaN gives a warning;
+  * the package `MODEL_VERSION` is frozen at 1.0.0; models have their own versions (atmosphere and truss_sizing are 1.1.0);
+  * `engineering.convert_units` keeps its own table (its "kn" means kilonewton); merging the two is for P3.
+* Verified locally:
+  * full suite 685 passed, 2 skipped;
+  * desktop self-test ok;
+  * upgrade gate, same code: ok;
+  * upgrade gate across versions: records written by the HEAD-before-P1 code, verified and re-run by the new code: ok;
+  * Engineering Lab screenshots 01–09 inspected at 1440×900 and 1280×800.
+* Next action: push; check prometheus-tests.yml; dispatch prometheus-desktop.yml (publish off) and check it. Then
+  report and wait for the owner before P2.
