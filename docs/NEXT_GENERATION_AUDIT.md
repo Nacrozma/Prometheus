@@ -44,6 +44,21 @@ assigned P0 (foundations) first. Done in that change, with no version bump and n
   (`python tools/gen_model_register.py`); a test fails when they are stale. The Engineering Lab shows the metadata.
 Plan items 2 and 3 of §12 are done; T-2 (two catalogues) remains for P3.
 
+**Status update (2026-12-28, P2 implemented: engineering project store):** no version bump, nothing published.
+Details in `docs/ENGINEERING_PROJECTS.md`.
+* Gap 1 and P-6: engineering projects (`eng/projects.py`, schema `prometheus.eng_project/1`, one atomic JSON file per
+  project) hold the brief, objectives, requirements with measurable acceptance criteria, constraints, assumptions,
+  decisions with rationale, revisions, risks, validation evidence, linked experiments and reports, and an append-only
+  history. Experiments stay the authoritative numerical records; linking never edits an experiment file. New runs
+  recorded into a project carry optional `project` and `revision` fields.
+* Safe loading: stale writers are refused (`rev`), unreadable files are moved aside and listed, newer schemas open
+  read-only, a schema change backs the old file up first, projects are archived rather than deleted.
+* Requirements are assessed from stored experiment outputs with unit conversion; export writes the project, the
+  assessment, the full linked records with hashes, and a readable report.
+* Desktop: Engineering → *Engineering projects* (separate from *Project intelligence*, which remains workspace
+  folders); the Lab records runs into a project and links existing experiments.
+Plan item 4 of §12 is done. Revision comparison (§11 item 5) is P3; AI-proposed project facts with confirmation are P4.
+
 Results are recorded in `CURRENT_STATE.md` and `SESSION_HANDOVER.md`. The rest of this report is the original baseline,
 unchanged.
 

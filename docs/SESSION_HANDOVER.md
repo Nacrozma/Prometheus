@@ -3,7 +3,7 @@
 ## Run and test
 * Run: `pip install -r requirements.txt` then `python -m app` (set `PROMETHEUS_HOME`/`PROMETHEUS_WORKSPACE`
   to throwaway folders when testing).
-* Tests: `python -m pytest tests -q` (685 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
+* Tests: `python -m pytest tests -q` (719 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
 * Screenshots: `xvfb-run -s "-screen 0 1600x1000x24" python tools/renaissance_screens.py docs/screenshots/renaissance [names]`.
 
 ## Done (Renaissance)
@@ -316,3 +316,53 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   publish skipped) pass; atlas 52250266674 all jobs pass. (atlas 52246908441 for `05c5ea5`: macOS build cancelled by the
   runner after 4 other jobs passed; the next run on the same code passed on macOS.)
 * Next action: wait for the owner before P2.
+
+## Prometheus P2: engineering project store (2026-12-28) — implemented, no version bump, nothing published
+* Scope: the programme's Phase P2, recovered verbatim from the owner's programme ("Engineering project store": brief,
+  objectives, requirements with measurable acceptance criteria, constraints, assumptions, decisions and rationale,
+  revisions, links to experiments and reports, risks, validation evidence; versioned schema, atomic persistence, safe
+  loading). Full description: `docs/ENGINEERING_PROJECTS.md`.
+* New:
+  * `eng/projects.py`: `ProjectStore` (schema `prometheus.eng_project/1`, `<data>/engineering/projects/PRJ-….json`),
+    `assess`, `export`, `markdown`;
+  * `app/ui/eng_projects.py`: Engineering → *Engineering projects* (rail, five tabs, detail inspector, form dialogs);
+  * `tests/test_eng_projects.py`: 34 tests; screenshots `docs/screenshots/engineering/10-14`.
+* Changed:
+  * `eng/experiments.py`: optional `project`/`revision` on records created inside a project (additive in schema /2);
+    `list()` returns them;
+  * `prometheus.py` `engineering_lab`: `project_list|get|assess|export|link`; `run` (with `record`) and `report` take
+    `project_id`, `revision`, `requirements`; the project and revision are checked before running;
+  * `app/ui/pages/engineering.py`: fourth mode (index 2; *Project intelligence* moved to index 3); `refresh()` now
+    refreshes the visible mode (it reloaded workspace projects when the Lab was showing, a leftover);
+  * `app/ui/eng_lab.py`: project and revision pickers for *Run & record*, *Link* button; unit column no longer wraps
+    letter by letter in the model reference;
+  * `app/application.py`: self-test reports `eng_projects` (user projects listed read-only; round trip in a temp folder);
+  * `packaging/upgrade_gate.py`: seeds a project when `eng.projects` exists, verifies content, links and assessment;
+    always checks the new code opens the store without creating anything;
+  * `packaging/prometheus.spec`: `eng.metadata`, `eng.units`, `eng.projects` listed (a test now checks every module);
+  * `tools/eng_screens.py`: project shots.
+* Decisions:
+  * linking an existing experiment never edits it; the project keeps a provenance snapshot (incl. record SHA-256) and
+    flags a record that changed later;
+  * `rev` optimistic concurrency, desktop always sends `expected_rev`; conflicts reload and tell the user;
+  * newer schema → read-only; unreadable → moved aside by `state_io` and listed; backup before any schema change;
+  * no delete for projects (archive); removing an item keeps its full content in history; referenced items are protected;
+  * a requirement needs a measurable or a written criterion; a decision needs a rationale; hardware evidence needs a
+    reference to measured data;
+  * assessment is computed on request, never stored; a met verdict below *hardware tested* says it is a model result;
+  * the assistant cannot author requirements/decisions (P4 confirmation rule); it can read, assess, export and link.
+* Verified locally:
+  * full suite 719 passed, 2 skipped;
+  * desktop self-test ok (`eng_projects` round trip verdict met);
+  * upgrade gate, same code: ok (27 checks, including the seeded project);
+  * upgrade gate across versions: seeded by HEAD-before-P2 (`73223da`), verified by the new code: ok (24 checks; the
+    store opens empty and creates nothing);
+  * pyflakes: no new warnings (three pre-existing: unused `typing` names in `eng/experiments.py`, unused `QTimer` in
+    `app/application.py`, unused `base` in `prometheus.py`);
+  * screenshots 10-14 inspected at 1440×900 and 1280×800 (tab overflow, rail clipping and raw-unit evidence fixed).
+* Known issues (not P2 scope): the Lab's model reference for models with long parameter descriptions (e.g.
+  trajectory) pushes the meaning column out of view (P1 table layout). `engineering.convert_units` "kn" consolidation
+  stays in P3.
+* CI: see the commit after this one.
+* Next action: report to the owner and wait for review before P3.
+

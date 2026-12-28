@@ -31,6 +31,23 @@ version bump and nothing published:
 * Experiment records (schema /2, /1 still read) keep units, per-model version, warnings and diagnostics; old records
   still load and reproduce (outputs added later are listed, not counted as differences).
 
+**P2 — engineering project store (2026-12-28), implemented**, no version bump and nothing published
+(`ENGINEERING_PROJECTS.md`):
+* Engineering → **Engineering projects**: brief, objectives, requirements with measurable acceptance criteria,
+  constraints, assumptions, decisions with rationale, revisions, risks, validation evidence, linked experiments and
+  reports, history. Separate from *Project intelligence* (workspace folders for Forge).
+* `eng/projects.py`, schema `prometheus.eng_project/1`, one atomic JSON file per project in
+  `engineering/projects/`. Stale writes refused, unreadable files moved aside and listed, newer schemas read-only,
+  backup before any schema change, archive instead of delete, removed items kept in history.
+* Experiments stay the authoritative records: linking never edits an experiment file; runs recorded into a project
+  carry optional `project`/`revision`. Requirements are assessed from stored outputs with unit conversion (a model
+  result is never presented as a measurement). Export: JSON bundle with full linked records and hashes, plus Markdown.
+* The Lab's *Run & record* can target a project and revision; *Link* adds the selected experiment to a project.
+  The assistant can read, assess, export and link projects (`engineering_lab`), not author requirements or decisions.
+* Tests: `tests/test_eng_projects.py` (34), desktop smoke, self-test `eng_projects`, upgrade gate seeds and verifies a
+  project. `packaging/prometheus.spec` now lists every `eng` module (P1 had omitted `eng.units` and `eng.metadata`;
+  they were bundled only through imports), and a test keeps it complete.
+
 **2.7.0 (2026-12-03), [published](https://github.com/Nacrozma/Prometheus/releases/tag/prometheus-desktop-v2.7.0)** on the
 owner's instruction ("Release them ALL") after every Windows check passed (run 47165206049, commit `06bc587`): Stellar
 Genesis start-up sequence with the launch sun ported from the approved mockup (`app/ui/launch.py`,
