@@ -1,6 +1,6 @@
 # What's new, in pictures (0.3.0 → 1.1.0)
 
-## Unreleased — the Spatial AI Workshop
+## 1.2.0 — the Spatial AI Workshop
 
 Captured by the end-to-end suite from the real desktop app (Linux, automated-test build with the scripted model, the
 WebDriver window's 1320×860). The project and files were created by the test. The approval is a real pending
@@ -22,7 +22,7 @@ WebDriver window's 1320×860). The project and files were created by the test. T
 The mockup this was built from: `docs/workshop/mockup/` (comparison in `docs/workshop/README.md`).
 
 
-## Unreleased (next-generation A1) — restart recovery
+## 1.2.0 — restart recovery
 
 Rendered by the visual QA harness (`tests/visual/recovery-shots.mjs`): the real Mission Control page in Chromium, with
 sample records answering the app's own calls. They show layout, not live backend behaviour (that is covered by

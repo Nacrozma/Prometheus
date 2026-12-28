@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — 2026-12-28
+
+The Spatial AI Workshop, honest routing and safe restart recovery. Release notes: `docs/releases/ATLAS_1.2.0.md`.
 
 ### Added
 - **Spatial AI Workshop** (new page in the Projects group).
@@ -18,12 +20,25 @@
   Hand Landmarker, a hash-pinned model downloaded on request, nothing recorded or sent. Gestures only move,
   scale, rotate and put aside cards.
 - Settings → Workshop & orb.
+- **Restart recovery without replay.** A step that was running when ATLAS closed is now marked *uncertain* (its
+  task *recoverable*) instead of *cancelled*.
+  - Mission Control offers a read-only check: for `files.create` and `docs.draft` it compares the workspace with
+    the exact approved action; other tools report unknown.
+  - You then record what happened. Writes, sends and publications are never re-run.
+  - Schema 12 adds one column (additive).
+- Settings → Model routing → *Never step up automatically* (`routing.block_step_up`, default off).
 
 ### Changed
+- **Routing never steps up to a costlier tier silently.** If the selected tier is unusable and a higher one is used,
+  the conversation shows a warning naming both tiers, the model, the provider and the reason, and the live reply is
+  marked *stepped up*.
 - CSP: `script-src` adds `'wasm-unsafe-eval'` (WebAssembly only), `connect-src` adds `'self'`, and `img-src`
   adds `blob:`. Reasons are in `docs/SECURITY.md`.
 
 ### Fixed
+- Windows: the orb window is created off the command thread (creating a window in a synchronous command
+  deadlocks WebView2), with the same WebView2 options as the main window.
+- The 8 ORBIT hook-dependency lint warnings.
 - Linux: when the navigation rail overflowed (short windows), WebKitGTK's scrollbar took every click on the rail's
   scrolling icons; the scroll area now spans the rail's full width.
 
