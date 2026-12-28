@@ -476,6 +476,91 @@ class Tool(unittest.TestCase):
 
 
 
+class DesktopView(unittest.TestCase):
+    """The Engineering projects view: dialogs submit through the store, refusals stay in the dialog, conflicts reload."""
+
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        try:
+            from PyQt6.QtWidgets import QApplication
+        except ImportError:
+            raise unittest.SkipTest("PyQt6 not installed")
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        from types import SimpleNamespace
+        from app.ui import eng_projects as V
+        self.V = V
+        self.tmp = tempfile.TemporaryDirectory()
+        self.notes = []
+        self.patch = mock.patch.object(V, "notify", lambda _w, title, tone="ok", body="": self.notes.append((title, tone, body)))
+        self.patch.start()
+        self.view = V.EngineeringProjects(SimpleNamespace(p=SimpleNamespace(ENG_DIR=self.tmp.name)))
+
+    def tearDown(self):
+        self.patch.stop()
+        self.view.deleteLater()
+        self.tmp.cleanup()
+
+    def dialog(self, values, opener):
+        """Open a dialog through the view, fill it and press Save; return (accepted, error text)."""
+        seen = {}
+
+        def fake_exec(dlg):
+            for k, v in values.items():
+                w = dlg.widgets[k]
+                if hasattr(w, "setPlainText"):
+                    w.setPlainText(str(v))
+                elif hasattr(w, "findData"):
+                    w.setCurrentIndex(w.findData(v))
+                else:
+                    w.setText(str(v))
+            dlg._save()
+            seen["error"] = dlg.error.text() if not dlg.error.isHidden() else ""
+            return dlg.result()
+        with mock.patch.object(self.V.FormDialog, "exec", fake_exec):
+            opener()
+        return seen.get("error", "")
+
+    def test_create_requirement_link_and_conflict(self):
+        self.assertEqual(self.view.body.currentIndex(), 0)
+        self.dialog({"title": "Bracket", "brief": "Holds the arm motor", "objectives": "stiff\nlight"}, self.view.new_project)
+        p = self.view.project
+        self.assertEqual((p["title"], p["objectives"]), ("Bracket", ["stiff", "light"]))
+        self.assertEqual(self.view.body.currentIndex(), 1)
+        err = self.dialog({"text": "Margin", "comparator": ">=", "output": "p0_over_p", "target": "lots", "unit": "-"}, self.view.add_requirement)
+        self.assertIn("Target must be a number", err)
+        err = self.dialog({"text": "Margin", "comparator": "", "acceptance_text": ""}, self.view.add_requirement)
+        self.assertIn("acceptance criterion", err)
+        self.assertEqual(self.view.store.get(p["id"])["requirements"], [])
+        self.assertEqual(self.dialog({"text": "Pressure ratio at least 7.8", "comparator": ">=", "output": "p0_over_p", "target": "7.8", "unit": "-"},
+                                     self.view.add_requirement), "")
+        self.assertEqual(self.view.project["requirements"][0]["acceptance"]["target"], 7.8)
+        rec = self.view.exps.run("isentropic", {"M": 2}, title="M2")
+        self.dialog({"experiment": rec["id"], "requirements": "R1"}, self.view.link_experiment)
+        self.assertEqual(self.view.assessment["R1"]["verdict"], "met")
+        self.assertIn("met", self.view.lists["requirement"].item(0).text())
+        self.view.store.add(p["id"], "assumption", {"text": "changed elsewhere"})        # another window saves first
+        self.dialog({"text": "Mass under 2 kg"}, lambda: self.view.add_item("constraint"))
+        self.assertTrue(any(t == "The project changed elsewhere" for t, _tone, _b in self.notes))
+        fresh = self.view.store.get(p["id"])
+        self.assertEqual((fresh["constraints"], len(fresh["assumptions"])), ([], 1))
+        self.assertEqual(self.view.project["rev"], fresh["rev"])                    # the view reloaded
+        self.view.lists["link"].setCurrentRow(0)
+        self.view.remove_selected("link")
+        self.assertEqual(self.view.project["experiments"], [])
+        self.assertTrue(os.path.exists(self.view.exps._path(rec["id"])))
+
+    def test_unreadable_files_are_reported(self):
+        os.makedirs(os.path.join(self.tmp.name, "projects"))
+        with open(os.path.join(self.tmp.name, "projects", "PRJ-20260101-000000-abcd.json"), "w") as f:
+            f.write("{not json")
+        self.view.refresh()
+        self.assertFalse(self.view.unreadable.isHidden())
+        self.assertIn("left unchanged", self.view.unreadable.text())
+
+
 class Packaging(unittest.TestCase):
     def test_every_eng_module_is_bundled(self):
         """The Windows build lists the eng modules explicitly; a module missing there is missing from the installed app."""

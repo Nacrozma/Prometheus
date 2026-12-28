@@ -492,6 +492,22 @@ SMOKE = textwrap.dedent(
         lab._done(lab.registry.run("trajectory", **lab.registry.EXAMPLES["trajectory"]))
         out["eng_lab"] = lab.plot_pick.count() >= 5 and "apogee" in lab.out.toPlainText() and "not a measurement" in lab.out.toPlainText()
         out["eng_lab_models"] = lab.models.count() > len(lab.registry.MODELS)
+        eng.mode.button(2).setChecked(True)
+        eng._mode(2)
+        prj = eng.projects
+        out["eng_projects_empty"] = prj.body.currentIndex() == 0
+        made = prj.store.create("Smoke project", brief="desktop smoke test")
+        made = prj.store.add(made["id"], "requirement", {{"text": "apogee", "acceptance": {{"output": "apogee_m", "comparator": ">=", "target": 1, "unit": "km", "model": "trajectory"}}}})
+        eng._mode(1)
+        lab.refresh_projects()
+        lab.project_pick.setCurrentIndex(lab.project_pick.findData(made["id"]))
+        res = win.core.engineering_lab("run", model="trajectory", params=lab.registry.EXAMPLES["trajectory"], record=True, title="smoke", project_id=made["id"], requirements=["R1"])
+        eng._mode(2)
+        prj._select(made["id"])
+        out["eng_projects"] = (res.get("status") == "success" and prj.body.currentIndex() == 1 and prj.lists["link"].count() == 1
+                               and "met" in prj.lists["requirement"].item(0).text() and lab.project_pick.count() == 2)
+        prj.lists["requirement"].setCurrentRow(0)
+        out["eng_projects_detail"] = "Assessment: met" in prj.detail.toPlainText() and "not by a physical measurement" in prj.detail.toPlainText()
         out["orbit_hud"] = orb.hud.track.isVisible() and orb.hud.composer.isVisible() and not orb.top_bar.isVisible() and not orb.right.isVisible() and orb.universe.hud.reserve() == (orb.hud.TOP, orb.hud.BOTTOM)
         orb.hud.conv_btn.click()
         out["orbit_hud_conversation"] = orb.right.isVisible() and orb.hud.conv_btn.isChecked()
@@ -544,7 +560,7 @@ class TestWindowSmoke(unittest.TestCase):
         self.assertTrue(out["new_conv"] and out["renamed"] and out["deleted"])
         self.assertTrue(out["toast"] and out["activity"] and out["last_section"])
         self.assertTrue(out["launch_ok"] and out["states_ok"])
-        for k in ("orbit_versions", "orbit_undo", "orbit_build_needs_approval", "orbit_workflow", "orbit_go_ahead", "orbit_architect_refused", "orbit_card", "orbit_denied", "orbit_immersive", "orbit_immersive_exit", "orbit_outline", "orbit_recovered", "speech_shared", "speech_engine_decided", "orbit_universe", "orbit_stagebar", "orbit_hud", "orbit_hud_conversation", "eng_lab", "eng_lab_models"):
+        for k in ("orbit_versions", "orbit_undo", "orbit_build_needs_approval", "orbit_workflow", "orbit_go_ahead", "orbit_architect_refused", "orbit_card", "orbit_denied", "orbit_immersive", "orbit_immersive_exit", "orbit_outline", "orbit_recovered", "speech_shared", "speech_engine_decided", "orbit_universe", "orbit_stagebar", "orbit_hud", "orbit_hud_conversation", "eng_lab", "eng_lab_models", "eng_projects_empty", "eng_projects", "eng_projects_detail"):
             self.assertTrue(out[k], k)
         self.assertTrue(out["dangerous"])
         self.assertFalse(out["auto_default"])

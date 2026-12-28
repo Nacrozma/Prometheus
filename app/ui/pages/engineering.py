@@ -8,6 +8,10 @@ table with units, the formula and warnings. Calculations run through the enginee
 optimisation, aerospace, control, arm dynamics, uncertainty) with plots, experiment records and reports
 (app/ui/eng_lab.py).
 
+**Engineering projects** — design records: brief, requirements with measurable acceptance criteria, constraints,
+assumptions, decisions and rationale, revisions, risks, evidence, and links to the experiments and reports that back
+them (app/ui/eng_projects.py, eng/projects.py). Not workspace folders.
+
 **Project intelligence** — for a project in the workspace: branch and changes (read-only Git), what it is
 made of (languages, files, lines), entry points, the test files found, and plain-text code search whose
 results open in the Workspace. "Review it" starts an Architect mission (read-only) in Forge.
@@ -106,8 +110,12 @@ class EngineeringPage(Page):
         tl.addWidget(label("Engineering", "h1"))
         tl.addSpacing(20)
         self.mode = QButtonGroup(self)
-        for i, name in enumerate(("Calculation studio", "Engineering lab", "Project intelligence")):
-            b = QPushButton(icons.icon(("bolt", "engineering", "git")[i], T.TEXT_SECONDARY, active=T.ACCENT), f" {name}")
+        for i, name in enumerate(("Calculation studio", "Engineering lab", "Engineering projects", "Project intelligence")):
+            b = QPushButton(icons.icon(("bolt", "engineering", "tasks", "git")[i], T.TEXT_SECONDARY, active=T.ACCENT), f" {name}")
+            if i == 2:
+                b.setToolTip("Design records: requirements, decisions, revisions and the experiments that support them")
+            if i == 3:
+                b.setToolTip("Code projects in the workspace: Git status, structure and search")
             b.setObjectName("chip")
             b.setCheckable(True)
             b.setChecked(i == 0)
@@ -121,6 +129,11 @@ class EngineeringPage(Page):
 
         self.lab = EngineeringLab(core)
         self.stack.addWidget(self.lab)
+        from ..eng_projects import EngineeringProjects
+
+        self.projects = EngineeringProjects(core)
+        self.stack.addWidget(self.projects)
+        self.lab.projects_source = self.projects
         self.stack.addWidget(self._intel())
         self.mode.idClicked.connect(self._mode)
         self.content.addWidget(self.stack, 1)
@@ -130,7 +143,10 @@ class EngineeringPage(Page):
         self.stack.setCurrentIndex(i)
         if i == 1:
             self.lab.refresh_experiments()
+            self.lab.refresh_projects()
         if i == 2:
+            self.projects.refresh()
+        if i == 3:
             self._load_projects()
 
     # ----- calculation studio -----
@@ -456,5 +472,11 @@ class EngineeringPage(Page):
         forge.objective.setPlainText("Review this project: architecture overview, risks and weak points, and the most valuable next improvements.")
 
     def refresh(self) -> None:
-        if self.stack.currentIndex() == 1:
+        i = self.stack.currentIndex()
+        if i == 1:
+            self.lab.refresh_experiments()
+            self.lab.refresh_projects()
+        elif i == 2:
+            self.projects.refresh()
+        elif i == 3:
             self._load_projects()

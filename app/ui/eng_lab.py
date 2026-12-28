@@ -61,7 +61,7 @@ def spec_html(d: dict) -> str:
         unit = "" if unit in ("-", "1") else unit
         opt = "" if p["required"] else f"<span style='color:{T.TEXT_FAINT};'> optional</span>"
         rows.append(f"<tr><td style='padding:2px 10px 2px 0; white-space:nowrap;'><b>{e(p['name'])}</b>{opt}</td>"
-                    f"<td style='color:{T.HIGHLIGHT}; padding-right:10px;'>{e(unit)}</td>"
+                    f"<td style='color:{T.HIGHLIGHT}; padding-right:10px; white-space:nowrap;'>{e(unit)}</td>"
                     f"<td style='color:{T.TEXT_SECONDARY}; padding-right:10px; white-space:nowrap;'>{e(_range_text(p))}</td>"
                     f"<td style='color:{T.TEXT_SECONDARY};'>{e(p['description'])}</td></tr>")
     outs = ", ".join(f"{e(o['name'])}" + (f" [{e(o['unit'])}]" if o.get("unit") and o["unit"] not in ("-", "1") else "") for o in d["outputs"])
@@ -114,6 +114,7 @@ class EngineeringLab(QWidget):
         self.current: Optional[str] = None
         self.last: Optional[dict] = None
         self.selected_exp: Optional[str] = None
+        self.projects_source = None   # the Engineering projects view, set by the page (lists projects for the picker)
         split = QSplitter(self)
         split.setHandleWidth(1)
         split.setChildrenCollapsible(False)
@@ -162,6 +163,16 @@ class EngineeringLab(QWidget):
         self.exp_title.setPlaceholderText("Experiment title (used by Run & record)")
         self.exp_title.setAccessibleName("Experiment title")
         ml.addWidget(self.exp_title)
+        prow = QHBoxLayout()
+        self.project_pick = QComboBox()
+        self.project_pick.setAccessibleName("Engineering project for Run & record")
+        self.project_pick.setToolTip("Run & record adds the new experiment to this engineering project (and revision)")
+        self.project_pick.currentIndexChanged.connect(lambda _i: self._fill_revisions())
+        prow.addWidget(self.project_pick, 3)
+        self.revision_pick = QComboBox()
+        self.revision_pick.setAccessibleName("Project revision for Run & record")
+        prow.addWidget(self.revision_pick, 1)
+        ml.addLayout(prow)
         row = QHBoxLayout()
         self.run_btn = QPushButton(icons.icon("bolt", T.ON_ACCENT), " Run")
         self.run_btn.setObjectName("primary")
@@ -224,12 +235,71 @@ class EngineeringLab(QWidget):
         self.ask_btn.setEnabled(False)
         self.ask_btn.clicked.connect(self._ask)
         arow.addWidget(self.ask_btn)
+        self.link_btn = QPushButton(icons.icon("plus", T.TEXT_SECONDARY), " Link")
+        self.link_btn.setObjectName("ghost")
+        self.link_btn.setToolTip("Link the selected experiment to the project chosen on the left (the experiment record is not changed)")
+        self.link_btn.setEnabled(False)
+        self.link_btn.clicked.connect(self.link_to_project)
+        arow.addWidget(self.link_btn)
         rr.addLayout(arow)
         split.addWidget(right)
         split.setStretchFactor(1, 1)
         split.setSizes([250, 520, 470])
         self._fill_models()
         self.refresh_experiments()
+        self.refresh_projects()
+
+    # ----- projects -----
+    def _project_store(self):
+        from eng.projects import ProjectStore
+
+        return ProjectStore(os.path.join(self.core.p.ENG_DIR, "projects"))
+
+    def refresh_projects(self) -> None:
+        cur = self.project_pick.currentData()
+        self.project_pick.blockSignals(True)
+        self.project_pick.clear()
+        self.project_pick.addItem("No project", "")
+        try:
+            listing = self._project_store().list()["projects"]
+        except Exception:
+            listing = []
+        for p in listing:
+            if p["status"] != "archived" and not p["read_only"]:
+                self.project_pick.addItem(p["title"], p["id"])
+        self.project_pick.setCurrentIndex(max(0, self.project_pick.findData(cur)))
+        self.project_pick.blockSignals(False)
+        self._fill_revisions()
+
+    def _fill_revisions(self) -> None:
+        self.revision_pick.clear()
+        pid = self.project_pick.currentData()
+        self.revision_pick.setEnabled(bool(pid))
+        self.link_btn.setEnabled(bool(pid and self.selected_exp))
+        if not pid:
+            self.revision_pick.addItem("—", "")
+            return
+        try:
+            prj = self._project_store().get(pid)
+        except Exception:
+            self.revision_pick.addItem("—", "")
+            return
+        self.revision_pick.addItem("No revision", "")
+        for r in prj.get("revisions", []):
+            self.revision_pick.addItem(f"{r['id']} {r['name']}" + (" ●" if r["id"] == prj.get("current_revision") else ""), r["id"])
+            self.revision_pick.setItemData(self.revision_pick.count() - 1, "current revision" if r["id"] == prj.get("current_revision") else r.get("description", ""),
+                                           Qt.ItemDataRole.ToolTipRole)
+        self.revision_pick.setCurrentIndex(max(0, self.revision_pick.findData(prj.get("current_revision") or "")))
+
+    def link_to_project(self) -> None:
+        pid, rev = self.project_pick.currentData(), self.revision_pick.currentData()
+        if not (pid and self.selected_exp):
+            return
+        res = self.core.engineering_lab("project_link", project_id=pid, experiment_id=self.selected_exp, revision=rev or "")
+        if res.get("status") == "success":
+            notify(self, "Linked to the project", "ok", f"{self.selected_exp} → {self.project_pick.currentText()}" + (f" ({rev})" if rev else ""))
+        else:
+            notify(self, "Not linked", "warn", str(res.get("message", ""))[:200])
 
     # ----- library -----
     def _fill_models(self) -> None:
@@ -311,18 +381,20 @@ class EngineeringLab(QWidget):
             return
         name = self.current
         title = self.exp_title.text().strip() or f"{name.replace('_', ' ')} run"
+        pid, rev = (self.project_pick.currentData() or "", self.revision_pick.currentData() or "") if record else ("", "")
         self.run_btn.setEnabled(False)
         self.rec_btn.setEnabled(False)
         self.out.setHtml(f"<p style='color:{T.TEXT_FAINT};'>Running {html.escape(name)}…</p>")
 
         def work():
             if record:
-                res = self.core.engineering_lab("run", model=name, params=params, record=True, title=title)
+                res = self.core.engineering_lab("run", model=name, params=params, record=True, title=title, project_id=pid, revision=rev)
                 if res.get("status") != "success":
                     return res
                 rec = self._store().get(res["experiment_id"])
                 full = self.registry.run(name, **params)
                 full["experiment_id"] = rec["id"]
+                full["project_id"] = res.get("project_id")
                 return full
             return self.registry.run(name, **params)
 
@@ -340,7 +412,8 @@ class EngineeringLab(QWidget):
             self.rerun_btn.setEnabled(True)
             self.report_btn.setEnabled(True)
             self.refresh_experiments()
-            notify(self, "Experiment recorded", "ok", out["experiment_id"])
+            self.link_btn.setEnabled(bool(self.project_pick.currentData()))
+            notify(self, "Experiment recorded", "ok", out["experiment_id"] + (f" · added to {self.project_pick.currentText()}" if out.get("project_id") else ""))
         elif out.get("status") != "success":
             notify(self, "Could not run the model", "err", str(out.get("message", ""))[:160])
 
@@ -381,6 +454,7 @@ class EngineeringLab(QWidget):
         self.selected_exp = eid
         self.rerun_btn.setEnabled(bool(rec.get("model")))
         self.report_btn.setEnabled(True)
+        self.link_btn.setEnabled(bool(self.project_pick.currentData()))
         legacy = rec.get("software", {}).get("eng_model_version")   # records before per-model versions: every model was 1.0.0
         out = {"status": "success", "results": rec.get("outputs", {}), "assumptions": rec.get("assumptions", []), "model": rec.get("model"),
                "model_version": rec.get("model_version") or legacy, "units": rec.get("units") or {}, "warnings": rec.get("warnings", []),

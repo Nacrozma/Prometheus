@@ -1,7 +1,8 @@
-"""Screenshots of the Engineering Lab in the real Prometheus Desktop window (visual QA).
+"""Screenshots of the Engineering Lab and Engineering projects in the real Prometheus Desktop window (visual QA).
 
 Runs the application against throwaway folders. Every number shown is a real model output from eng/ with the
-model's example input; nothing is a measurement.
+model's example input; nothing is a measurement. The demonstration project's requirements are assessed from those
+recorded runs by eng/projects.py.
 
     xvfb-run -s "-screen 0 1600x1000x24" python tools/eng_screens.py docs/screenshots/engineering
 """
@@ -53,6 +54,7 @@ def run(win):
     page._mode(1)
     lab = page.lab
     steps = []
+    recorded = {}
 
     def select(model):
         for i in range(lab.models.count()):
@@ -68,6 +70,7 @@ def run(win):
                 res = lab.core.engineering_lab("run", model=model, params=lab.registry.EXAMPLES[model], record=True, title=title)
                 full = lab.registry.run(model, **lab.registry.EXAMPLES[model])
                 full["experiment_id"] = res["experiment_id"]
+                recorded[model] = res["experiment_id"]
             else:
                 full = lab.registry.run(model, **lab.registry.EXAMPLES[model])
             lab._done(full)
@@ -96,9 +99,63 @@ def run(win):
         lab._done(lab.registry.run("standard_atmosphere_1976", **params))
     steps.append(("09-lab-units", with_units))
 
+    projects = page.projects
+
+    def projects_empty():
+        page.mode.button(2).setChecked(True)
+        page._mode(2)
+    steps.append(("10-projects-empty", projects_empty))
+
+    def projects_requirements():
+        st, exps = projects.store, projects.exps
+        p = st.create("Sounding rocket, 20 km apogee", brief="A single-stage, solid-motor sounding rocket that carries a 2 kg "
+                      "payload above 20 km and is recovered intact.", objectives=["Apogee above 20 km", "Survivable loads", "Recovery"])
+        pid = p["id"]
+        st.add(pid, "constraint", {"text": "Lift-off mass at most 50 kg (range limit)", "kind": "hard"})
+        st.add(pid, "assumption", {"text": "Launch from sea level, standard atmosphere, no wind", "source": "range brief"})
+        st.add(pid, "revision", {"name": "Baseline", "description": "220 s motor, 4 degree kick", "parameters": lab.registry.EXAMPLES["trajectory"]})
+        st.add(pid, "requirement", {"text": "Reach an apogee of at least 20 km", "priority": "must", "rationale": "Science payload altitude",
+                                    "acceptance": {"output": "apogee_m", "comparator": ">=", "target": 20, "unit": "km", "model": "trajectory"}})
+        st.add(pid, "requirement", {"text": "Peak dynamic pressure at most 250 kPa", "priority": "must", "rationale": "Fin flutter margin",
+                                    "acceptance": {"output": "max_q_Pa", "comparator": "<=", "target": 250, "unit": "kPa", "model": "trajectory"}})
+        st.add(pid, "requirement", {"text": "Peak acceleration at most 100 m/s²", "priority": "should",
+                                    "acceptance": {"output": "max_accel_m_s2", "comparator": "<=", "target": 100, "unit": "m/s^2"}})
+        st.add(pid, "requirement", {"text": "Payload recovered intact", "priority": "must",
+                                    "acceptance_text": "Parachute deploys; no structural damage on inspection after landing"})
+        st.link_experiment(pid, exps, recorded["trajectory"], revision="V1", requirements=["R1", "R2", "R3"], note="baseline run")
+        st.add(pid, "decision", {"title": "Motor", "decision": "Keep the 220 s, 4 kN motor for the baseline", "status": "accepted",
+                                 "rationale": "R1 is met with 15 % margin; R2 is not, so the fin design is reviewed before the motor changes.",
+                                 "alternatives": ["Higher-thrust motor (worse max-q)", "Longer burn at lower thrust"], "requirements": ["R1", "R2"],
+                                 "experiments": [recorded["trajectory"]]})
+        st.add(pid, "risk", {"text": "Fin flutter above max-q limit", "likelihood": "medium", "impact": "high",
+                             "mitigation": "Thicker fin root or lower thrust; re-run trajectory"})
+        projects.refresh()
+        projects._select(pid)
+        projects.lists["requirement"].setCurrentRow(1)
+    steps.append(("11-projects-requirements", projects_requirements))
+
+    def projects_decision():
+        projects.tabs.setCurrentIndex(1)
+        projects.lists["decision"].setCurrentRow(0)
+    steps.append(("12-projects-decision", projects_decision))
+
+    def lab_picker():
+        page.mode.button(1).setChecked(True)
+        page._mode(1)
+        lab.project_pick.setCurrentIndex(1)
+        select("trajectory")
+    steps.append(("13-lab-project-picker", lab_picker))
+
     def at_1280():
         win.resize(1280, 800)
     steps.append(("07-lab-1280x800", at_1280))
+
+    def projects_1280():
+        page.mode.button(2).setChecked(True)
+        page._mode(2)
+        projects.tabs.setCurrentIndex(0)
+        projects.lists["requirement"].setCurrentRow(0)
+    steps.append(("14-projects-1280x800", projects_1280))
 
     def step(i=0):
         if i >= len(steps):

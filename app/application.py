@@ -77,6 +77,32 @@ def _run_pending_import(settings, data_dir: str) -> str:
     return f"Imported {len(plan.files)} files from {source}." + (f" Replaced files were backed up to {backup}." if backup else "")
 
 
+def _self_test_projects(core) -> dict:
+    """Engineering projects: list the user's (read only), then a full round trip in a throwaway folder (the user's data
+    is never written by the self-test)."""
+    import os
+    import tempfile
+
+    try:
+        from eng import experiments, projects
+
+        listing = projects.ProjectStore(os.path.join(core.p.ENG_DIR, "projects")).list()   # reads only
+        with tempfile.TemporaryDirectory() as tmp:
+            exps = experiments.ExperimentStore(os.path.join(tmp, "experiments"))
+            store = projects.ProjectStore(os.path.join(tmp, "projects"))
+            p = store.create("self-test")
+            p = store.add(p["id"], "requirement", {"text": "ratio", "acceptance": {"output": "p0_over_p", "comparator": "within", "target": 7.8244, "unit": "-", "tolerance": 1e-3}})
+            rec = exps.run("isentropic", {"M": 2}, title="self-test", project=p["id"])
+            p = store.link_experiment(p["id"], exps, rec["id"], requirements=["R1"])
+            verdict = projects.assess(projects.ProjectStore(os.path.join(tmp, "projects")).get(p["id"]), exps)[0]["verdict"]
+            files = projects.export(p, exps, os.path.join(tmp, "export"), tmp)
+            exported = os.path.isfile(files["json"]) and os.path.isfile(files["md"])
+        return {"ok": verdict == "met" and exported, "user_projects": len(listing["projects"]), "unreadable": len(listing["unreadable"]),
+                "round_trip_verdict": verdict}
+    except Exception as e:  # reported, not hidden
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+
 def _self_test(app, win, core, paths, out_path: str) -> int:
     import json
 
@@ -90,7 +116,8 @@ def _self_test(app, win, core, paths, out_path: str) -> int:
     report["dangerous_gated"] = all(core.is_dangerous(t) for t in ("write_file", "execute_shell", "run_code_forge", "apply_pending_patch"))
     report["calc"] = core.dispatch("engineering_calc", calc="convert_units", params={"value": 1, "from_unit": "in", "to_unit": "mm"})
     report["router_configured"] = bool(core.router.configured)
-    report["ok"] = all(v == "ok" for v in report["pages"].values()) and report["dangerous_gated"]
+    report["eng_projects"] = _self_test_projects(core)
+    report["ok"] = all(v == "ok" for v in report["pages"].values()) and report["dangerous_gated"] and report["eng_projects"].get("ok") is True
     win.quit()
     core.shutdown()
     with open(out_path, "w", encoding="utf-8") as f:
