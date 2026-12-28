@@ -1,21 +1,23 @@
 # Current state
 
-**Updated:** 2026-12-27 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
-there is no `main`) · **Latest published:** [atlas-v1.1.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.1.0)
-(2026-12-05, setup SHA-256 `90fde5f6d8fd19021bdf6136d45d9c230136cb61c50d7de81cf7eb32bdfb8816`, release run 47555202019). Previous: 1.0.0 (2026-12-01, `4b4119e7…ad44d3`), 0.7.0 (2026-11-21). 0.6.0 was never published.
+**Updated:** 2026-12-28 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
+there is no `main`) · **Latest published:** [atlas-v1.2.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.2.0)
+(2026-12-28, the Spatial AI Workshop plus A1; setup SHA-256 `13e39fe5166c72ee97ffce37b017b9e5a7859ac652eae684820ef8cece25d361`, MSI `9a277853c9b19b5113fb9356dcc078476628b23ba22e1865df463e13d21367d3`,
+release run 52246941584 at `05c5ea5`: checks, build, no-test-hooks check, fresh install, upgrade from 1.1.0 (schema 11 → 12
+with backup) and uninstall all passed on Windows). Published on the owner's go-ahead under the standing release
+authorisation. Previous: 1.1.0 (2026-12-05, `90fde5f6…b8816`), 1.0.0 (2026-12-01, `4b4119e7…ad44d3`), 0.7.0 (2026-11-21). 0.6.0 was never published.
 
 **Next generation (2026-12-13):** baseline audit `docs/NEXT_GENERATION_AUDIT.md`. The owner's transformation programme
 assigned A0 and A1 first. **A0 done:** README status table corrected (PDF and DOCX supported, Excel not; Windows-only
 speech-to-text; local read-aloud; Forge Git), `KNOWN_ISSUES.md` corrected (Ubuntu hang moved to Resolved, bundle size
 re-measured, intermittent specialists e2e test and the routing step-up recorded), the routing description in
-`docs/PROVIDERS.md` corrected, and the 8 ORBIT lint warnings fixed (lint 0/0). **A1 done (unreleased):** routing
+`docs/PROVIDERS.md` corrected, and the 8 ORBIT lint warnings fixed (lint 0/0). **A1 done (released in 1.2.0):** routing
 step-ups are detected and shown as a warning in the conversation; an optional "Never step up automatically" setting
 refuses instead. After a restart, a step that was running is `uncertain` (never cancelled, never re-run), its task
 `recoverable`; Mission Control offers a read-only check, stores the evidence and records the owner's decision; only
-read-only offline steps may be re-run by hand. Schema 12 (additive `task_steps.recovery`). No version bump, nothing
-published.
+read-only offline steps may be re-run by hand. Schema 12 (additive `task_steps.recovery`).
 
-**Spatial AI Workshop (2026-12-27, unreleased, no version bump):** the owner's "ATLAS Co-Pilot — Spatial AI Workshop"
+**Spatial AI Workshop (2026-12-27, released in 1.2.0 on 2026-12-28):** the owner's "ATLAS Co-Pilot — Spatial AI Workshop"
 specification. A new page (rail → Projects group). Real project records, tasks, missions, ORBIT sessions and workspace
 files are shown as cards around a neural visualiser whose 13 states come from real events. The page also has:
 - read-only previews: text, PDF/DOCX, images and STL/OBJ/GLB 3D;

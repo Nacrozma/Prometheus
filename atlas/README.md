@@ -5,12 +5,13 @@ provider you choose, remembers only what you approve, carries out tasks with a s
 tools, and shows everything it can reach on a live **Atlas Map**.
 
 > **Just want to use it on Windows? → [How to install ATLAS Co-Pilot](../INSTALL.md)**
-> Latest version: **1.1.0 — Neural Genesis** —
-> **[⬇ download ATLAS-Co-Pilot-Setup-x64.exe](https://github.com/Nacrozma/Prometheus/releases/download/atlas-v1.1.0/ATLAS-Co-Pilot-Setup-x64.exe)**
-> · [MSI](https://github.com/Nacrozma/Prometheus/releases/download/atlas-v1.1.0/ATLAS-Co-Pilot-x64.msi)
-> · [release page](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.1.0)
-> · SHA-256 `90fde5f6d8fd19021bdf6136d45d9c230136cb61c50d7de81cf7eb32bdfb8816` (also in `SHA256SUMS.txt`)
+> Latest version: **1.2.0 — the Spatial AI Workshop** —
+> **[⬇ download ATLAS-Co-Pilot-Setup-x64.exe](https://github.com/Nacrozma/Prometheus/releases/download/atlas-v1.2.0/ATLAS-Co-Pilot-Setup-x64.exe)**
+> · [MSI](https://github.com/Nacrozma/Prometheus/releases/download/atlas-v1.2.0/ATLAS-Co-Pilot-x64.msi)
+> · [release page](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.2.0)
+> · SHA-256 `13e39fe5166c72ee97ffce37b017b9e5a7859ac652eae684820ef8cece25d361` (also in `SHA256SUMS.txt`)
 >
+> New in 1.2.0: the **Spatial AI Workshop** — your real projects, tasks, missions, ORBIT sessions and files as cards around a neural visualiser whose states come from real events, with read-only previews (text, PDF/DOCX, images, 3D models) and saved layouts. Also an optional floating orb window and **experimental** webcam hand tracking (both off by default; hand tracking asks for consent first and runs locally). Routing step-ups are now shown, with an option to refuse them, and steps interrupted by closing Atlas are marked uncertain and never re-run automatically. Upgrading from 1.1.0 adds one database column and keeps a backup — see [release notes](docs/releases/ATLAS_1.2.0.md).
 > New in 1.1.0: **Neural Genesis**, Atlas's new introduction — a single neuron fires, synapses branch to every edge, they converge into Atlas's neural core, ATLAS decodes, then "Created with love." and the welcome (16.4 s). Every later start shows a 2.7 s wordless version (Settings → Desktop → Start-up animation), and reduced motion gets a still frame. Also fixes stopping a Forge command on Linux, which could kill every process of the user. Upgrading from 1.0.0 keeps everything (no database change) — see [release notes](docs/releases/ATLAS_1.1.0.md).
 > New in 1.0.0: **project workspaces** Atlas resumes from (brief, milestones, decisions, blockers, a suggested next step), ORBIT inside projects, approval cards that say what will happen, ten navigation sections, and installs and upgrades proven before every release — see [release notes](docs/releases/ATLAS_1.0.0.md).
 > New in 0.7.0: the **ORBIT universe** — a living electric-blue command environment with a particle-torus core, curved connections, chamfered panels with real actions and a full-screen heads-up layer (it also fixes ORBIT freezing with a session open in 0.5.0; 0.6.0 was never published). New in 0.5.0: **ORBIT** (plan out loud with Atlas around the voice ring), Tasks with reminders and a scheduler,
@@ -125,6 +126,8 @@ atlas/
 [Setup](docs/SETUP.md) · [Windows](docs/WINDOWS.md) · [Providers](docs/PROVIDERS.md) · [Tool development](docs/TOOL_DEVELOPMENT.md) ·
 [Integrations](docs/INTEGRATIONS.md) · [Memory](docs/MEMORY.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) ·
 [Release](docs/RELEASE.md) · [Testing](docs/TESTING.md) · [Test report](docs/TEST_REPORT.md) · [Decisions](docs/adr/) · [Changelog](CHANGELOG.md)
+
+**New in 1.2:** [Spatial AI Workshop](docs/workshop/README.md) · [Release notes](docs/releases/ATLAS_1.2.0.md)
 
 **New in 1.1:** [Neural Genesis](docs/ATLAS_FIRST_LAUNCH_EXPERIENCE.md) · [Release notes](docs/releases/ATLAS_1.1.0.md)
 

@@ -1,8 +1,8 @@
 # Prometheus
 
 > **Looking for ATLAS Co-Pilot (the Windows desktop app)? → [How to install it](INSTALL.md)**
-> (latest: **1.1.0 — Neural Genesis** — [download the installer](https://github.com/Nacrozma/Prometheus/releases/download/atlas-v1.1.0/ATLAS-Co-Pilot-Setup-x64.exe) ·
-> [release page](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.1.0)).
+> (latest: **1.2.0 — the Spatial AI Workshop** — [download the installer](https://github.com/Nacrozma/Prometheus/releases/download/atlas-v1.2.0/ATLAS-Co-Pilot-Setup-x64.exe) ·
+> [release page](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.2.0)).
 > Its source is in [`atlas/`](atlas/) and does not share code with Prometheus.
 
 > **Prometheus Desktop — latest: 2.7.0 — Stellar Genesis** (Windows 10/11, 64-bit, unsigned):
