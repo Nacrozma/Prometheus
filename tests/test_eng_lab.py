@@ -153,6 +153,9 @@ class Registry(unittest.TestCase):
             "arm_trajectory": dict(q_start_deg=[0, 60, -60, 0], q_end_deg=[30, 90, -30, 0]),
             "uncertainty": dict(values={"rho": 1.225, "V": 50.0}, uncertainties={"rho": 0.01, "V": 0.5}, expression="dynamic_pressure", samples=2000),
         }
+        # the engineering_calc calculators registered in P3 use the registry's own reference inputs (their known-answer
+        # tests are in tests/test_engineering.py and tests/test_units_registry.py)
+        cases.update({n: R.EXAMPLES[n] for n in R.MODELS if n not in cases and R.SPECS[n].evidence[0] == "tests/test_engineering.py"})
         self.assertEqual(set(cases), set(R.MODELS))
         for name, params in cases.items():
             r = R.run(name, **params)

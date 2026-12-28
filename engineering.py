@@ -23,7 +23,13 @@ BODIES = {                         # mu [m^3/s^2], mean/equatorial radius [m]
 }
 
 
-class CalcError(ValueError):
+try:                                   # one error type with the eng registry, so a calculator's input errors are reported alike
+    from eng import EngError as _BaseError
+except ImportError:                    # pragma: no cover - eng is part of Prometheus; kept optional for this module
+    _BaseError = ValueError
+
+
+class CalcError(_BaseError):
     """Bad input: the message says what to fix."""
 
 
@@ -270,24 +276,6 @@ def thermal_expansion(length: float, alpha: float, delta_T: float) -> Dict[str, 
 
 
 # ------------------------------------------------------------------------------ trusses
-def _solve(a: List[List[float]], b: List[float]) -> List[float]:
-    n = len(b)
-    m = [row[:] + [b[i]] for i, row in enumerate(a)]
-    for col in range(n):
-        piv = max(range(col, n), key=lambda r: abs(m[r][col]))
-        if abs(m[piv][col]) < 1e-10:
-            raise CalcError("the structure is unstable or mis-specified (singular equations): check supports and that members form triangles")
-        m[col], m[piv] = m[piv], m[col]
-        for r in range(col + 1, n):
-            f = m[r][col] / m[col][col]
-            for c in range(col, n + 1):
-                m[r][c] -= f * m[col][c]
-    x = [0.0] * n
-    for r in range(n - 1, -1, -1):
-        x[r] = (m[r][n] - sum(m[r][c] * x[c] for c in range(r + 1, n))) / m[r][r]
-    return x
-
-
 def truss(nodes: Dict[str, Tuple[float, float]], members: List[Tuple[str, str]], supports: Dict[str, str],
           loads: Dict[str, Tuple[float, float]]) -> Dict[str, Any]:
     """2-D statically determinate pin-jointed truss by the method of joints.
@@ -321,36 +309,27 @@ def truss(nodes: Dict[str, Tuple[float, float]], members: List[Tuple[str, str]],
     if m_count + r_count != 2 * n_count:
         raise CalcError(f"not statically determinate: members + reactions = {m_count + r_count} but 2 x nodes = {2 * n_count}. "
                         "This calculator only solves determinate trusses.")
-    index = {n: i for i, n in enumerate(names)}
-    a = [[0.0] * (m_count + r_count) for _ in range(2 * n_count)]
-    unit = []
     for k, (n1, n2) in enumerate(members):
         if n1 not in pos or n2 not in pos or n1 == n2:
             raise CalcError(f"member {k + 1} ({n1}-{n2}) uses unknown or identical nodes")
-        dx, dy = pos[n2][0] - pos[n1][0], pos[n2][1] - pos[n1][1]
-        length = math.hypot(dx, dy)
-        if length == 0:
+        if math.hypot(pos[n2][0] - pos[n1][0], pos[n2][1] - pos[n1][1]) == 0:
             raise CalcError(f"member {n1}-{n2} has zero length")
-        ux, uy = dx / length, dy / length
-        unit.append((ux, uy, length))
-        a[2 * index[n1]][k] += ux
-        a[2 * index[n1] + 1][k] += uy
-        a[2 * index[n2]][k] -= ux
-        a[2 * index[n2] + 1][k] -= uy
-    for j, (n, axis) in enumerate(reactions):
-        a[2 * index[n] + (0 if axis == "x" else 1)][m_count + j] += 1.0
-    rhs = [0.0] * (2 * n_count)
-    for n, (fx, fy) in loads.items():
-        rhs[2 * index[n]] -= _num(f"load {n}.Fx", fx)
-        rhs[2 * index[n] + 1] -= _num(f"load {n}.Fy", fy)
-    x = _solve(a, rhs)
-    forces = {f"{n1}-{n2}": x[k] for k, (n1, n2) in enumerate(members)}
-    out_reactions = {f"{n}.R{axis}": x[m_count + j] for j, (n, axis) in enumerate(reactions)}
-    return {"results": {"member_forces_N": forces,
-                        "member_state": {k: ("tension" if v > 1e-9 else "compression" if v < -1e-9 else "zero-force") for k, v in forces.items()},
-                        "reactions_N": out_reactions},
-            "formula": "equilibrium of every joint (sum Fx = 0, sum Fy = 0) solved as one linear system; tension positive",
-            "assumptions": ["pin joints", "loads only at joints", "members carry axial force only", "statically determinate"]}
+    clean_loads = {n: (_num(f"load {n}.Fx", fx), _num(f"load {n}.Fy", fy)) for n, (fx, fy) in loads.items()}
+    # P3: solved by the registered direct-stiffness model (eng.structures.truss_stiffness) instead of a second solver.
+    # For a determinate truss the member forces and reactions do not depend on E and A, so the defaults are used.
+    from eng import EngError, structures
+
+    try:
+        r = structures.truss_stiffness(pos, [list(m) for m in members], {n: str(k).lower() for n, k in supports.items()}, clean_loads)["results"]
+    except EngError as e:
+        raise CalcError(f"the truss is unstable: {e}") from None
+    forces = {k: float(v) for k, v in r["member_forces_N"].items()}
+    out_reactions = {f"{n}.R{axis}": float(v) for n, axis in reactions for key, v in r["reactions_N"].items() if key == f"{n}.{axis}"}
+    return {"results": {"member_forces_N": forces, "member_state": dict(r["member_state"]), "reactions_N": out_reactions},
+            "formula": "joint equilibrium of a determinate truss, solved by the direct stiffness method (eng.structures.truss_stiffness, "
+                       "model truss_stiffness); tension positive",
+            "assumptions": ["pin joints", "loads only at joints", "members carry axial force only", "statically determinate"],
+            "model": {"id": "truss_stiffness", "note": "engineering_calc 'truss' is an adapter over the registered model since P3"}}
 
 
 # ------------------------------------------------------------------------------ atmosphere & flight
@@ -365,18 +344,18 @@ def isa_atmosphere(altitude_m: float, altitude_type: str = "geopotential") -> Di
     if not 0 <= h <= 20000:
         raise CalcError("this implementation covers 0 to 20,000 m of the International Standard Atmosphere; "
                         "use standard_atmosphere_1976 for 0 to 86 km")
-    if h <= 11000:
-        t = 288.15 - 0.0065 * h
-        p = 101325.0 * (t / 288.15) ** (G0 / (0.0065 * R_AIR))
-    else:
-        t = 216.65
-        p = 22632.06 * math.exp(-G0 * (h - 11000.0) / (R_AIR * t))
-    rho = p / (R_AIR * t)
-    mu = 1.458e-6 * t ** 1.5 / (t + 110.4)
-    return {"results": {"temperature_K": t, "pressure_Pa": p, "density_kg_m3": rho, "speed_of_sound_m_s": math.sqrt(GAMMA_AIR * R_AIR * t),
-                        "dynamic_viscosity_Pa_s": mu, "altitude_type": kind, "geopotential_altitude_m": h},
-            "formula": "ISA: T = 288.15 - 0.0065 H (to 11 km), isothermal 216.65 K above, H = geopotential altitude; p from hydrostatics + ideal gas; Sutherland viscosity",
-            "assumptions": ["standard day", "dry air", f"altitude_m read as {kind} altitude"]}
+    # P3: computed by the registered model standard_atmosphere_1976 (identical to the ISA below 20 km), not a second copy.
+    from eng import atmosphere
+
+    r = atmosphere.standard_atmosphere_1976(h, altitude_type="geopotential")["results"]
+    return {"results": {"temperature_K": r["temperature_K"], "pressure_Pa": r["pressure_Pa"], "density_kg_m3": r["density_kg_m3"],
+                        "speed_of_sound_m_s": r["speed_of_sound_m_s"], "dynamic_viscosity_Pa_s": r["dynamic_viscosity_Pa_s"],
+                        "altitude_type": kind, "geopotential_altitude_m": h},
+            "formula": "ISA = U.S. Standard Atmosphere 1976 below 20 km: T = 288.15 - 0.0065 H (to 11 km), isothermal 216.65 K above, "
+                       "H = geopotential altitude; p from hydrostatics + ideal gas; Sutherland viscosity (eng.atmosphere, model "
+                       "standard_atmosphere_1976)",
+            "assumptions": ["standard day", "dry air", f"altitude_m read as {kind} altitude"],
+            "model": {"id": "standard_atmosphere_1976", "note": "engineering_calc 'isa_atmosphere' is an adapter over the registered model since P3"}}
 
 
 def lift(density: float, speed: float, area: float, cl: float) -> Dict[str, Any]:

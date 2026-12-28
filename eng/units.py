@@ -43,7 +43,7 @@ def _d(L=0, M=0, T=0, K=0, I=0, N=0, A=0) -> Dim:
 
 class UnitError(EngError):
     """A unit that cannot be read, or two units that cannot be converted. `code` is machine-readable:
-    unsupported_unit, case_mismatch, ambiguous_unit, incompatible_unit, incompatible_quantity, not_a_number, non_finite_input, overflow,
+    unsupported_unit, case_mismatch, ambiguous_unit, incompatible_unit, incompatible_quantity, temperature_difference (registry), not_a_number, non_finite_input, overflow,
     out_of_range."""
 
     def __init__(self, code: str, message: str):
@@ -239,6 +239,14 @@ def convert(value: float, from_unit: str, to_unit: str) -> float:
     if not (math.isfinite(si) and math.isfinite(out)):
         raise UnitError("overflow", f"{value} {from_unit} in {to_unit} is too large to represent")
     return out
+
+
+def is_affine(unit: str) -> bool:
+    """True for degC / degF (and their aliases): absolute temperatures with an offset, never a temperature difference."""
+    try:
+        return parse(unit).offset != 0.0
+    except UnitError:
+        return False
 
 
 def symbols_table() -> List[dict]:

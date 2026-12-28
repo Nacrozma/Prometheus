@@ -33,6 +33,7 @@ class Param:
     range: Optional[Tuple[Optional[float], Optional[float]]] = None
     choices: Optional[Tuple[Any, ...]] = None
     unit_by: Optional[Tuple[str, Dict[str, str]]] = None
+    difference: bool = False   # a temperature difference (K): affine units (degC, degF) are refused, not offset
 
     def unit_for(self, params: dict, defaults: Dict[str, Any]) -> Optional[str]:
         if self.unit_by:
@@ -498,6 +499,172 @@ SPECS: Dict[str, ModelSpec] = {s.id: s for s in (
         "analytically verified", (LAB_TESTS, VAL), "power-law propagation; Monte Carlo against linear (numerically verified)",
         open_params=True),
 )}
+
+
+# ------------------------------------------------------------------ closed-form calculators (engineering.py), P3
+# The engineering_calc calculators are registered here so there is one catalogue. Their numerical implementation stays
+# in engineering.py (one copy); engineering_calc and the registry call the same functions. Two older calculators were
+# duplicates of eng models and are now adapters over them (deprecated, replaced_by).
+ENG_CALC_TESTS = "tests/test_engineering.py"
+_CF_NOTE = "known-answer tests against textbook formulas worked by hand"
+_CF_CHANGES = (("1.0.0", "registered in the eng catalogue (P3); the engineering_calc calculator is unchanged"),)
+_BODY = T("body", "central body", ("earth", "moon", "mars"), "earth")
+_CLOSED_FORM = (
+    ModelSpec(
+        "section_properties", "Cross-section properties", "structures", "1.0.0",
+        (T("shape", "section shape", ("rectangle", "circle", "hollow_circle"), required=True),
+         P("b", "m", "width (rectangle)", range=(0, None)), P("h", "m", "height (rectangle)", range=(0, None)),
+         P("d", "m", "diameter (circle)", range=(0, None)), P("d_outer", "m", "outer diameter (hollow circle)", range=(0, None)),
+         P("d_inner", "m", "inner diameter (hollow circle)", range=(0, None))),
+        (O("area_m2", "m^2", "cross-section area"), O("I_m4", "m^4", "second moment of area about the bending axis"),
+         O("J_m4", "m^4", "polar moment of area (exact for circles; Ix + Iy for a rectangle)"),
+         O("c_m", "m", "distance from the neutral axis to the extreme fibre"), O("section_modulus_m3", "m^3", "elastic section modulus I / c")),
+        ("homogeneous section", "bending about the horizontal centroidal axis"),
+        ("J of a rectangle is Ix + Iy, not the torsion constant",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES, open_params=True),
+    ModelSpec(
+        "beam", "Beam reactions, moment and deflection (closed form)", "structures", "1.0.0",
+        (T("support", "support case", ("simply_supported", "cantilever"), required=True),
+         T("load", "load case", ("point", "udl"), required=True),
+         P("length", "m", "span", required=True, range=(0, None)),
+         Param("magnitude", "point load (N) or distributed load (N/m)", None, "number", True,
+               unit_by=("load", {"point": "N", "udl": "N/m"})),
+         P("E", "Pa", "Young's modulus", required=True, range=(0, None)),
+         P("I", "m^4", "second moment of area", required=True, range=(0, None)),
+         P("position", "m", "point-load position from the left support (default: midspan / free end)", range=(0, None))),
+        (O("reaction_left_N", "N", "left (or fixed-end) reaction"), O("reaction_right_N", "N", "right reaction"),
+         O("max_moment_Nm", "N m", "largest bending moment"), O("deflection_under_load_m", "m", "deflection at the load point"),
+         O("max_deflection_m", "m", "largest deflection"), O("span_to_deflection_ratio", "-", "length / max deflection")),
+        ("linear elastic", "small deflections", "Euler-Bernoulli bending", "prismatic beam"),
+        ("single load case; use frame for combinations, continuous beams or other supports",),
+        "analytically verified", (ENG_CALC_TESTS, STRUCT_TESTS), _CF_NOTE + "; cross-checked against frame", changes=_CF_CHANGES),
+    ModelSpec(
+        "bending_stress", "Bending stress", "structures", "1.0.0",
+        (P("moment", "N m", "bending moment", required=True), P("I", "m^4", "second moment of area", required=True, range=(0, None)),
+         P("c", "m", "distance from the neutral axis", required=True, range=(0, None))),
+        (O("sigma_Pa", "Pa", "bending stress M c / I"),),
+        ("linear elastic", "plane sections remain plane"), ("no stress concentration",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "safety_factor", "Factor of safety", "machine", "1.0.0",
+        (P("strength", "Pa", "allowable strength (same unit as the stress)", required=True, range=(0, None)),
+         P("stress", "Pa", "working stress", required=True)),
+        (O("factor_of_safety", "-", "strength / stress"),),
+        ("strength and stress of the same kind (e.g. yield vs von Mises)",), ("deterministic; no scatter or reliability",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "torsion_shear", "Shaft torsional shear stress", "machine", "1.0.0",
+        (P("torque", "N m", "applied torque", required=True), P("d", "m", "outer diameter", required=True, range=(0, None)),
+         P("d_inner", "m", "inner diameter (0 for a solid shaft)", default=0.0, range=(0, None))),
+        (O("tau_max_Pa", "Pa", "largest shear stress T r / J"), O("J_m4", "m^4", "polar moment of area")),
+        ("circular shaft", "linear elastic"), ("no stress concentration at keyways or shoulders",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "euler_buckling", "Euler column buckling", "structures", "1.0.0",
+        (P("E", "Pa", "Young's modulus", required=True, range=(0, None)), P("I", "m^4", "smallest second moment of area", required=True, range=(0, None)),
+         P("length", "m", "column length", required=True, range=(0, None)),
+         T("end_condition", "end conditions", ("pinned_pinned", "fixed_free", "fixed_pinned", "fixed_fixed"), "pinned_pinned")),
+        (O("critical_load_N", "N", "critical load pi^2 E I / (K L)^2"), O("effective_length_factor_K", "-", "effective-length factor")),
+        ("slender, initially straight column", "linear elastic", "concentric load"),
+        ("no inelastic (Johnson) buckling: unsafe for short columns", "theoretical K values"),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "plane_stress", "Plane stress: principal stresses and von Mises", "machine", "1.0.0",
+        (P("sigma_x", "Pa", "normal stress x", required=True), P("sigma_y", "Pa", "normal stress y", required=True),
+         P("tau_xy", "Pa", "shear stress", required=True)),
+        (O("sigma_1_Pa", "Pa", "largest principal stress"), O("sigma_2_Pa", "Pa", "smallest principal stress"),
+         O("tau_max_Pa", "Pa", "largest in-plane shear stress"), O("principal_angle_deg", "deg", "angle to the first principal axis"),
+         O("von_mises_Pa", "Pa", "von Mises equivalent stress")),
+        ("plane stress (sigma_z = 0)", "linear elastic"), ("in-plane maximum shear only",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "thermal_expansion", "Linear thermal expansion", "structures", "1.0.0",
+        (P("length", "m", "original length", required=True, range=(0, None)), P("alpha", "1/K", "coefficient of thermal expansion", required=True),
+         P("delta_T", "K", "temperature change (a difference: K or degR)", required=True, difference=True)),
+        (O("delta_L_m", "m", "change in length alpha L dT"),),
+        ("constant alpha over the range", "free expansion"), ("no thermal stress when restrained",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "lift", "Aerodynamic lift", "aerospace", "1.0.0",
+        (P("density", "kg/m^3", "air density", required=True, range=(0, None)), P("speed", "m/s", "airspeed", required=True, range=(0, None)),
+         P("area", "m^2", "reference (wing) area", required=True, range=(0, None)), P("cl", "-", "lift coefficient", required=True)),
+        (O("lift_N", "N", "lift q S CL"), O("dynamic_pressure_Pa", "Pa", "dynamic pressure 0.5 rho V^2")),
+        ("incompressible dynamic pressure",), ("CL must come from data for the configuration and Reynolds number",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "stall_speed", "Stall speed", "aerospace", "1.0.0",
+        (P("weight_N", "N", "aircraft weight", required=True, range=(0, None)), P("density", "kg/m^3", "air density", required=True, range=(0, None)),
+         P("area", "m^2", "wing area", required=True, range=(0, None)), P("cl_max", "-", "maximum lift coefficient", required=True, range=(0, None))),
+        (O("stall_speed_m_s", "m/s", "level-flight stall speed sqrt(2 W / (rho S CLmax))"),),
+        ("level, unaccelerated flight", "lift = weight"), ("no load factor, power or ground effect",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "reynolds_number", "Reynolds number", "aerospace", "1.0.0",
+        (P("density", "kg/m^3", "fluid density", required=True, range=(0, None)), P("speed", "m/s", "flow speed", required=True, range=(0, None)),
+         P("length", "m", "characteristic length", required=True, range=(0, None)),
+         P("viscosity", "Pa s", "dynamic viscosity", required=True, range=(0, None))),
+        (O("reynolds", "-", "rho V L / mu"),),
+        ("Newtonian fluid",), ("the characteristic length must match the correlation it is used with",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "circular_orbit", "Circular orbit", "aerospace", "1.0.0",
+        (P("altitude_m", "m", "altitude above the mean radius", required=True, range=(0, None)), _BODY),
+        (O("radius_m", "m", "orbit radius"), O("speed_m_s", "m/s", "circular speed"), O("period_s", "s", "orbital period"),
+         O("escape_speed_m_s", "m/s", "escape speed at that radius")),
+        ("two-body, point-mass gravity",), ("no J2, drag or third bodies",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "vis_viva", "Orbital speed (vis-viva)", "aerospace", "1.0.0",
+        (P("radius_m", "m", "distance from the body's centre", required=True, range=(0, None)),
+         P("semi_major_axis_m", "m", "orbit semi-major axis", required=True), _BODY),
+        (O("speed_m_s", "m/s", "speed sqrt(mu (2/r - 1/a))"),),
+        ("two-body, point-mass gravity",), ("no perturbations",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "hohmann", "Hohmann transfer", "aerospace", "1.0.0",
+        (P("altitude_1_m", "m", "initial circular-orbit altitude", required=True, range=(0, None)),
+         P("altitude_2_m", "m", "final circular-orbit altitude", required=True, range=(0, None)), _BODY),
+        (O("delta_v1_m_s", "m/s", "first burn"), O("delta_v2_m_s", "m/s", "second burn"), O("total_delta_v_m_s", "m/s", "sum of the burns"),
+         O("transfer_time_s", "s", "half the transfer-orbit period"), O("transfer_semi_major_axis_m", "m", "transfer-orbit semi-major axis")),
+        ("coplanar circular orbits", "impulsive burns", "two-body gravity"), ("no plane change, finite burns or losses",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    ModelSpec(
+        "rocket_equation", "Ideal rocket equation", "aerospace", "1.0.0",
+        (P("isp_s", "s", "specific impulse", required=True, range=(0, None)), P("mass_initial_kg", "kg", "initial mass", range=(0, None)),
+         P("mass_final_kg", "kg", "final (burn-out) mass", range=(0, None)), P("delta_v_m_s", "m/s", "required delta-v (instead of the masses)", range=(0, None))),
+        (O("delta_v_m_s", "m/s", "ideal delta-v Isp g0 ln(m0/mf) (when masses are given)"), O("mass_ratio", "-", "m0 / mf"),
+         O("propellant_fraction", "-", "1 - mf / m0"), O("exhaust_velocity_m_s", "m/s", "Isp g0")),
+        ("no gravity or drag losses", "constant Isp"), ("an upper bound on real delta-v; use trajectory for losses",),
+        "analytically verified", (ENG_CALC_TESTS,), _CF_NOTE, changes=_CF_CHANGES),
+    # retired duplicates: kept as adapters so engineering_calc callers keep working
+    ModelSpec(
+        "isa_atmosphere", "International Standard Atmosphere to 20 km (adapter)", "aerospace", "1.1.0",
+        (P("altitude_m", "m", "altitude (geopotential unless altitude_type says geometric)", required=True, range=(0, 20000)),
+         T("altitude_type", "how altitude_m is read", ("geopotential", "geometric"), "geopotential")),
+        (O("temperature_K", "K", "temperature"), O("pressure_Pa", "Pa", "pressure"), O("density_kg_m3", "kg/m^3", "density"),
+         O("speed_of_sound_m_s", "m/s", "speed of sound"), O("dynamic_viscosity_Pa_s", "Pa s", "dynamic viscosity (Sutherland)"),
+         O("altitude_type", None, "how altitude_m was read"), O("geopotential_altitude_m", "m", "geopotential altitude used")),
+        ("standard day", "dry air"), ("0 to 20 km only",),
+        "analytically verified", (ENG_CALC_TESTS, AERO_TESTS), "ISA table values; identical to standard_atmosphere_1976 below 20 km",
+        deprecated=True, replaced_by="standard_atmosphere_1976",
+        deprecation_note="computed by standard_atmosphere_1976 since P3; kept for engineering_calc callers",
+        changes=(("1.0.0", "own ISA implementation in engineering.py"),
+                 ("1.1.0", "computed by standard_atmosphere_1976 (P3); results agree with 1.0.0 to 1.2e-6 relative"))),
+    ModelSpec(
+        "truss", "Determinate 2-D truss (adapter)", "structures", "1.1.0",
+        _TRUSS_PARAMS[:2] + (S("supports", "supports {node: 'pin' | 'roller' | 'roller_x'}", required=True),
+                             S("loads", "nodal loads {node: [Fx, Fy]} in N", required=True)),
+        (O("member_forces_N", "N", "axial force per member (tension positive)"), O("member_state", None, "tension / compression / zero-force"),
+         O("reactions_N", "N", "support reactions {'A.Rx': ..., 'A.Ry': ...}")),
+        ("pin joints", "loads at joints only", "statically determinate"),
+        ("refuses indeterminate trusses; use truss_stiffness for those",),
+        "analytically verified", (ENG_CALC_TESTS, STRUCT_TESTS), "hand solutions by the method of joints",
+        deprecated=True, replaced_by="truss_stiffness",
+        deprecation_note="solved by truss_stiffness since P3; kept for engineering_calc callers",
+        changes=(("1.0.0", "method of joints in engineering.py"),
+                 ("1.1.0", "solved by truss_stiffness (P3); same forces and reactions to 1e-12 relative"))),
+)
+SPECS.update({s.id: s for s in _CLOSED_FORM})
 
 
 def check(spec: ModelSpec) -> list:

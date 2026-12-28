@@ -247,6 +247,39 @@ EXAMPLES: Dict[str, dict] = {        # a valid, meaningful starting input for ev
 }
 
 
+def _closed_form(name: str) -> Callable[..., dict]:
+    """A calculator of engineering.py (engineering_calc), run by the registry: the same function, one implementation."""
+    def run(**p) -> dict:
+        import engineering
+
+        return engineering.CALCULATIONS[name][0](**p)
+    run.__name__ = name
+    return run
+
+
+_CLOSED_FORM_CATEGORY = {s.id: s.category for s in metadata._CLOSED_FORM}
+MODELS.update({n: (_closed_form(n), c, "") for n, c in _CLOSED_FORM_CATEGORY.items()})
+EXAMPLES.update({
+    "section_properties": dict(shape="rectangle", b=0.05, h=0.10),
+    "beam": dict(support="simply_supported", load="point", length=2.0, magnitude=10000, E=200e9, I=4.1667e-6),
+    "bending_stress": dict(moment=5000, I=4.1667e-6, c=0.05),
+    "safety_factor": dict(strength=250e6, stress=100e6),
+    "torsion_shear": dict(torque=100, d=0.02),
+    "euler_buckling": dict(E=200e9, I=1e-8, length=1.0, end_condition="pinned_pinned"),
+    "plane_stress": dict(sigma_x=80e6, sigma_y=-40e6, tau_xy=30e6),
+    "thermal_expansion": dict(length=1.0, alpha=12e-6, delta_T=50),
+    "lift": dict(density=1.225, speed=30, area=10, cl=1.0),
+    "stall_speed": dict(weight_N=5000, density=1.225, area=10, cl_max=1.4),
+    "reynolds_number": dict(density=1.225, speed=30, length=1.0, viscosity=1.81e-5),
+    "circular_orbit": dict(altitude_m=400e3, body="earth"),
+    "vis_viva": dict(radius_m=7e6, semi_major_axis_m=8e6, body="earth"),
+    "hohmann": dict(altitude_1_m=300e3, altitude_2_m=35786e3, body="earth"),
+    "rocket_equation": dict(isp_s=300, mass_initial_kg=1000, mass_final_kg=400),
+    "isa_atmosphere": dict(altitude_m=5000),
+    "truss": dict(nodes={"A": [0, 0], "B": [4, 0], "C": [2, 3]}, members=[["A", "B"], ["A", "C"], ["B", "C"]],
+                  supports={"A": "pin", "B": "roller"}, loads={"C": [0, -10000]}),
+})
+
 SPECS = metadata.SPECS
 assert set(SPECS) == set(MODELS), "every registered model needs metadata (eng/metadata.py)"
 # MODELS keeps its historical shape (function, category, usage text); the text now comes from the metadata.
@@ -307,6 +340,9 @@ def _normalise(spec: "metadata.ModelSpec", params: dict, diags: list):
             if not unit:
                 raise U.UnitError("unsupported_conversion", f"'{k}' has no unit for these settings")
             val = v["value"]
+            if p.difference and U.is_affine(str(v["unit"])):
+                raise U.UnitError("temperature_difference", f"'{k}' is a temperature difference: give it in K or degR "
+                                  f"(a difference of 1 degC is 1 K); {v['unit']} would be read as an absolute temperature")
             try:
                 if p.kind == "number_list":
                     if not isinstance(val, (list, tuple)):

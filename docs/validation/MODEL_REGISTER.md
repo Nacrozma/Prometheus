@@ -4,7 +4,30 @@ Generated from `eng/metadata.py` by `python tools/gen_model_register.py`; do not
 
 Inputs: a number is read in the unit shown (SI unless the name says otherwise); `{"value": x, "unit": "..."}` is converted and checked (incompatible dimensions and unknown units are refused). Ranges are the model's stated validity: a value outside gives an `outside_valid_range` warning. Validation classes are defined in [`docs/VALIDATION.md`](../VALIDATION.md); no model is hardware tested.
 
-24 models.
+41 models.
+
+## `circular_orbit` — Circular orbit
+
+* Version **1.0.0** · category aerospace · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `altitude_m` | m | yes |  | 0 …  | altitude above the mean radius (number) |
+| `body` | — |  | "earth" | earth, moon, mars | central body (text) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `radius_m` | m | orbit radius |
+| `speed_m_s` | m/s | circular speed |
+| `period_s` | s | orbital period |
+| `escape_speed_m_s` | m/s | escape speed at that radius |
+
+Assumptions: two-body, point-mass gravity.
+
+Limitations: no J2, drag or third bodies.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
 
 ## `expansion_fan` — Prandtl-Meyer expansion
 
@@ -35,6 +58,58 @@ Limitations: no real-gas effects: results in air become unreliable above about M
 
 Versions: 1.0.0 first registered version.
 
+## `hohmann` — Hohmann transfer
+
+* Version **1.0.0** · category aerospace · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `altitude_1_m` | m | yes |  | 0 …  | initial circular-orbit altitude (number) |
+| `altitude_2_m` | m | yes |  | 0 …  | final circular-orbit altitude (number) |
+| `body` | — |  | "earth" | earth, moon, mars | central body (text) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `delta_v1_m_s` | m/s | first burn |
+| `delta_v2_m_s` | m/s | second burn |
+| `total_delta_v_m_s` | m/s | sum of the burns |
+| `transfer_time_s` | s | half the transfer-orbit period |
+| `transfer_semi_major_axis_m` | m | transfer-orbit semi-major axis |
+
+Assumptions: coplanar circular orbits; impulsive burns; two-body gravity.
+
+Limitations: no plane change, finite burns or losses.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
+## `isa_atmosphere` — International Standard Atmosphere to 20 km (adapter)
+
+* Version **1.1.0** · category aerospace · validation **analytically verified** (ISA table values; identical to standard_atmosphere_1976 below 20 km)
+* Evidence: `tests/test_engineering.py`, `tests/test_eng_aerospace.py`
+* **Deprecated**: use `standard_atmosphere_1976`. computed by standard_atmosphere_1976 since P3; kept for engineering_calc callers
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `altitude_m` | m | yes |  | 0 … 20000 | altitude (geopotential unless altitude_type says geometric) (number) |
+| `altitude_type` | — |  | "geopotential" | geopotential, geometric | how altitude_m is read (text) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `temperature_K` | K | temperature |
+| `pressure_Pa` | Pa | pressure |
+| `density_kg_m3` | kg/m^3 | density |
+| `speed_of_sound_m_s` | m/s | speed of sound |
+| `dynamic_viscosity_Pa_s` | Pa s | dynamic viscosity (Sutherland) |
+| `altitude_type` | — | how altitude_m was read |
+| `geopotential_altitude_m` | m | geopotential altitude used |
+
+Assumptions: standard day; dry air.
+
+Limitations: 0 to 20 km only.
+
+Versions: 1.0.0 own ISA implementation in engineering.py; 1.1.0 computed by standard_atmosphere_1976 (P3); results agree with 1.0.0 to 1.2e-6 relative.
+
 ## `isentropic` — Isentropic flow ratios
 
 * Version **1.0.0** · category aerospace · validation **analytically verified** (NACA 1135 / textbook values)
@@ -59,6 +134,29 @@ Assumptions: steady, adiabatic, inviscid; calorically perfect gas (constant gamm
 Limitations: no real-gas effects: results in air become unreliable above about Mach 5.
 
 Versions: 1.0.0 first registered version.
+
+## `lift` — Aerodynamic lift
+
+* Version **1.0.0** · category aerospace · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `density` | kg/m^3 | yes |  | 0 …  | air density (number) |
+| `speed` | m/s | yes |  | 0 …  | airspeed (number) |
+| `area` | m^2 | yes |  | 0 …  | reference (wing) area (number) |
+| `cl` | - | yes |  |  | lift coefficient (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `lift_N` | N | lift q S CL |
+| `dynamic_pressure_Pa` | Pa | dynamic pressure 0.5 rho V^2 |
+
+Assumptions: incompressible dynamic pressure.
+
+Limitations: CL must come from data for the configuration and Reynolds number.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
 
 ## `mach_sweep` — Normal-shock properties against Mach (plots)
 
@@ -207,6 +305,75 @@ Limitations: no real-gas effects: results in air become unreliable above about M
 
 Versions: 1.0.0 first registered version.
 
+## `reynolds_number` — Reynolds number
+
+* Version **1.0.0** · category aerospace · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `density` | kg/m^3 | yes |  | 0 …  | fluid density (number) |
+| `speed` | m/s | yes |  | 0 …  | flow speed (number) |
+| `length` | m | yes |  | 0 …  | characteristic length (number) |
+| `viscosity` | Pa s | yes |  | 0 …  | dynamic viscosity (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `reynolds` | - | rho V L / mu |
+
+Assumptions: Newtonian fluid.
+
+Limitations: the characteristic length must match the correlation it is used with.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
+## `rocket_equation` — Ideal rocket equation
+
+* Version **1.0.0** · category aerospace · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `isp_s` | s | yes |  | 0 …  | specific impulse (number) |
+| `mass_initial_kg` | kg |  |  | 0 …  | initial mass (number) |
+| `mass_final_kg` | kg |  |  | 0 …  | final (burn-out) mass (number) |
+| `delta_v_m_s` | m/s |  |  | 0 …  | required delta-v (instead of the masses) (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `delta_v_m_s` | m/s | ideal delta-v Isp g0 ln(m0/mf) (when masses are given) |
+| `mass_ratio` | - | m0 / mf |
+| `propellant_fraction` | - | 1 - mf / m0 |
+| `exhaust_velocity_m_s` | m/s | Isp g0 |
+
+Assumptions: no gravity or drag losses; constant Isp.
+
+Limitations: an upper bound on real delta-v; use trajectory for losses.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
+## `stall_speed` — Stall speed
+
+* Version **1.0.0** · category aerospace · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `weight_N` | N | yes |  | 0 …  | aircraft weight (number) |
+| `density` | kg/m^3 | yes |  | 0 …  | air density (number) |
+| `area` | m^2 | yes |  | 0 …  | wing area (number) |
+| `cl_max` | - | yes |  | 0 …  | maximum lift coefficient (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `stall_speed_m_s` | m/s | level-flight stall speed sqrt(2 W / (rho S CLmax)) |
+
+Assumptions: level, unaccelerated flight; lift = weight.
+
+Limitations: no load factor, power or ground effect.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
 ## `standard_atmosphere_1976` — U.S. Standard Atmosphere 1976 (0-86 km)
 
 * Version **1.1.0** · category aerospace · validation **analytically verified** (published layer and table values)
@@ -329,6 +496,27 @@ Assumptions: planar point mass over a spherical, non-rotating Earth (or flat wit
 Limitations: numerical error only; model error is not estimated.
 
 Versions: 1.0.0 first registered version.
+
+## `vis_viva` — Orbital speed (vis-viva)
+
+* Version **1.0.0** · category aerospace · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `radius_m` | m | yes |  | 0 …  | distance from the body's centre (number) |
+| `semi_major_axis_m` | m | yes |  |  | orbit semi-major axis (number) |
+| `body` | — |  | "earth" | earth, moon, mars | central body (text) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `speed_m_s` | m/s | speed sqrt(mu (2/r - 1/a)) |
+
+Assumptions: two-body, point-mass gravity.
+
+Limitations: no perturbations.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
 
 ## `arm_trajectory` — Robot-arm joint torques along a move
 
@@ -633,6 +821,51 @@ Limitations: estimates; use test data for design.
 
 Versions: 1.0.0 first registered version.
 
+## `plane_stress` — Plane stress: principal stresses and von Mises
+
+* Version **1.0.0** · category machine · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `sigma_x` | Pa | yes |  |  | normal stress x (number) |
+| `sigma_y` | Pa | yes |  |  | normal stress y (number) |
+| `tau_xy` | Pa | yes |  |  | shear stress (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `sigma_1_Pa` | Pa | largest principal stress |
+| `sigma_2_Pa` | Pa | smallest principal stress |
+| `tau_max_Pa` | Pa | largest in-plane shear stress |
+| `principal_angle_deg` | deg | angle to the first principal axis |
+| `von_mises_Pa` | Pa | von Mises equivalent stress |
+
+Assumptions: plane stress (sigma_z = 0); linear elastic.
+
+Limitations: in-plane maximum shear only.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
+## `safety_factor` — Factor of safety
+
+* Version **1.0.0** · category machine · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `strength` | Pa | yes |  | 0 …  | allowable strength (same unit as the stress) (number) |
+| `stress` | Pa | yes |  |  | working stress (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `factor_of_safety` | - | strength / stress |
+
+Assumptions: strength and stress of the same kind (e.g. yield vs von Mises).
+
+Limitations: deterministic; no scatter or reliability.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
 ## `shaft` — Shaft sizing or check (DE-Goodman)
 
 * Version **1.0.0** · category machine · validation **analytically verified**
@@ -668,6 +901,28 @@ Limitations: stress-concentration factors must be supplied.
 
 Versions: 1.0.0 first registered version.
 
+## `torsion_shear` — Shaft torsional shear stress
+
+* Version **1.0.0** · category machine · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `torque` | N m | yes |  |  | applied torque (number) |
+| `d` | m | yes |  | 0 …  | outer diameter (number) |
+| `d_inner` | m |  | 0.0 | 0 …  | inner diameter (0 for a solid shaft) (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `tau_max_Pa` | Pa | largest shear stress T r / J |
+| `J_m4` | m^4 | polar moment of area |
+
+Assumptions: circular shaft; linear elastic.
+
+Limitations: no stress concentration at keyways or shoulders.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
 ## `uncertainty` — Uncertainty propagation (GUM and Monte Carlo)
 
 * Version **1.0.0** · category method · validation **analytically verified** (power-law propagation; Monte Carlo against linear (numerically verified))
@@ -691,6 +946,80 @@ Assumptions: uncorrelated inputs; normal input distributions (Monte Carlo).
 Limitations: measurement and propagation uncertainty only; model-form error is not estimated.
 
 Versions: 1.0.0 first registered version.
+
+## `beam` — Beam reactions, moment and deflection (closed form)
+
+* Version **1.0.0** · category structures · validation **analytically verified** (known-answer tests against textbook formulas worked by hand; cross-checked against frame)
+* Evidence: `tests/test_engineering.py`, `tests/test_eng_structures_machine.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `support` | — | yes |  | simply_supported, cantilever | support case (text) |
+| `load` | — | yes |  | point, udl | load case (text) |
+| `length` | m | yes |  | 0 …  | span (number) |
+| `magnitude` | point: N; udl: N/m (by load) | yes |  |  | point load (N) or distributed load (N/m) (number) |
+| `E` | Pa | yes |  | 0 …  | Young's modulus (number) |
+| `I` | m^4 | yes |  | 0 …  | second moment of area (number) |
+| `position` | m |  |  | 0 …  | point-load position from the left support (default: midspan / free end) (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `reaction_left_N` | N | left (or fixed-end) reaction |
+| `reaction_right_N` | N | right reaction |
+| `max_moment_Nm` | N m | largest bending moment |
+| `deflection_under_load_m` | m | deflection at the load point |
+| `max_deflection_m` | m | largest deflection |
+| `span_to_deflection_ratio` | - | length / max deflection |
+
+Assumptions: linear elastic; small deflections; Euler-Bernoulli bending; prismatic beam.
+
+Limitations: single load case; use frame for combinations, continuous beams or other supports.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
+## `bending_stress` — Bending stress
+
+* Version **1.0.0** · category structures · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `moment` | N m | yes |  |  | bending moment (number) |
+| `I` | m^4 | yes |  | 0 …  | second moment of area (number) |
+| `c` | m | yes |  | 0 …  | distance from the neutral axis (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `sigma_Pa` | Pa | bending stress M c / I |
+
+Assumptions: linear elastic; plane sections remain plane.
+
+Limitations: no stress concentration.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
+## `euler_buckling` — Euler column buckling
+
+* Version **1.0.0** · category structures · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `E` | Pa | yes |  | 0 …  | Young's modulus (number) |
+| `I` | m^4 | yes |  | 0 …  | smallest second moment of area (number) |
+| `length` | m | yes |  | 0 …  | column length (number) |
+| `end_condition` | — |  | "pinned_pinned" | pinned_pinned, fixed_free, fixed_pinned, fixed_fixed | end conditions (text) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `critical_load_N` | N | critical load pi^2 E I / (K L)^2 |
+| `effective_length_factor_K` | - | effective-length factor |
+
+Assumptions: slender, initially straight column; linear elastic; concentric load.
+
+Limitations: no inelastic (Johnson) buckling: unsafe for short columns; theoretical K values.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
 
 ## `frame` — 2-D rigid frame / continuous beam (direct stiffness)
 
@@ -723,6 +1052,80 @@ Assumptions: linear elastic; small displacements; Euler-Bernoulli bending; unifo
 Limitations: no shear deformation; no P-delta or buckling; no hinges inside members.
 
 Versions: 1.0.0 first registered version.
+
+## `section_properties` — Cross-section properties
+
+* Version **1.0.0** · category structures · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `shape` | — | yes |  | rectangle, circle, hollow_circle | section shape (text) |
+| `b` | m |  |  | 0 …  | width (rectangle) (number) |
+| `h` | m |  |  | 0 …  | height (rectangle) (number) |
+| `d` | m |  |  | 0 …  | diameter (circle) (number) |
+| `d_outer` | m |  |  | 0 …  | outer diameter (hollow circle) (number) |
+| `d_inner` | m |  |  | 0 …  | inner diameter (hollow circle) (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `area_m2` | m^2 | cross-section area |
+| `I_m4` | m^4 | second moment of area about the bending axis |
+| `J_m4` | m^4 | polar moment of area (exact for circles; Ix + Iy for a rectangle) |
+| `c_m` | m | distance from the neutral axis to the extreme fibre |
+| `section_modulus_m3` | m^3 | elastic section modulus I / c |
+
+Assumptions: homogeneous section; bending about the horizontal centroidal axis.
+
+Limitations: J of a rectangle is Ix + Iy, not the torsion constant.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
+## `thermal_expansion` — Linear thermal expansion
+
+* Version **1.0.0** · category structures · validation **analytically verified** (known-answer tests against textbook formulas worked by hand)
+* Evidence: `tests/test_engineering.py`
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `length` | m | yes |  | 0 …  | original length (number) |
+| `alpha` | 1/K | yes |  |  | coefficient of thermal expansion (number) |
+| `delta_T` | K | yes |  |  | temperature change (a difference: K or degR) (number) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `delta_L_m` | m | change in length alpha L dT |
+
+Assumptions: constant alpha over the range; free expansion.
+
+Limitations: no thermal stress when restrained.
+
+Versions: 1.0.0 registered in the eng catalogue (P3); the engineering_calc calculator is unchanged.
+
+## `truss` — Determinate 2-D truss (adapter)
+
+* Version **1.1.0** · category structures · validation **analytically verified** (hand solutions by the method of joints)
+* Evidence: `tests/test_engineering.py`, `tests/test_eng_structures_machine.py`
+* **Deprecated**: use `truss_stiffness`. solved by truss_stiffness since P3; kept for engineering_calc callers
+
+| Parameter | Unit | Required | Default | Valid range / choices | Description |
+|---|---|---|---|---|---|
+| `nodes` | — | yes |  |  | node coordinates {name: [x, y]} in m (structure) |
+| `members` | — | yes |  |  | members as [node, node] pairs (structure) |
+| `supports` | — | yes |  |  | supports {node: 'pin' \| 'roller' \| 'roller_x'} (structure) |
+| `loads` | — | yes |  |  | nodal loads {node: [Fx, Fy]} in N (structure) |
+
+| Output | Unit | Description |
+|---|---|---|
+| `member_forces_N` | N | axial force per member (tension positive) |
+| `member_state` | — | tension / compression / zero-force |
+| `reactions_N` | N | support reactions {'A.Rx': ..., 'A.Ry': ...} |
+
+Assumptions: pin joints; loads at joints only; statically determinate.
+
+Limitations: refuses indeterminate trusses; use truss_stiffness for those.
+
+Versions: 1.0.0 method of joints in engineering.py; 1.1.0 solved by truss_stiffness (P3); same forces and reactions to 1e-12 relative.
 
 ## `truss_stiffness` — 2-D truss (direct stiffness)
 
