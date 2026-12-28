@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 from typing import List, Optional
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,6 +58,32 @@ def _sources_hash(sketch: str = SKETCH) -> str:
 
 
 _built_for: dict = {}
+# Windows (MinGW g++): a DLL that links the GCC runtime dynamically needs libstdc++-6.dll and friends on the DLL
+# search path, which ctypes does not have, so the runtime is linked in statically. -fPIC is meaningless there.
+_WINDOWS = os.name == "nt"
+_SUFFIX = ".dll" if _WINDOWS else ".so"
+_PLATFORM_FLAGS = ("-static", "-static-libgcc", "-static-libstdc++") if _WINDOWS else ("-fPIC",)
+_STALE_S = 3600.0
+
+
+def _sweep(out_dir: str) -> None:
+    """Remove per-instance copies left behind by earlier processes. POSIX deletes a copy right after loading it;
+    Windows cannot delete a loaded DLL, so copies stay until a later run removes them (best effort)."""
+    now = time.time()
+    try:
+        names = os.listdir(out_dir)
+    except OSError:
+        return
+    for name in names:
+        parts = name.split(".")
+        if not name.startswith("armfw-") or len(parts) < 4 or parts[1] == str(os.getpid()):
+            continue                                   # the built library itself, or this process's own copies
+        path = os.path.join(out_dir, name)
+        try:
+            if now - os.path.getmtime(path) > _STALE_S:
+                os.remove(path)
+        except OSError:
+            pass
 
 
 def build(force: bool = False, sketch: Optional[str] = None) -> str:
@@ -72,10 +99,11 @@ def build(force: bool = False, sketch: Optional[str] = None) -> str:
             raise RuntimeError("no C++ compiler (g++/clang++) found")
         out_dir = os.path.join(tempfile.gettempdir(), "prometheus-armfw")
         os.makedirs(out_dir, exist_ok=True)
-        lib = os.path.join(out_dir, f"armfw-{_sources_hash(sketch)}.so")
+        _sweep(out_dir)
+        lib = os.path.join(out_dir, f"armfw-{_sources_hash(sketch)}{_SUFFIX}")
         if force or not os.path.exists(lib):
             tmp = lib + f".{os.getpid()}.tmp"
-            cmd = [cxx, "-std=c++11", "-Wall", "-Wextra", "-Werror", "-O1", "-shared", "-fPIC", "-I", STUB,
+            cmd = [cxx, "-std=c++11", "-Wall", "-Wextra", "-Werror", "-O1", "-shared", *_PLATFORM_FLAGS, "-I", STUB,
                    f'-DARM_SKETCH="{sketch}"', HARNESS, "-o", tmp]
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
             if r.returncode != 0:
@@ -91,13 +119,13 @@ def _load_fresh(sketch: Optional[str] = None) -> ctypes.CDLL:
     lib = build(sketch=sketch)
     with _lock:
         _counter += 1
-        copy = f"{lib}.{os.getpid()}.{_counter}.so"
+        copy = f"{os.path.splitext(lib)[0]}.{os.getpid()}.{_counter}{_SUFFIX}"
     shutil.copyfile(lib, copy)
     try:
         dll = ctypes.CDLL(copy)
     finally:
         try:
-            os.remove(copy)                      # the loaded image stays mapped (POSIX); nothing is left behind
+            os.remove(copy)                      # POSIX: the loaded image stays mapped; Windows: refused, see _sweep
         except OSError:
             pass
     dll.fw_current.restype = ctypes.c_double
