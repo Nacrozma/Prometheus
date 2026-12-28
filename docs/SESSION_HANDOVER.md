@@ -428,3 +428,10 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   rerun and compare for free.
 * Known issues: the proposals list shows long text on one line (horizontal scroll); suggestions for vague requirements can
   be weak (stated in the doc); the Lab plot area stays empty for models without series (pre-existing layout).
+* CI: P3 `7eb2dfb` — prometheus-tests 52268113458 pass, atlas 52268113552 pass; its Windows run 52268123625 passed
+  tests-windows and was then cancelled by the next dispatch (`cancel-in-progress`). P4 `d51983a` (contains P3) —
+  prometheus-tests 52271341295 pass; prometheus-desktop 52271356099 (dispatched, publish off) pass: tests-windows,
+  build, install, upgrade from the previous release, self-test, uninstall; publish skipped. atlas 52271341287 was still
+  queued when this was written (no atlas files changed).
+* Next action: report P3 + P4 to the owner. Do not start P5 (hardware safety) without the owner. No release or version
+  bump without the owner's explicit decision.
