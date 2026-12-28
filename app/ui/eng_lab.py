@@ -5,6 +5,10 @@ input (the model's example), so pressing Run immediately shows a real result and
 "Run & record" keeps a re-runnable experiment (written through the audited engineering_lab tool). Secondary:
 experiments list, re-run (reproducibility check), report (Markdown, HTML, PDF). Every result says what it is: a
 model output with its assumptions, never a measurement.
+
+Everything shown about a model (version, validation class, parameters with units and valid ranges, outputs,
+assumptions, limitations) comes from the registry metadata (eng/metadata.py); picking a model shows that reference
+until the first run.
 """
 
 from __future__ import annotations
@@ -36,6 +40,40 @@ def _fmt(v) -> str:
     return str(v)
 
 
+def _range_text(p: dict) -> str:
+    if p.get("choices"):
+        return " | ".join(map(str, p["choices"]))
+    if p.get("range"):
+        lo, hi = p["range"]
+        if lo is None:
+            return "" if hi is None else f"≤ {_fmt(hi)}"
+        return f"≥ {_fmt(lo)}" if hi is None else f"{_fmt(lo)} … {_fmt(hi)}"
+    return ""
+
+
+def spec_html(d: dict) -> str:
+    """The model reference shown before a run: what it computes, in which units, where it is valid, how it was checked."""
+    e = html.escape
+    dep = (f"<p style='color:{T.WARN};'>Deprecated" + (f": use {e(d['replaced_by'])}" if d.get("replaced_by") else "") + "</p>") if d.get("deprecated") else ""
+    rows = []
+    for p in d["params"]:
+        unit = p.get("unit") or (" / ".join(f"{v} ({k})" for k, v in p["unit_by"][1].items()) if p.get("unit_by") else "")
+        unit = "" if unit in ("-", "1") else unit
+        opt = "" if p["required"] else f"<span style='color:{T.TEXT_FAINT};'> optional</span>"
+        rows.append(f"<tr><td style='padding:2px 10px 2px 0; white-space:nowrap;'><b>{e(p['name'])}</b>{opt}</td>"
+                    f"<td style='color:{T.HIGHLIGHT}; padding-right:10px;'>{e(unit)}</td>"
+                    f"<td style='color:{T.TEXT_SECONDARY}; padding-right:10px; white-space:nowrap;'>{e(_range_text(p))}</td>"
+                    f"<td style='color:{T.TEXT_SECONDARY};'>{e(p['description'])}</td></tr>")
+    outs = ", ".join(f"{e(o['name'])}" + (f" [{e(o['unit'])}]" if o.get("unit") and o["unit"] not in ("-", "1") else "") for o in d["outputs"])
+    return (f"<p style='color:{T.TEXT_FAINT}; margin:0;'>Model reference · press Run to compute with the inputs on the left</p>{dep}"
+            f"<p style='color:{T.TEXT_SECONDARY}; margin-top:8px;'>Parameters (unit · valid range · meaning)</p><table>{''.join(rows)}</table>"
+            f"<p style='color:{T.TEXT_SECONDARY}; margin-top:8px;'>Outputs</p><p>{outs}</p>"
+            f"<p style='color:{T.TEXT_SECONDARY}; margin-top:8px;'>Assumptions</p><ul>" + "".join(f"<li>{e(a)}</li>" for a in d["assumptions"]) + "</ul>"
+            f"<p style='color:{T.TEXT_SECONDARY};'>Limitations</p><ul>" + "".join(f"<li>{e(a)}</li>" for a in d["limitations"]) + "</ul>"
+            f"<p style='color:{T.TEXT_FAINT};'>Validation: {e(d['validation'])}" + (f" ({e(d['validation_note'])})" if d.get("validation_note") else "")
+            + f" · evidence {e(', '.join(d['evidence']))}</p>")
+
+
 def result_html(out: dict) -> str:
     from eng.report import _flat
 
@@ -45,14 +83,24 @@ def result_html(out: dict) -> str:
     res = {k: v for k, v in (out.get("results") or {}).items() if k not in ("inputs", "material_properties")} if isinstance(out.get("results"), dict) else out.get("results", {})
     rows = "".join(f"<tr><td style='color:{T.TEXT_SECONDARY}; padding:3px 14px 3px 0;'>{e(str(k).replace('_', ' '))}</td>"
                    f"<td style='font-weight:600;'>{e(_fmt(v))}</td></tr>" for k, v in _flat(res)[:80])
-    parts = [f"<p style='color:{T.TEXT_FAINT}; margin:0;'>Model output (software) · eng model {e(str(out.get('model_version', '?')))} · not a measurement</p>",
-             f"<table>{rows}</table>"]
+    ver = f"{out.get('model', 'model')} v{out.get('model_version', '?')}" if out.get("model") else f"eng model {out.get('model_version', '?')}"
+    units_used = (out.get("units") or {}).get("inputs") or {}
+    given = (out.get("units") or {}).get("given") or {}
+    parts = [f"<p style='color:{T.TEXT_FAINT}; margin:0;'>Model output (software) · {e(str(ver))}"
+             + (f" · {e(str(out['validation']))}" if out.get("validation") else "") + " · not a measurement</p>"]
+    conv = [f"{k} from {given[k]} to {u}" for k, u in units_used.items() if k in given]
+    if conv:   # provenance: what was converted at the registry boundary (the full unit record is kept with the result)
+        parts.append(f"<p style='color:{T.TEXT_FAINT}; margin:2px 0 4px 0;'>Converted {e(', '.join(conv))}</p>")
+    parts.append(f"<table>{rows}</table>")
     if out.get("formula"):
         parts.append(f"<p style='color:{T.TEXT_SECONDARY}; margin-top:10px;'>Equations</p><pre style='color:{T.HIGHLIGHT}; white-space:pre-wrap;'>{e(str(out['formula']))}</pre>")
     if out.get("assumptions"):
         parts.append(f"<p style='color:{T.TEXT_SECONDARY}; margin-top:8px;'>Assumptions and limits</p><ul>" + "".join(f"<li>{e(str(a))}</li>" for a in out["assumptions"]) + "</ul>")
     for w in out.get("warnings", []) or []:
         parts.append(f"<p style='color:{T.WARN};'>⚠ {e(str(w))}</p>")
+    for d in out.get("diagnostics", []) or []:   # info notes; warnings are listed above, unit reading is shown with the inputs
+        if d.get("severity") == "info" and d.get("code") != "legacy_si_assumed":
+            parts.append(f"<p style='color:{T.TEXT_FAINT};'>ⓘ {e(str(d.get('message', '')))}</p>")
     return "".join(parts)
 
 
@@ -101,7 +149,8 @@ class EngineeringLab(QWidget):
         ml.addWidget(self.title)
         self.doc = label("", "faint", selectable=True)
         ml.addWidget(self.doc)
-        ml.addWidget(label("INPUTS (JSON, SI units)", "eyebrow"))
+        ml.addWidget(label("INPUTS (JSON)", "eyebrow"))
+        ml.addWidget(label('Numbers are read in the units listed for the model; write {"value": 30, "unit": "km"} to use another unit.', "faint"))
         self.params = QPlainTextEdit()
         self.params.setAccessibleName("Model inputs as JSON")
         f = QFont("Consolas")
@@ -186,7 +235,8 @@ class EngineeringLab(QWidget):
     def _fill_models(self) -> None:
         self.models.clear()
         groups = {}
-        for name, (_fn, cat, _doc) in self.registry.MODELS.items():
+        for name, spec in self.registry.SPECS.items():
+            cat = spec.category
             groups.setdefault(cat, []).append(name)
         for cat in ("structures", "machine", "design", "aerospace", "control", "arm", "method"):
             if cat not in groups:
@@ -199,8 +249,10 @@ class EngineeringLab(QWidget):
             h.setFont(fnt)
             self.models.addItem(h)
             for n in groups[cat]:
-                it = QListWidgetItem("   " + n.replace("_", " ").capitalize())
+                spec = self.registry.SPECS[n]
+                it = QListWidgetItem("   " + n.replace("_", " ").capitalize() + ("  (deprecated)" if spec.deprecated else ""))
                 it.setData(Qt.ItemDataRole.UserRole, n)
+                it.setToolTip(f"{spec.title} · v{spec.version} · {spec.validation}")
                 self.models.addItem(it)
         for i in range(self.models.count()):
             if self.models.item(i).data(Qt.ItemDataRole.UserRole):
@@ -209,9 +261,14 @@ class EngineeringLab(QWidget):
 
     def _pick(self, name: str) -> None:
         self.current = name
-        self.title.setText(name.replace("_", " ").capitalize())
-        self.doc.setText(self.registry.MODELS[name][2])
+        spec = self.registry.SPECS[name]
+        self.title.setText(spec.title)
+        self.doc.setText(f"{name} · version {spec.version} · {spec.validation}")
         self.params.setPlainText(json.dumps(self.registry.EXAMPLES.get(name, {}), indent=2))
+        self.out.setHtml(spec_html(self.registry.describe(name)))
+        self.last = None
+        self.ask_btn.setEnabled(False)
+        self._load_plots({})
 
     def refresh_experiments(self) -> None:
         self.exps.clear()
@@ -324,8 +381,10 @@ class EngineeringLab(QWidget):
         self.selected_exp = eid
         self.rerun_btn.setEnabled(bool(rec.get("model")))
         self.report_btn.setEnabled(True)
-        out = {"status": "success", "results": rec.get("outputs", {}), "assumptions": rec.get("assumptions", []),
-               "model_version": rec.get("software", {}).get("eng_model_version"), "series": rec.get("series") or {}, "experiment_id": eid}
+        legacy = rec.get("software", {}).get("eng_model_version")   # records before per-model versions: every model was 1.0.0
+        out = {"status": "success", "results": rec.get("outputs", {}), "assumptions": rec.get("assumptions", []), "model": rec.get("model"),
+               "model_version": rec.get("model_version") or legacy, "units": rec.get("units") or {}, "warnings": rec.get("warnings", []),
+               "diagnostics": rec.get("diagnostics", []), "series": rec.get("series") or {}, "experiment_id": eid}
         self.last = out
         if rec.get("model") in self.registry.MODELS:
             self.current = rec["model"]
@@ -340,10 +399,19 @@ class EngineeringLab(QWidget):
         if not self.selected_exp:
             return
         res = self.core.engineering_lab("rerun", experiment_id=self.selected_exp)
+        extra = []
+        if res.get("model_version_changed"):
+            extra.append(f"model v{res.get('stored_model_version')} → v{res.get('current_model_version')}")
+        if res.get("new_outputs"):
+            extra.append(f"{len(res['new_outputs'])} new output(s) not compared")
+        note = ("; " + "; ".join(extra)) if extra else ""
         if res.get("status") == "success" and res.get("reproduced"):
-            notify(self, "Reproduced exactly", "ok", f"max relative difference {res.get('max_relative_difference')}")
+            notify(self, "Reproduced", "ok", f"{res.get('compared_values')} stored values, max relative difference "
+                                             f"{res.get('max_relative_difference'):.3g}{note}")
+        elif res.get("status") == "success" and res.get("reproduced") is None:
+            notify(self, "Ran again; nothing stored to compare", "warn", str(res.get("message", ""))[:200])
         else:
-            notify(self, "Not reproduced", "warn", str(res.get("message") or res)[:200])
+            notify(self, "Not reproduced", "warn", (str(res.get("message") or f"max relative difference {res.get('max_relative_difference')}") + note)[:200])
 
     def report(self) -> None:
         if not self.selected_exp:

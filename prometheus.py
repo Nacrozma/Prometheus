@@ -2055,14 +2055,21 @@ def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optio
     try:
         if act == "catalog":
             return {"status": "success", "models": eng_reg.catalog(),
-                    "note": "SI units. Educational/experimental engineering, not certified design. Run with action='run'."}
+                    "note": "Numbers are read in the unit shown for each parameter (SI unless its name says otherwise); give "
+                            "{\"value\": x, \"unit\": \"...\"} to use another unit. Educational/experimental engineering, not "
+                            "certified design. Run with action='run'; action='describe' gives one model's full metadata."}
+        if act == "describe":
+            if str(model) not in eng_reg.SPECS:
+                return {"status": "error", "message": f"unknown model '{model}'"}
+            return {"status": "success", "model": eng_reg.describe(str(model))}
         if act == "run":
             if params is not None and not isinstance(params, dict):
                 return {"status": "error", "message": "params must be an object of named parameters"}
             if record:
                 rec = store.run(str(model), dict(params or {}), title=title or f"{model} run", objective=objective)
                 out = {"status": "success", "experiment_id": rec["id"], "validation_status": rec["validation_status"],
-                       "results": rec["outputs"], "assumptions": rec["assumptions"]}
+                       "results": rec["outputs"], "assumptions": rec["assumptions"], "model_version": rec.get("model_version"),
+                       "units": rec.get("units", {}), "warnings": rec.get("warnings", []), "diagnostics": rec.get("diagnostics", [])}
                 if remember:
                     update_memory_fact(f"Engineering experiment {rec['id']}: {rec['title']} ({rec['model']}, {rec['validation_status']})",
                                        kind="fact", source="engineering_lab")
@@ -3927,12 +3934,14 @@ _RAW_TOOL_SPECS: List[Dict[str, Any]] = [
                         "Soderberg, shafts, bolted joints, design optimisation with Pareto front, 1976 atmosphere to 86 km, "
                         "isentropic/normal/oblique shocks, Prandtl-Meyer, ideal nozzles, RK4 3-DOF trajectories with convergence "
                         "studies, PID/state-feedback control sandbox, arm dynamic torques, GUM/Monte Carlo uncertainty), experiment "
-                        "records that can be re-run, and reports (md/html/json/csv/pdf). action: catalog | run (model, params, record, "
-                        "title, objective, remember) | list | get | rerun | report (experiment_id, formats) | validation_status | "
+                        "records that can be re-run, and reports (md/html/json/csv/pdf). action: catalog | describe (model) | run (model, params, "
+                        "record, title, objective, remember) | list | get | rerun | report (experiment_id, formats) | validation_status | "
                         "hil_simulation | arm_benchmark_sheet. Software only: it never powers or moves hardware. Report results with their "
                         "assumptions and validation status; never call a simulation a measurement.",
         "parameters": {"type": "object", "properties": {
-            "action": {"type": "string"}, "model": {"type": "string"}, "params": {"type": "object"},
+            "action": {"type": "string"}, "model": {"type": "string"},
+            "params": {"type": "object", "description": "named parameters; a number is read in the unit the catalog shows (SI unless the "
+                                                        "name says otherwise), or give {\"value\": 30, \"unit\": \"km\"} to convert"},
             "title": {"type": "string"}, "objective": {"type": "string"}, "record": {"type": "boolean"},
             "experiment_id": {"type": "string"}, "formats": {"type": "array", "items": {"type": "string"}},
             "remember": {"type": "boolean", "description": "also add a memory note pointing to the experiment (only when the user wants it)"}}}

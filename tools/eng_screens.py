@@ -84,6 +84,18 @@ def run(win):
     steps.append(("05-lab-arm-torque", run_model("arm_trajectory", "torque_shoulder", record=True, title="Fast shoulder move")))
     steps.append(("06-lab-shock-sweep", run_model("mach_sweep", "p_ratio")))
 
+    def reference():                      # picking a model shows its registry metadata until the first run
+        select("nozzle")
+    steps.append(("08-lab-model-reference", reference))
+
+    def with_units():                     # explicit units are converted at the registry boundary and shown with the result
+        import json
+        select("standard_atmosphere_1976")
+        params = {"altitude_m": {"value": 36089, "unit": "ft"}, "altitude_type": "geopotential"}
+        lab.params.setPlainText(json.dumps(params, indent=2))
+        lab._done(lab.registry.run("standard_atmosphere_1976", **params))
+    steps.append(("09-lab-units", with_units))
+
     def at_1280():
         win.resize(1280, 800)
     steps.append(("07-lab-1280x800", at_1280))
