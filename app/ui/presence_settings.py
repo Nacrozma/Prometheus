@@ -30,6 +30,7 @@ class PresenceSettings(QWidget):
     SUBMIT = (("hands_free", "Send it by itself when it sounds complete"), ("review", "Put it in the box for me to check"))
     SPOKEN = (("voice", "For voice requests"), ("always", "Always"), ("never", "Never: read everything"))
     AWARE_APP = (("off", "Off"), ("app", "The app's name"), ("title", "The app and its window title"))
+    BRIEF = (("off", "Off"),) + tuple((t, t) for t in ("07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00"))
     ORB = (("off", "Off"), ("away", "When Prometheus is not in front"), ("always", "Always, over every app"))
     ORB_SIZE = (("small", "Small"), ("default", "Default"), ("large", "Large"))
 
@@ -133,6 +134,19 @@ class PresenceSettings(QWidget):
         self.screen_look.setChecked(self.settings.get("presence_screen_look") is not False)
         self.screen_look.toggled.connect(lambda on: self._set("presence_screen_look", on))
         v.addWidget(SettingRow("Look at my screen when asked", "Only when your own message says so (“look at my screen”, “what's on my screen?”): a short countdown you can cancel, then one picture of the screen, sent with that message only and not kept. Needs a model that can read images. Private mode blocks it.", self.screen_look))
+
+        # proactive notices (Phase K)
+        from ..services.presence.proactive import QUIET_LABELS
+
+        self.quiet = self._combo(QUIET_LABELS, "presence_quiet", "Quiet hours")
+        v.addWidget(SettingRow("Quiet hours", "Only urgent notices (your reminders, an approval that is holding up work) appear during these hours; everything else waits in Activity and in the morning brief. Nothing is spoken during quiet hours.", self.quiet))
+        self.brief = self._combo(self.BRIEF, "presence_brief", "Morning brief")
+        v.addWidget(SettingRow("Morning brief", "Once a day at this time (or when Prometheus next runs after it): today's reminders, what arrived during quiet hours, files changed in your workspace since yesterday, and any approval still waiting. Made on this computer from your own data; nothing is sent.", self.brief))
+        self.notice_voice = Switch()
+        self.notice_voice.setAccessibleName("Say urgent notices aloud")
+        self.notice_voice.setChecked(bool(self.settings.get("presence_notice_voice")))
+        self.notice_voice.toggled.connect(lambda on: self._set("presence_notice_voice", on))
+        v.addWidget(SettingRow("Say urgent notices aloud", "Reminders and waiting approvals are spoken when they arrive, with the voice on this computer (or your online voice if Speak replies is on). Never during quiet hours.", self.notice_voice))
 
         row = QWidget()
         rh = QHBoxLayout(row)

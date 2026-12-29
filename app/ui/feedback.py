@@ -138,7 +138,7 @@ class ActivityDrawer(QFrame):
         close.clicked.connect(self.hide)
         head.addWidget(close)
         lay.addLayout(head)
-        sub = QLabel("What happened in this session, and the latest actions from the audit log. Select one to go to it.")
+        sub = QLabel("Recent notices (kept for 14 days), and the latest actions from the audit log. Select one to go to it.")
         sub.setObjectName("faint")
         sub.setWordWrap(True)
         lay.addWidget(sub)
@@ -150,7 +150,7 @@ class ActivityDrawer(QFrame):
         self.list.itemActivated.connect(self._open)
         self.list.itemClicked.connect(self._open)
         lay.addWidget(self.list, 1)
-        self.clear_btn = QPushButton("Clear session notifications")
+        self.clear_btn = QPushButton("Clear notices")
         self.clear_btn.setObjectName("ghost")
         lay.addWidget(self.clear_btn)
         self.hide()
@@ -168,14 +168,17 @@ class ActivityDrawer(QFrame):
             it.setForeground(__import__("PyQt6.QtGui", fromlist=["QColor"]).QColor(T.TEXT_FAINT))
             self.list.addItem(it)
 
-        section("This session")
+        section("Notices")
         if not notes:
             it = QListWidgetItem("Nothing yet. Reminders, results and problems appear here.")
             it.setFlags(Qt.ItemFlag.NoItemFlags)
             self.list.addItem(it)
-        for n in notes[:40]:
+        today = time.strftime("%Y-%m-%d")
+        for n in notes[:60]:
             c = T.TONES.get(n["tone"], T.TEXT_SECONDARY)
-            it = QListWidgetItem(icons.icon(TONE_ICON.get(n["tone"], "bell"), c), f"{n['time']}  {TONE_WORD.get(n['tone'], '')}: {n['title']}" + (f"\n{n['body']}" if n.get("body") else ""))
+            when = n["time"] if str(n.get("date", today)) == today else f"{str(n.get('date'))[5:]} {n['time']}"
+            times = f"  ×{n['count']}" if int(n.get("count", 1) or 1) > 1 else ""
+            it = QListWidgetItem(icons.icon(TONE_ICON.get(n["tone"], "bell"), c), f"{when}  {TONE_WORD.get(n['tone'], '')}: {n['title']}{times}" + (f"\n{n['body']}" if n.get("body") else ""))
             it.setData(Qt.ItemDataRole.UserRole, n.get("source", ""))
             self.list.addItem(it)
         section("Recent actions (audit log)")

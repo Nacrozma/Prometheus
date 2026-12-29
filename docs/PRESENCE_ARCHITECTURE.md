@@ -1,9 +1,9 @@
 # Presence architecture
 
-Status: **Phases A–J implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
+Status: **Phases A–K implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
 voice-activity endpointing, hands-free submission, barge-in with echo cancellation, desktop-wide orb with
 captions, spoken-reply track, optional premium voice, optional Anthropic provider with routing profiles, desktop
-awareness with screen inspection on request, risk-tiered actions with conversational approvals). Security:
+awareness with screen inspection on request, risk-tiered actions with conversational approvals, proactive notices with quiet hours and a morning brief). Security:
 `docs/PRESENCE_SECURITY.md`. Later phases are listed at the
 end as planned, not implemented. Design reference: `docs/redesign/prototypes/presence/`.
 Audit and decisions: `docs/PRESENCE_ARCHITECTURE_AUDIT.md`.
@@ -284,6 +284,28 @@ The existing gate, extended (no second approval store):
   low-risk desktop actions without asking" (off) and "Auto-approve moderate actions too" (off).
 * New desktop actions in the core: `open_website`, `open_file` (both low, both gated by default).
 * Tiers, rules and threat notes: `PRESENCE_SECURITY.md`.
+
+## Proactive notices (`app/services/presence/proactive.py`, `MainWindow.announce`, Phase K)
+
+* **Real events only.** `announce()` is called for: a reminder coming due (urgent: something the owner asked for),
+  a reply finishing while the owner is away (normal, with its first line), a failure while away (normal), an
+  approval waiting while away (urgent: work is paused), and the morning brief. Results of the owner's own actions
+  while in front keep using `notify()` (toast + history) as before.
+* **Channels by priority** (`Proactive.offer`): in front → a toast; away → the orb's caption and the system tray
+  (if "Show notifications" is on); low → history only. Urgent notices may be spoken ("Say urgent notices aloud",
+  off). "Away" means the window is hidden, minimised or not active.
+* **Quiet hours** (presets, may cross midnight): anything not urgent is held, written to the history marked
+  "held: quiet hours", and listed in the next brief; nothing is spoken during quiet hours.
+* **Dedupe and bursts:** the same event key within 10 minutes increments the row's count (×N) instead of a new
+  row or pop-up; several tray messages within 2 minutes fold into one line ("N updates… Latest: …"), urgent ones
+  always shown.
+* **History** is the existing `Notifications` centre, now persistent (`<data>/notifications.json`, atomic writes
+  via `state_io`, last 200 items from 14 days, malformed rows dropped on load); the bell drawer shows date, count
+  and the held mark; "Clear notices" empties it.
+* **Morning brief** (off by default; a time from 07:00 to 10:00): checked on the reminder timer; once a day at or
+  after the time, outside quiet hours. Composed locally from real data (today's reminders from the scheduler, the
+  notices held overnight, files changed in the workspace since yesterday, a waiting approval), shown in the
+  Companion and the history, no model call.
 
 ## Planned (not implemented yet)
 

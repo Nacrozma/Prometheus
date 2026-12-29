@@ -502,7 +502,7 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * Next action: the owner's review of
   the Cockpit on a real Windows desktop. No release or version bump without the owner.
 
-## Presence (2026-12-29) — Phases A–J implemented, no version bump, nothing published
+## Presence (2026-12-29) — Phases A–K implemented, no version bump, nothing published
 * The owner's latest message was two pasted master directives (Prometheus and ATLAS "PRESENCE EVOLUTION"),
   approving everything; phases A→L for each, Prometheus first. `PRESENCE_DIRECTION.md` keeps the original direction.
 * Commits: 866c58e (A: audit + prototype), b02fa02 (B: state engine, system-wide shortcut, Private mode; Windows run
@@ -510,7 +510,8 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   barge-in with echo cancellation), ea838b4 (F: orb + captions + spoken-reply track), ad6f8d9 (G: premium voice; Windows
   run 52513045471: build/install green, one test failed on a cp1252-written script, fixed in H), 84eab4a (H: Anthropic
   provider + routing profiles; Windows run 52515494587 green), 783366a (I: desktop awareness), then J (this
-  commit: risk tiers, conversational approvals, desktop actions, PRESENCE_SECURITY.md).
+  commit: risk tiers, conversational approvals, desktop actions, PRESENCE_SECURITY.md) as 9232ddf (Windows run 52520900518 green), then K (this commit:
+  proactive notices).
 * Key files: `app/services/presence/` (state, hotkey, privacy, models, wake, vad, audio, echo, spoken, transcript,
   diagnostics), `app/ui/orb_window.py` (FloatingOrb + OrbCaption), `MainWindow._orb_state/_caption`,
   `app/ui/presence_bridge.py`, `app/ui/presence_settings.py`, `MainWindow._setup_presence/_presence_talk/_presence_heard`,
@@ -559,7 +560,13 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   and the tiers (honesty test). Files: `risk.py`, `app/services/presence/consent.py`, `gui_orb._confirm_tool`,
   `Companion._confirm/_answer/_expire/approval_words`, `ApprovalCard(risk, code, expires_text).say`,
   `MainWindow._presence_heard`, ORBIT card, Settings → Privacy & autonomy; tests `tests/test_presence_actions.py`.
-* Next action: check the Windows runs for I and J. Then Phase K, proactive notifications (directive): real events
-  only (reminders, finished background work, failed tasks, project changes), quiet hours, priorities, aggregation,
-  dedupe, history, morning brief; extend the existing notification centre and reminder scheduler, no second store.
-  Then L (engineering integration), PRESENCE_USER_GUIDE.md, final report. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.
+* Phase K decisions: `MainWindow.announce` is the one path for proactive events (reminders urgent; reply/failure while
+  away normal; waiting approval while away urgent; brief normal); `proactive.Proactive.offer` picks channels; the
+  existing `Notifications` became persistent (`notifications.json`) instead of a new store; quiet hours/brief/voice
+  are opt-in; the brief is local composition from real data. Files: `app/services/presence/proactive.py`,
+  `MainWindow._setup_proactive/announce/_companion_event/_approval_event/_maybe_brief`, `Notifications` (path, bump,
+  clear), `feedback.ActivityDrawer`, Settings → Presence rows; tests `tests/test_presence_proactive.py`.
+* Next action: check the Windows runs for J and K. Then Phase L, engineering integration (directive): voice and
+  presence for the existing engineering lab / Forge / project intelligence (real events from tests, builds, Forge
+  missions; spoken summaries; approvals for engineering actions through the J tiers). Then PRESENCE_USER_GUIDE.md,
+  the final validation report with median/p95 figures, and the owner handover. ATLAS Presence after that. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.

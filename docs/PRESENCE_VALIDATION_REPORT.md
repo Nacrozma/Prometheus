@@ -80,6 +80,21 @@ Not measured: how long a real output device keeps playing after the stop (`Sound
 it on real hardware; CI has no speakers), real rooms and loudspeakers, a person's voice, laptop microphones with
 automatic gain or the system's own echo cancellation, headphones.
 
+## Phase K — proactive notices
+
+`tests/test_presence_proactive.py` (11 tests, pass): quiet ranges across midnight; channels in front (toast) and
+away (tray + caption); low = history only; the tray setting; quiet hours hold everything but urgent and never speak;
+urgent speaks only with the setting; repeats merge within 10 minutes and not after; bursts fold into one tray line
+while urgent still shows; brief once a day at or after its time and not in quiet hours; brief content only from the
+data given (today's reminders only, held notices, changed files, waiting approval; "No reminders today." when
+empty); the persistent history (counts, held flag, unread, clear, 14-day cut-off, malformed rows dropped).
+Real-window test (offscreen and Xvfb, pass): a due reminder announced once and its repeat counted ×2 as urgent, the
+history file on disk, the brief shown once and not twice, the Settings rows. Screenshot:
+`docs/screenshots/presence/activity_notices.png`.
+
+Not verified: Windows tray balloons and focus detection on a real desktop, a full night of quiet hours, speech of
+urgent notices through real speakers.
+
 ## Phase J — risk tiers, conversational approvals, desktop actions
 
 `tests/test_presence_actions.py` (66 tests, pass): 16 destructive shell commands are critical, 6 ordinary ones high;

@@ -74,6 +74,10 @@ the microphone but does not hide the orb.
 * Latency figures are kept in memory for the session only.
 * Approvals answered in words: the reply (its first 60 characters), how it was given and the action's tier are
   written to the local audit log (Trust & safety), like every other approval; nothing is sent anywhere.
+* Notices (reminders, finished replies while away, failures, waiting approvals, the morning brief) are kept in
+  `<data>/notifications.json` on this computer for 14 days (at most 200), so the bell still shows them after a
+  restart. "Clear notices" in the Activity drawer deletes them. The morning brief is made on this computer from your
+  own reminders, notices and workspace file names; nothing is sent to make it.
 * Desktop awareness stores nothing: the last app (if you allowed it) is held in memory for 15 minutes; a screen
   picture exists in memory until the request that carries it is sent. The settings are `presence_aware_prometheus`,
   `presence_aware_app` and `presence_screen_look`.

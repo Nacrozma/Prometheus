@@ -3,6 +3,7 @@ notifications, the pages, a status bar, the command palette and the tray."""
 
 from __future__ import annotations
 
+import os
 import time
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -70,24 +71,75 @@ KIND_LABEL = {"section": "Go to", "command": "Command", "conversation": "Convers
 
 
 class Notifications:
-    """What happened while you were elsewhere: reminders, failures, results. Kept for this session."""
+    """What happened while you were elsewhere: reminders, failures, results, the morning brief. With a `path`
+    (Presence Phase K) the history is kept on disk (atomic writes; the last 200 items from the last 14 days), so
+    notices held during quiet hours or missed while away are still there after a restart."""
 
-    def __init__(self):
-        self.items: List[Dict[str, str]] = []
+    MAX_ITEMS, KEEP_DAYS = 200, 14
+
+    def __init__(self, path: str = ""):
+        self.items: List[Dict[str, object]] = []
         self.unread = 0
         self.listeners: List[Callable[[], None]] = []
+        self.path = path
+        if path:
+            self._load()
 
-    def add(self, title: str, body: str = "", tone: str = "info", source: str = "") -> None:
-        self.items.insert(0, {"title": title, "body": body, "tone": tone, "time": time.strftime("%H:%M"), "source": source})
-        del self.items[100:]
-        self.unread += 1
+    def _load(self) -> None:
+        from state_io import read_json_state
+
+        try:
+            data = read_json_state(self.path) if os.path.exists(self.path) else None
+        except Exception:
+            data = None
+        if not isinstance(data, dict):
+            return
+        cutoff = time.strftime("%Y-%m-%d", time.localtime(time.time() - self.KEEP_DAYS * 86400))
+        keep = []
+        for it in data.get("items", [])[: self.MAX_ITEMS]:
+            if isinstance(it, dict) and isinstance(it.get("title"), str) and str(it.get("date", "")) >= cutoff:
+                keep.append({k: it[k] for k in ("title", "body", "tone", "time", "source", "date", "key", "count", "held", "priority") if k in it})
+        self.items = keep
+        self.unread = max(0, min(int(data.get("unread", 0) or 0), len(keep)))
+
+    def _save(self) -> None:
+        if not self.path:
+            return
+        from state_io import atomic_write_json
+
+        atomic_write_json(self.path, {"version": 1, "unread": self.unread, "items": self.items[: self.MAX_ITEMS]})
+
+    def _changed(self) -> None:
+        self._save()
         for fn in self.listeners:
             fn()
+
+    def add(self, title: str, body: str = "", tone: str = "info", source: str = "", key: str = "",
+            held: bool = False, priority: str = "normal") -> None:
+        self.items.insert(0, {"title": title, "body": body, "tone": tone, "time": time.strftime("%H:%M"), "source": source,
+                              "date": time.strftime("%Y-%m-%d"), "key": key, "count": 1, "held": held, "priority": priority})
+        del self.items[self.MAX_ITEMS:]
+        self.unread += 1
+        self._changed()
+
+    def bump(self, key: str) -> bool:
+        """A repeat of a recent event: count it on its row instead of adding another."""
+        for it in self.items:
+            if key and it.get("key") == key:
+                it["count"] = int(it.get("count", 1) or 1) + 1
+                it["time"] = time.strftime("%H:%M")
+                self._changed()
+                return True
+        return False
 
     def read_all(self) -> None:
         self.unread = 0
-        for fn in self.listeners:
-            fn()
+        self._changed()
+
+    def clear(self) -> None:
+        self.items.clear()
+        self.unread = 0
+        self._changed()
 
 
 class CommandPalette(QDialog):
@@ -330,7 +382,7 @@ class MainWindow(QMainWindow):
         self._quitting = False
         self.after_launch: list = []
         self.launch = None
-        self.notifications = Notifications()
+        self.notifications = Notifications(os.path.join(self.paths.data_dir, "notifications.json"))
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(icon)
         self.setMinimumSize(QSize(1040, 680))
@@ -393,7 +445,7 @@ class MainWindow(QMainWindow):
 
         self.toasts = ToastHost(self, lambda: bool(self.settings.get("reduced_motion")))
         self.activity = ActivityDrawer(self, self.go)
-        self.activity.clear_btn.clicked.connect(lambda: (self.notifications.items.clear(), self.notifications.read_all(), self.activity.hide()))
+        self.activity.clear_btn.clicked.connect(lambda: (self.notifications.clear(), self.activity.hide()))
 
         # status bar: provider, background activity, orb state
         sb = QStatusBar()
@@ -469,6 +521,7 @@ class MainWindow(QMainWindow):
 
         self._setup_presence()
         self._setup_awareness()
+        self._setup_proactive()
         self._apply_behaviour()
         geo = settings.get("window_geometry")
         if isinstance(geo, list) and len(geo) == 4 and all(isinstance(v, int) for v in geo) and geo[2] >= 800 and geo[3] >= 500:
@@ -713,6 +766,76 @@ class MainWindow(QMainWindow):
         if st.conflict:
             self.notify("Talk shortcut not registered", "warn", st.sentence() + " Settings → Presence.", "Settings")
         self.presence.start_voice()
+
+    # ----- proactive notices (Presence Phase K) -----
+    def _setup_proactive(self) -> None:
+        from ..services.presence.proactive import Proactive
+
+        self.proactive = Proactive(self.settings)
+        self._last_kind = ""
+        self.companion.activity.connect(self._companion_event)
+        self.companion.approval.connect(self._approval_event)
+
+    def _away(self) -> bool:
+        return not (self.isVisible() and self.isActiveWindow() and not self.isMinimized())
+
+    def announce(self, title: str, body: str = "", priority: str = "normal", tone: str = "info", source: str = "", key: str = "") -> str:
+        """One real event, delivered by priority, quiet hours and whether you are in front. Returns what happened."""
+        from ..services.presence.proactive import Notice
+
+        d = self.proactive.offer(Notice(title, body, priority, tone, source, key), away=self._away())
+        if d.merged:
+            self.notifications.bump(key)
+            return "merged"
+        self.notifications.add(title + (" (held: quiet hours)" if d.held else ""), body, tone, source, key, d.held, priority)
+        if d.toast:
+            self.toasts.show(title, tone, body)
+        if d.caption:
+            self._caption(title.upper()[:28], body or title, "warn" if tone in ("warn", "err") else "accent", 8)
+        if d.tray and self.tray is not None:
+            self.tray.showMessage(APP_NAME, d.tray_text or (f"{title}: {body}" if body else title),
+                                  QSystemTrayIcon.MessageIcon.Warning if tone in ("warn", "err") else QSystemTrayIcon.MessageIcon.Information, 10_000)
+        if d.speak and (getattr(self.companion.tts, "enabled", False) or getattr(self.companion.tts, "local", False)):
+            self.companion.tts.speak(f"{title}. {body}"[:220], force=True)
+        return "held" if d.held else "shown"
+
+    def _companion_event(self, kind: str, text: str) -> None:
+        """Real Companion events that matter when you are not looking: a reply finished, something failed."""
+        if not self._away():
+            return
+        if kind == "companion" and text.startswith("Reply finished"):
+            last = next((str(m.get("content") or "") for m in reversed(self.companion.messages) if m.get("role") == "assistant" and m.get("content")), "")
+            first = " ".join(last.split())[:140]
+            self.announce("Prometheus answered", first or text, "normal", "ok", "Companion", f"reply:{len(self.companion.messages)}")
+        elif kind == "error":
+            self.announce("Something failed", text[:160], "normal", "err", "Companion", f"error:{text[:60]}")
+
+    def _approval_event(self, what: str, tool: str) -> None:
+        if what == "waiting" and self._away():
+            p = getattr(self.companion, "pending", None)
+            self.announce("Needs your OK", (p.title if p is not None else tool) + " — the work is paused until you answer.",
+                          "urgent", "warn", "Companion", f"approval:{getattr(p, 'id', tool)}")
+
+    def _maybe_brief(self) -> None:
+        """The morning brief, once a day at the chosen time (or the first moment after it that Prometheus runs)."""
+        pr = getattr(self, "proactive", None)
+        if pr is None or not pr.brief_due():
+            return
+        from ..services import workspace_info
+
+        try:
+            jobs = list(self.core.p.scheduler_engine.list_jobs() or [])
+        except Exception:
+            jobs = []
+        try:
+            root = self.core.paths().get("workspace", "")
+            changed = [f["rel"] for f in workspace_info.recent_files(root, days=1, limit=20)] if root else []
+        except Exception:
+            changed = []
+        title, lines = pr.compose_brief(jobs, changed, self.companion.approval_waiting())
+        pr.mark_brief()
+        self.companion.add("Morning brief", "\n".join(lines), T.AMBER)
+        self.announce(title, " ".join(lines)[:300], "normal", "accent", "Companion", "brief:" + time.strftime("%Y-%m-%d"))
 
     # ----- desktop awareness (Presence Phase I) -----
     def _setup_awareness(self) -> None:
@@ -1078,9 +1201,13 @@ class MainWindow(QMainWindow):
         for job in due:
             text = str(job.get("text") or job.get("task") or "Reminder")
             self.companion.add("Reminder", text, T.AMBER)
-            self.notify("Reminder", text, "accent", "Reminders & tasks")
-            if self.tray is not None and self.settings.get("show_notifications"):
-                self.tray.showMessage(f"{APP_NAME} reminder", text, QSystemTrayIcon.MessageIcon.Information, 10_000)
+            # a reminder is something you asked for: urgent (it breaks through quiet hours); shown in the window too
+            key = f"reminder:{job.get('id', '')}:{job.get('next_fire', '') or job.get('fired_at', '') or text[:40]}"
+            if getattr(self, "proactive", None) is not None:
+                self.announce("Reminder", text, "urgent", "accent", "Reminders & tasks", key)
+            else:
+                self.notify("Reminder", text, "accent", "Reminders & tasks")
+        self._maybe_brief()
 
     # ----- window lifecycle -----
     def show_and_raise(self) -> None:

@@ -658,6 +658,28 @@ _WINDOW_SCRIPT = textwrap.dedent(r"""
         out["audited"] = ("approved by typed reply" in audit and "approved by voice" in audit and "approved by the card" in audit
                           and "no answer within 3 minutes" in audit)
         comp.worker = None
+
+        # Phase K: proactive notices from real events, merged repeats, persistent history, morning brief
+        win.notifications.clear()
+        job = {"id": "j1", "text": "Stretch break", "next_fire": "2026-12-30T10:00"}
+        win.core.drain_due = lambda: [dict(job)]
+        win.check_reminders(); win.check_reminders(); app.processEvents()
+        rows = [i for i in win.notifications.items if i["title"].startswith("Reminder")]
+        out["reminder_announced_once"] = len(rows) == 1 and rows[0]["count"] == 2 and rows[0]["priority"] == "urgent"
+        win.core.drain_due = lambda: []
+        out["history_on_disk"] = os.path.exists(win.notifications.path) and "Stretch break" in open(win.notifications.path, encoding="utf-8").read()
+        import time as _t
+        win.settings.set("presence_brief", "07:00"); win.settings.set("presence_brief_last", "")
+        win.proactive.local = lambda _x=None: _t.struct_time((2026, 12, 30, 9, 0, 0, 2, 364, 0))
+        win._maybe_brief(); app.processEvents()
+        out["brief_once"] = (any(i.get("key") == "brief:" + _t.strftime("%Y-%m-%d") for i in win.notifications.items)
+                             and win.settings.get("presence_brief_last") == "2026-12-30" and "Morning brief" in comp.view.toPlainText())
+        n_before = len(win.notifications.items)
+        win._maybe_brief(); app.processEvents()
+        out["brief_not_twice"] = len(win.notifications.items) == n_before
+        win.proactive.local = _t.localtime
+        out["notice_rows"] = (ps.quiet.currentData() == "off" and ps.quiet.count() == 5 and ps.brief.count() == 8
+                              and not ps.notice_voice.isChecked())
         print("RESULT" + json.dumps(out), flush=True)
         comp.voice = None
         win.quit()
@@ -707,7 +729,8 @@ _COMMON = ("no_voice_told", "talk_opened", "talk_closed", "gate_private", "recor
            "look_private", "aware_private_none", "look_only_when_asked", "aware_rows",
            "card_tier_shown", "typed_yes_approves", "replay_ignored", "high_needs_approve", "stale_voice_rejected",
            "voice_approve", "critical_code", "critical_code_unlocks", "critical_approved_on_card", "no_blanket",
-           "expired_denied", "audited")
+           "expired_denied", "audited", "reminder_announced_once", "history_on_disk", "brief_once", "brief_not_twice",
+           "notice_rows")
 
 
 def test_window_talk_shortcut_private_mode_and_settings(tmp_path):

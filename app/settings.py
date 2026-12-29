@@ -96,6 +96,11 @@ DEFAULTS: Dict[str, Any] = {
     "presence_aware_prometheus": True,      # time, workspace, files changed today, next reminder (Prometheus's own data)
     "presence_aware_app": "off",            # the last app used outside Prometheus: off | app | title (app + window title)
     "presence_screen_look": True,           # "look at my screen": one capture, only when your message asks, cancellable
+    #: proactive notices (Phase K)
+    "presence_quiet": "off",                # quiet hours preset (proactive.QUIET): only urgent notices break through
+    "presence_brief": "off",                # morning brief time, or off
+    "presence_brief_last": "",              # the date of the last brief (once a day)
+    "presence_notice_voice": False,         # say urgent notices aloud (never during quiet hours)
 }
 
 TYPES = {k: type(v) for k, v in DEFAULTS.items()}
