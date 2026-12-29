@@ -2,6 +2,7 @@ import { Activity, Satellite, Brain, ListTodo, Cable, Hammer, FolderKanban, Fold
 import { toast } from "sonner";
 import { Emblem } from "@/components/Emblem";
 import { NotificationBell } from "@/features/desktop/NotificationBell";
+import { WakeIndicator } from "@/features/presence/WakeBridge";
 import { Tooltip } from "@/components/ui/primitives";
 import { api } from "@/lib/bridge";
 import { cn } from "@/lib/format";
@@ -107,6 +108,7 @@ export function Rail() {
         })}
       </div>
       <div className="mt-1.5 flex flex-col items-center gap-0.5">
+        <WakeIndicator />
         <NotificationBell />
         <Tooltip label={running ? "Emergency stop: cancel all running tasks" : "Emergency stop (nothing running)"}>
           <button

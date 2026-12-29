@@ -164,6 +164,21 @@ export const api = {
     return parsed.data;
   },
   voiceCancelTranscription: () => call("voice_cancel_transcription", {}, z.boolean()),
+  wakeStatus: () => call("wake_status", {}, S.WakeStatusSchema),
+  /** One block of 16 kHz audio for the wake-word spotter (analysed in memory by the core, then dropped). */
+  wakeFeed: async (pcm: Int16Array) => {
+    let raw: unknown;
+    try {
+      raw = await invoke("wake_feed", new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength), { headers: { "x-sample-rate": "16000" } });
+    } catch (e) {
+      throw toAtlasError(e);
+    }
+    const parsed = S.WakeFeedSchema.safeParse(raw);
+    if (!parsed.success) throw new AtlasError("contract", "Atlas received an unexpected wake-word result.");
+    return parsed.data;
+  },
+  wakeOutcome: (request: boolean) => call("wake_outcome", { request }, Void),
+  wakeResetStats: () => call("wake_reset_stats", {}, S.WakeStatusSchema),
   voiceBenchmark: () => call("voice_benchmark", {}, S.BenchmarkSchema),
   settings: () => call("settings_get", {}, S.SettingsSchema),
   updateSettings: (settings: S.Settings) => call("settings_update", { settings }, S.SettingsSchema),

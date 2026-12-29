@@ -25,6 +25,8 @@ pub const DEFAULT_TALK_SHORTCUT: &str = "Ctrl+Shift+Space";
 
 /// How many recent transitions are kept for diagnostics and latency measurements.
 const HISTORY: usize = 64;
+/// A wake that was not followed by listening within this time is stale.
+const STALE_WAKE: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -36,18 +38,40 @@ pub struct PresenceSettings {
     pub talk_shortcut_enabled: bool,
     /// The talk shortcut, e.g. "Ctrl+Shift+Space".
     pub talk_shortcut: String,
+    /// Listen for the wake word "ATLAS". Off until the owner turns it on; never while Private.
+    pub wake_word: bool,
+    pub wake_sensitivity: crate::voice::kws::Sensitivity,
+    /// After a wake, further detections within this time are ignored (and counted).
+    pub wake_cooldown_ms: u32,
 }
+
+pub const WAKE_COOLDOWN_RANGE: std::ops::RangeInclusive<u32> = 500..=10_000;
 
 impl Default for PresenceSettings {
     fn default() -> Self {
-        Self { private: false, talk_shortcut_enabled: false, talk_shortcut: DEFAULT_TALK_SHORTCUT.into() }
+        Self {
+            private: false,
+            talk_shortcut_enabled: false,
+            talk_shortcut: DEFAULT_TALK_SHORTCUT.into(),
+            wake_word: false,
+            wake_sensitivity: Default::default(),
+            wake_cooldown_ms: 2_000,
+        }
     }
 }
 
 impl PresenceSettings {
     /// Validated even while the shortcut is off, so a bad value can never be enabled later.
     pub fn validate(&self) -> Result<()> {
-        parse_talk_shortcut(&self.talk_shortcut).map(|_| ())
+        parse_talk_shortcut(&self.talk_shortcut)?;
+        if !WAKE_COOLDOWN_RANGE.contains(&self.wake_cooldown_ms) {
+            return Err(AtlasError::Validation(format!(
+                "the wake-word cooldown must be between {} and {} seconds",
+                WAKE_COOLDOWN_RANGE.start() / 1000,
+                WAKE_COOLDOWN_RANGE.end() / 1000
+            )));
+        }
+        Ok(())
     }
 }
 
@@ -305,6 +329,9 @@ impl PresenceEngine {
             }
         };
         let changed = (capture, playback, &error) != (s.capture, s.playback, &s.error);
+        if matches!(event, PresenceEvent::Wake) {
+            s.last_change = Instant::now(); // a fresh wake restarts the stale-wake clock
+        }
         if changed {
             s.capture = capture;
             s.playback = playback;
@@ -331,6 +358,8 @@ impl PresenceEngine {
                 }
                 match cap {
                     C::Off => (C::WakeDetected, play, err),
+                    // A wake the window never followed up (closed, crashed) must not block the next.
+                    C::WakeDetected if s.last_change.elapsed() >= STALE_WAKE => (C::WakeDetected, play, err),
                     _ => return Err(AtlasError::Conflict("the microphone is already in use".into())),
                 }
             }

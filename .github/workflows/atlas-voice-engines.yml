@@ -13,6 +13,7 @@ on:
     paths:
       - "atlas/core/src/voice/**"
       - "atlas/core/tests/voice_real_engines.rs"
+      - "atlas/core/src/wake.rs"
       - ".github/workflows/atlas-voice-engines.yml"
 
 permissions:

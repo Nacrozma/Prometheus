@@ -1013,7 +1013,11 @@ test("desktop presence: nothing is on by default, the shortcut is validated and 
 
 test("Presence: Private mode is enforced by the core everywhere, the talk shortcut is validated, and every step of the voice lifecycle is recorded", async () => {
   const s0 = await invoke("settings_get");
-  assert.deepEqual(s0.presence, { private: false, talk_shortcut_enabled: false, talk_shortcut: "Ctrl+Shift+Space" }, "off by default");
+  assert.deepEqual(
+    s0.presence,
+    { private: false, talk_shortcut_enabled: false, talk_shortcut: "Ctrl+Shift+Space", wake_word: false, wake_sensitivity: "balanced", wake_cooldown_ms: 2000 },
+    "off by default",
+  );
   const p0 = await invoke("presence_status");
   assert.equal(p0.private, false);
   assert.equal(p0.mic_live, false);
@@ -1082,6 +1086,98 @@ test("Presence: Private mode is enforced by the core everywhere, the talk shortc
   // Leave the defaults as they were (the audit entries are checked in core/tests/presence.rs).
   const s2 = await invoke("settings_get");
   await invoke("settings_update", { settings: { ...s2, presence: s0.presence } });
+  assert.deepEqual((await invoke("settings_get")).presence, s0.presence);
+});
+
+test("Presence: the wake word is off until turned on, needs its verified model, wakes ATLAS into a request that waits in the message box, is refused in Private mode, and the indicator turns it off", async () => {
+  const s0 = await invoke("settings_get");
+  assert.equal(s0.presence.wake_word, false, "off by default");
+  const w0 = await invoke("wake_status");
+  assert.equal(w0.enabled, false);
+  assert.equal(w0.active, false);
+  assert.equal(w0.model.state, "not_installed");
+  const feed = () =>
+    driver.executeAsyncScript(
+      "const done = arguments[0]; window.__TAURI_INTERNALS__.invoke('wake_feed', new Uint8Array(3200), { headers: { 'x-sample-rate': '16000' } }).then(done, (e) => done({ __error: e }));",
+    );
+  assert.equal((await feed()).__error?.code, "permission_denied", "no audio is accepted while it is off");
+  assert.ok(await gone("[data-wake-indicator]"), "no indicator while off");
+
+  // Turn it on in Settings → Presence: it says it cannot listen yet, and why.
+  await go(",");
+  await (await find(exactButton("Presence"))).click();
+  await find(By.css("[data-wake-settings]"));
+  await (await find(By.css('[role=switch][aria-label="Wake word"]'))).click();
+  await driver.wait(async () => (await invoke("settings_get")).presence.wake_word === true, 5000, "wake word saved");
+  await waitText("Download the wake-word model first");
+  await find(By.css('[data-wake-indicator="waiting"]'));
+
+  // The model through the real verified download path; then it listens, and the indicator shows it.
+  await (await find(By.xpath("//*[@data-wake-settings]//button[starts-with(normalize-space(.), 'Download')]"))).click();
+  await driver.wait(async () => (await invoke("wake_status")).model.state === "installed", 30000, "wake model installed");
+  assert.deepEqual(await invoke("voice_verify", { id: w0.model.id }), []);
+  await driver.wait(async () => (await invoke("wake_status")).active === true, 5000);
+  await find(By.css('[data-wake-indicator="listening"]'), 10000);
+  await waitText("Listening for “ATLAS”, on this computer only.");
+  await driver.wait(async () => (await invoke("wake_status")).stats.audio_seconds > 0.5, 8000, "audio blocks reach the core's spotter");
+  assert.equal((await invoke("wake_status")).stats.detections, 0, "silence wakes nothing");
+
+  // "ATLAS" (the stand-in microphone's test tone): Presence shows the wake, a recording starts by
+  // itself, ends after the pause, and the request waits in the message box (never sent by itself).
+  await driver.actions().keyDown(Key.CONTROL).sendKeys("n").keyUp(Key.CONTROL).perform();
+  await driver.sleep(400);
+  const echoes = await countText("Echo: What is 6 times 7?");
+  await driver.executeScript("window.__atlasWakeTone(true)");
+  await driver.sleep(700);
+  await driver.executeScript("window.__atlasWakeTone(false)");
+  await find(By.css('[data-mic][data-capture="listening"]'), 5000);
+  const history = await invoke("presence_history");
+  assert.ok(history.some((t) => t.accepted && t.to === "wake_detected"), JSON.stringify(history.slice(-5)));
+  assert.ok(history.some((t) => t.accepted && t.event.includes("listen_start") && t.from === "wake_detected"), "listening followed the wake");
+  await driver.wait(async () => (await composerValue()) === "What is 6 times 7?", 15000, "the request in the composer for review");
+  assert.equal(await countText("Echo: What is 6 times 7?"), echoes, "nothing was sent without the owner");
+  await driver.wait(async () => (await invoke("wake_status")).stats.with_request >= 1, 5000);
+  const w1 = await invoke("wake_status");
+  assert.equal(w1.stats.detections, 1, JSON.stringify(w1.stats));
+  assert.ok(w1.stats.ms_per_100ms_median !== null && w1.loaded, JSON.stringify(w1));
+  await find(By.css('[data-wake-indicator="listening"]'), 10000); // listening for "ATLAS" again
+  // Emptied with real key presses (React reads them); a page opened later never brings the request back.
+  await (await find(By.id("composer"))).sendKeys(Key.chord(Key.CONTROL, "a"), Key.BACK_SPACE);
+  await driver.wait(async () => (await composerValue()) === "", 3000);
+  await go(",");
+  await go("2");
+  await driver.sleep(400);
+  assert.equal(await composerValue(), "", "a request already placed is not placed again");
+
+  // Diagnostics, as the owner sees them.
+  await go(",");
+  await (await find(exactButton("Presence"))).click();
+  await driver.executeScript("document.querySelector('[data-wake-settings]').scrollIntoView({ block: 'start' })");
+  await driver.wait(() => gone("[data-sonner-toast]"), 12000).catch(() => {});
+  await driver.sleep(3200); // the counts refresh every few seconds
+  await shot("17f-wake-word");
+
+  // Private mode: the core refuses wake audio, the monitor stops, the indicator says why.
+  await invoke("presence_set_private", { on: true });
+  await find(By.css('[data-wake-indicator="waiting"]'), 5000);
+  const w2 = await invoke("wake_status");
+  assert.equal(w2.active, false);
+  assert.ok(w2.blocked.includes("Private mode"), w2.blocked);
+  assert.equal(w2.loaded, false, "the spotter is released");
+  assert.equal((await feed()).__error?.code, "permission_denied", "wake audio is refused in Private mode");
+  await invoke("presence_set_private", { on: false });
+  await find(By.css('[data-wake-indicator="listening"]'), 10000);
+
+  // One click on the indicator turns it off and closes the microphone.
+  await driver.executeScript("arguments[0].click()", await find(By.css("[data-wake-indicator]")));
+  await driver.wait(async () => (await invoke("settings_get")).presence.wake_word === false, 5000, "turned off from the indicator");
+  await driver.wait(() => gone("[data-wake-indicator]"), 5000);
+  const w3 = await invoke("wake_status");
+  assert.equal(w3.active, false);
+  assert.equal(w3.loaded, false);
+
+  const s1 = await invoke("settings_get");
+  await invoke("settings_update", { settings: { ...s1, presence: s0.presence } });
   assert.deepEqual((await invoke("settings_get")).presence, s0.presence);
 });
 

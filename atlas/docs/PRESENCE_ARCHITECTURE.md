@@ -1,6 +1,7 @@
 # ATLAS Presence — architecture
 
-Status: **Phase B implemented** (state engine, talk shortcut, Private mode). Phases C–L are not implemented;
+Status: **Phases B and C implemented** (state engine, talk shortcut, Private mode; the local wake word
+“ATLAS”). Phases D–L are not implemented;
 their plan is in [`PRESENCE_ARCHITECTURE_AUDIT.md`](PRESENCE_ARCHITECTURE_AUDIT.md) §16. Visual direction:
 [`presence/README.md`](presence/README.md).
 
@@ -12,9 +13,9 @@ approval system. It reuses the existing ones.
 
 | Layer | Owns | Files |
 |---|---|---|
-| Core (`atlas_core`) | The Presence state, its transitions and their history; Private mode (saved in settings, enforced); validating both shortcuts | `core/src/presence.rs`, `core/src/app.rs` (`presence_*`), `core/src/settings.rs`, `core/src/desktop.rs` |
-| Shell (Tauri) | Registering the talk shortcut next to the summon shortcut; the tray's Talk and Private mode items; the four `presence_*` commands | `src-tauri/src/presence.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/commands.rs` |
-| Window (React) | Capturing audio only after the core said yes; reporting playback and errors; showing the state | `src/state/voice.ts`, `src/features/presence/*` |
+| Core (`atlas_core`) | The Presence state, its transitions and their history; Private mode (saved in settings, enforced); validating both shortcuts; the wake word: the keyword spotter, refusals, cooldown, counts | `core/src/presence.rs`, `core/src/wake.rs`, `core/src/voice/kws.rs`, `core/src/app.rs` (`presence_*`), `core/src/settings.rs`, `core/src/desktop.rs` |
+| Shell (Tauri) | Registering the talk shortcut next to the summon shortcut; the tray's Talk, wake-word and Private mode items; the `presence_*` and `wake_*` commands | `src-tauri/src/presence.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/commands.rs` |
+| Window (React) | Capturing audio only after the core said yes; sending wake-word audio while the core allows it; reporting playback and errors; showing the state and the wake-word indicator | `src/state/voice.ts`, `src/features/presence/*` (`wakeMonitor.ts`, `WakeBridge.tsx`, `WakeSettings.tsx`) |
 
 The window never decides a state. It asks the core and displays the answer.
 
@@ -75,6 +76,88 @@ It also publishes the `presence` change topic, so every view refreshes from the 
   starts listening. One press is one toggle: the window ignores a second toggle within 350 ms, because the
   in-window key and the global one can both see the same press.
 
+## Wake word “ATLAS” (phase C)
+
+**What the owner sees.** Settings → Presence → Wake word: a switch (off by default), the model download
+(16.8 MB, Apache-2.0), sensitivity (low / balanced / high), the pause after a wake (1–5 s; the core accepts
+0.5–10 s), a one-line state that says honestly whether it is listening and why not, and diagnostics. While the
+wake word is on, an ear in the side rail (floating top-right when the rail is hidden) shows whether the
+microphone is open for it; one click turns the wake word off and closes the microphone. The tray has a
+“Listen for “ATLAS”” check item. Saying “ATLAS” and a request starts a recording without a click; it ends
+after a second of quiet, and the request waits in the message box (sending by voice alone is phase D).
+
+**Detection.** The sherpa-onnx keyword spotter (`sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01`,
+int8, Apache-2.0), with “ATLAS” written as the model's own BPE tokens (`▁AT LA S`, checked against
+`tokens.txt` before loading) — no training, no account. The model is a catalog artifact
+(`wake-kws-zipformer-gigaspeech-3.3m`): pinned GitHub release URL, SHA-256 and size, unpacked through the same
+verified path as every voice file. It runs on the sherpa-onnx 1.12.40 engine ATLAS already installs for speech
+output: the core loads that engine's C API (`sherpa-onnx-c-api` and ONNX Runtime from its `lib/` folder) in
+process with `libloading`. On Windows the libraries are loaded with the DLL's own folder and the system
+folders as the only search paths (never the current directory). No new native dependency is bundled.
+
+**Where the audio comes from.** The window captures (the same `getUserMedia` stream type, device choice and
+echo cancellation as talking; the existing capture worklet) and sends 100 ms blocks of 16 kHz audio to
+`wake_feed` as raw bytes. This revises the audit's leaning (§7, question 2: monitor in Rust with `cpal`): the
+web-view path needs no new native audio dependency, uses the owner's chosen device and the browser's echo
+cancellation, can be tested end to end with the stand-in microphone, and avoids two capture stacks fighting
+for one device. The cost is risk 4 of the audit: it depends on the window's web view running. The window stays
+alive in the tray, and audio capture runs on the audio thread, but **monitoring while the window is hidden
+has not been verified on Windows** (see below). The decision is reversible: `wake_feed` takes audio from
+anywhere.
+
+**Who decides.** The core: `wake_feed` refuses audio while the wake word is off or Private mode is on
+(`permission_denied`), and refuses anything that is not 16 kHz, whole 16-bit samples, at most one second per
+call. It runs the spotter on a blocking thread, then: a detection inside the cooldown is ignored and counted;
+one while ATLAS is speaking (or just interrupted) is ignored and counted — talking over ATLAS is phase E; one
+while the microphone is already capturing is ignored and counted; otherwise Presence moves to
+`wake_detected` (a wake the window never follows up goes stale after 5 s). The spotter is released when the
+wake word is turned off, Private mode turns on, the sensitivity changes, or voice files are removed (a loaded
+library cannot be deleted on Windows); the next block loads it again if allowed. Turning the wake word on or
+off is audited (`desktop.permission_changed`, `wake_word`), and so is resetting the counts.
+
+**The four kinds of microphone use stay distinct:** wake monitoring (the ear; audio analysed in memory, kept
+for at most one second as pre-roll, never stored), active capture (“Microphone on”; the request), speech
+processing (transcribing) and playback (speaking). After a wake, the window hands what it heard since the
+detection to the recording (pre-roll), so the first words of the request are not lost while the recording
+starts; the keyword itself is not handed over, and a leading “Atlas” in the transcript is removed.
+
+**End of speech after a wake** (window, `WAKE_ENDPOINT` in `src/state/voice.ts`): speech is the recording's
+RMS level above 0.02; the recording stops after 1.0 s below it once speech was heard, and is cancelled after
+4 s without speech (reported to the core as `wake_outcome(false)`, a likely false wake). These values are a
+first setting for wake-started recordings only; push-to-talk is unchanged. They have not been tuned with a
+Voice check report on the owner's hardware.
+
+**Sensitivity presets** (`core/src/voice/kws.rs`; threshold / score): low 0.10 / 1.0, balanced 0.10 / 1.25
+(default), high 0.05 / 1.5. Chosen from a synthetic evaluation (`scripts/wake_eval.py`;
+`docs/presence/wake_eval_2026-12-29.json`): three Piper voices × three speeds, 54 requests starting with
+“ATLAS”, 135 near-miss decoys (6.2 min) and 3.7 min of ordinary speech, with light noise.
+
+| Preset | Detected | Decoy false wakes | Ordinary-speech false wakes |
+|---|---|---|---|
+| low (0.10 / 1.0) | 41 / 54 | 0 / 135 | 0 |
+| balanced (0.10 / 1.25) | 45 / 54 | 2 / 135 (“At last…”, “Battle us…”) | 0 |
+| high (0.05 / 1.5) | 47 / 54 | 4 / 135 | 0 |
+
+Processing per 100 ms of audio on the Linux container: median about 0.2 ms, 95th percentile 6–10 ms.
+Synthetic voices are not people in rooms: real detection and false-wake rates must come from the owner's
+diagnostics.
+
+**Diagnostics** (Settings → Presence, refreshed every 3 s): wakes; wakes followed by a request or by silence;
+ignored (cooldown, speaking, already listening); audio checked; processing time per 100 ms (median and 95th
+percentile over the last 600 blocks); the spotter's share of one CPU core; last wake; which detector is
+loaded. Counts live in memory and reset when ATLAS restarts.
+
+**Latency.** The target is a wake indication within 300 ms. The parts measured so far: audio is sent in
+100 ms blocks, and the spotter needs a median 0.15 ms and a 95th percentile under 10 ms per block (Linux,
+real engine). The spotter fires once the keyword has ended. The end-to-end time from the end of “ATLAS” to the
+ear and ring changing (IPC, the window's event, the screen) has **not** been measured on the owner's hardware;
+it is the next measurement for the Voice check.
+
+**Test builds.** The core's stand-in spotter (`FixtureKws`, test builds only) treats an 880 Hz tone that
+dominates for 300 ms as the keyword; the stand-in microphone is silent until the e2e suite sounds that tone
+(`window.__atlasWakeTone`, defined only when the core reports stand-in engines). The model must still be
+installed through the verified download path (from a local test server).
+
 ## Verified, and what is not
 
 * Rust: 8 engine unit tests, `core/tests/presence.rs` (Private mode saved, enforced in transcription,
@@ -88,3 +171,30 @@ It also publishes the `presence` change topic, so every view refreshes from the 
 * **Not verified on Windows hardware yet**: a real system-wide talk shortcut press while another app has
   focus, and the tray check item. The Windows CI build runs the same end-to-end suite, but it cannot press a
   global hot key in another app.
+
+Wake word (phase C):
+
+* Rust: `core/src/voice/kws.rs` unit tests (presets ordered; the stand-in hears only its tone, once per tone;
+  the vocabulary check names a missing token); `core/tests/wake.rs` (off by default; refused when off and in
+  Private mode; the model and engine required, through the verified download path; malformed audio
+  refused; removal releases the spotter; one wake moves Presence and listening may follow; cooldown, speaking
+  and busy detections ignored and counted; outcomes counted; settings validated; old settings files load).
+* **Real engine, Linux (this container)**: `real_wake_word_hears_atlas_in_synthesised_speech` with the catalog's
+  sherpa-onnx 1.12.40 Linux engine and the real model, through `wake_feed`: 9/10 synthesised requests woke
+  it (alba, lessac), 0/8 ordinary sentences and 0/6 near-miss decoys did; median 0.15 ms and 95th percentile
+  9.6 ms per 100 ms block; about 2.4 % of one core (`docs/presence/wake_real_engine_linux_2026-12-29.json`).
+  The same test runs on Windows and Ubuntu runners in `atlas-voice-engines.yml`.
+* Frontend: the monitor sends whole 100 ms blocks one request at a time, hands over the audio after a wake
+  and stops, stops when the core refuses; when the window should monitor; the honest state line; the
+  indicator turns the wake word off; settings (off by default, cannot be turned on while Private, verified
+  download); a wake-started recording ends after the pause, keeps only the request, and silence is
+  cancelled and counted.
+* End-to-end (Linux, WebKitWebDriver, stand-in engines): off by default and no audio accepted; turned on, it
+  says the model is missing; the model through the verified download; the ear shows listening and audio
+  reaches the core; the test keyword wakes ATLAS, Presence records `wake_detected` then listening, the
+  recording ends by itself and the request waits in the message box, unsent; counts and timings shown;
+  Private mode refuses wake audio and releases the spotter; one click on the ear turns it off.
+* **Not verified**: a real microphone and a real voice saying “ATLAS” on the owner's PC; the Windows
+  runtime with the real engine inside the app (the Windows CI runner proves the engine loads and detects in
+  the core, not WebView2 capture); monitoring while the window is hidden in the tray (WebView2 may throttle a
+  hidden page); the end-to-end wake latency; false-wake rates in a real room, with music or a TV.

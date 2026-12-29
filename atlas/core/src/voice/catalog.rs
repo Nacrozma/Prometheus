@@ -18,6 +18,8 @@ pub enum ArtifactKind {
     SttModel,
     /// A vision model run in the webview (the Workshop's hand tracking). Not in the voice catalog.
     VisionModel,
+    /// The wake-word keyword spotter (run by the sherpa-onnx engine's C API).
+    WakeModel,
 }
 
 impl ArtifactKind {
@@ -27,6 +29,7 @@ impl ArtifactKind {
             ArtifactKind::Voice => "voices",
             ArtifactKind::SttModel => "models",
             ArtifactKind::VisionModel => "vision",
+            ArtifactKind::WakeModel => "wake",
         }
     }
 }
@@ -65,9 +68,29 @@ pub struct Artifact {
 }
 
 const MIB: u64 = 1_048_576;
+pub const WAKE_MODEL_ID: &str = "wake-kws-zipformer-gigaspeech-3.3m";
 
 /// The pinned catalog. Order matters only for display.
 pub static CATALOG: &[Artifact] = &[
+    // ---------- the wake word (Presence) ----------
+    Artifact {
+        id: WAKE_MODEL_ID,
+        kind: ArtifactKind::WakeModel,
+        name: "Wake word “ATLAS”",
+        description: "A small keyword spotter that runs on this computer and listens only for “ATLAS”. Uses the speech output engine.",
+        url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
+        sha256: "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a",
+        bytes: 17_626_723,
+        archive: Archive::TarBz2,
+        file_name: "",
+        platform: None,
+        language: Some("en"),
+        license: "Apache-2.0",
+        license_url: "https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE",
+        source: "https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models",
+        recommended: true,
+        note: "Zipformer, 3.3M parameters, int8",
+    },
     // ---------- engines ----------
     Artifact {
         id: "tts-engine-sherpa-onnx-1.12.40-windows",

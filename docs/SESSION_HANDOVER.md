@@ -578,6 +578,40 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   hardware. Then ATLAS Presence A (audit + prototype) in `atlas/`. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.
   (Done: handover given in chat on 2026-12-29.)
 
+## ATLAS Presence (2026-12-29) — Phase C done (local wake word “ATLAS”), no version bump
+
+* Core: `atlas/core/src/voice/kws.rs` (sherpa-onnx 1.12.40 C API via `libloading` 0.8 from the installed TTS engine's
+  `lib/`: ONNX Runtime first, then the C API; Windows `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|DEFAULT_DIRS`; keyword
+  `▁AT LA S @ATLAS` checked against `tokens.txt`; presets low 0.10/1.0, balanced 0.10/1.25, high 0.05/1.5;
+  `FixtureKws` = 880 Hz tone for test builds); `core/src/wake.rs` (`wake_status`, `wake_feed` refused when off or
+  Private, ≤1 s of 16 kHz per call, cooldown/speaking/busy ignored and counted, `PresenceEvent::Wake`, outcomes,
+  timings p50/p95, load %); catalog `wake-kws-zipformer-gigaspeech-3.3m` (`ArtifactKind::WakeModel`, dir `wake`,
+  sha f170013b…, 17 626 723 bytes); settings `presence.wake_word/wake_sensitivity/wake_cooldown_ms` (500–10 000 ms,
+  `#[serde(default)]`), audited; a stale `wake_detected` (5 s) no longer blocks the next wake; spotter released when
+  off/Private/sensitivity change/voice removal.
+* Shell: commands `wake_status`, `wake_feed` (raw body, `spawn_blocking`), `wake_outcome`, `wake_reset_stats`; tray
+  check item “Listen for “ATLAS””.
+* Window: `src/features/presence/wakeMonitor.ts` (own capture graph on the shared AudioContext, 100 ms blocks, one
+  request in flight, ≤1 s backlog, hand-over of post-wake audio as pre-roll, honest `suspended` state before a
+  gesture); `WakeBridge.tsx` (controller, `WakeIndicator` ear in the rail, floating when immersive);
+  `WakeSettings.tsx`; `useVoice.startListening("wake", {preroll})` with `WAKE_ENDPOINT` (RMS 0.02, 1 s silence,
+  4 s no speech → cancelled + `wake_outcome(false)`), leading “Atlas” stripped; drafts only (auto-submit is D).
+* Evaluation: `atlas/scripts/wake_eval.py` + `atlas/docs/presence/wake_eval_2026-12-29.json` (synthetic, 3 Piper
+  voices × 3 speeds); real engine through the app path on Linux: `atlas/docs/presence/wake_real_engine_linux_2026-12-29.json`
+  (9/10, 0/8 ordinary, 0/6 decoys, p95 9.6 ms per 100 ms, 2.4 % of a core). CI: `real_wake_word_hears_atlas_in_synthesised_speech`
+  in `atlas-voice-engines.yml` (Windows + Ubuntu).
+* Fixed on the way (found by the e2e run): a voice draft stayed in `useVoice.draft` after the conversation took it,
+  so opening the Companion again later re-placed (or with auto-send, re-sent) an old spoken request. The page that
+  places or sends a draft now consumes it (`consumeDraft(nonce)`, Companion and ORBIT); a wake also brings the
+  conversation forward. The spotter now loads outside the monitor's lock.
+* Verified locally: `cargo test --workspace` all green; vitest 27 files / 176 tests; typecheck; lint; e2e 30/30 +
+  restart 1/1 (new wake test #21). One `sibling_bridge` failure seen once in a full run passed 6/6 alone and in the
+  next full run (not related; watch it).
+* Not verified: real microphone and voice; Windows runtime inside the app (WebView2 capture → core); monitoring while
+  the window is hidden in the tray; end-to-end wake latency (target < 300 ms); real-room false-wake rates.
+* Next action: ATLAS Presence D — STT + auto-submit with the modes Hands-free / Push-to-talk / Review before sending /
+  Private; reuse `WAKE_ENDPOINT` as the voice-activity basis; Voice check report before tuning defaults.
+
 ## ATLAS Presence (2026-12-29) — Phase B done (state engine, talk shortcut, Private mode), no version bump
 
 * Core: `atlas/core/src/presence.rs` (11 derived states, refusals recorded, 64-entry history, `Topic::Presence`);

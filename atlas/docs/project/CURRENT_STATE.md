@@ -15,7 +15,16 @@ compared with production at 1320×860). **Phase B done:** the core owns the Pres
 history); Private mode is saved in settings and enforced by the core (listening and transcription refused, audited,
 tray check item); a second, optional system-wide talk shortcut (default Ctrl+Shift+Space, validated, never the
 same as summon); Settings → Presence. See `docs/PRESENCE_ARCHITECTURE.md`. No version change. Not yet verified on
-Windows hardware: a talk-shortcut press from another app and the tray item. Next: Phase C (local wake word).
+Windows hardware: a talk-shortcut press from another app and the tray item. **Phase C done:** the local wake word
+“ATLAS” (off by default): sherpa-onnx keyword spotter (zipformer gigaspeech 3.3M int8, Apache-2.0, a pinned and
+hash-checked catalog download) run in the core through the C API of the sherpa-onnx engine ATLAS already installs;
+the window streams 100 ms blocks of 16 kHz audio while the core allows it; refused when off or in Private mode;
+cooldown, ignored-while-speaking, counts and timings; sensitivity presets from a synthetic evaluation; a persistent
+ear indicator that turns it off in one click; a tray item; a wake starts a recording that ends by itself and leaves
+the request in the message box. Real engine on Linux: 9/10 synthesised requests, 0 false wakes on 14 other
+sentences, 95th percentile under 10 ms per 100 ms block. Not verified: a real voice and microphone, the Windows
+runtime inside the app, monitoring while the window is hidden, the end-to-end wake latency. Next: Phase D
+(speech-to-text with auto-submit and the conversation modes).
 
 **Next generation (2026-12-13):** baseline audit `docs/NEXT_GENERATION_AUDIT.md`. The owner's transformation programme
 assigned A0 and A1 first. **A0 done:** README status table corrected (PDF and DOCX supported, Excel not; Windows-only

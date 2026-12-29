@@ -283,3 +283,16 @@ off because of Private mode. Taken by the end-to-end run in the real app (Linux,
 
 The tray's Private mode item and a talk-shortcut press from another app live outside the window, so this run
 cannot capture them.
+
+## Presence phase C (in progress, not released): the wake word “ATLAS”
+
+Settings → Presence with the wake word on and listening: the honest state line, the verified model, sensitivity,
+the pause after a wake, and the diagnostics after one wake in this run (followed by a request, timings from the
+test build's stand-in detector). The ear in the side rail shows the microphone is open for the wake word; one
+click turns it off. Taken by the end-to-end run in the real app (Linux, WebKitWebDriver):
+
+![Settings → Presence, wake word on](screenshots/17f-wake-word.png)
+
+The real detector and a real voice are not in this picture: the end-to-end run uses the test build's stand-in
+microphone and detector. The real detector was checked separately (see `PRESENCE_ARCHITECTURE.md` → Wake word).
+

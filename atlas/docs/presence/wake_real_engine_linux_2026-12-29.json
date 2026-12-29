@@ -1,0 +1,162 @@
+{
+  "audio_seconds": 85.516,
+  "decoy_false_wakes": 0,
+  "decoy_sentences": 6,
+  "detected": 9,
+  "engine": "sherpa-onnx keyword spotter (zipformer, int8)",
+  "load_percent": 2.385,
+  "ms_per_100ms_median": 0.152,
+  "ms_per_100ms_p95": 9.555,
+  "note": "Synthetic speech (Piper voices), no microphone or room: detection on real voices differs.",
+  "ordinary_false_wakes": 0,
+  "ordinary_sentences": 8,
+  "platform": "linux-x86_64",
+  "positives": 10,
+  "rows": [
+    {
+      "detected": true,
+      "kind": "positive",
+      "text": "Atlas, what is on my list today?",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": false,
+      "kind": "positive",
+      "text": "Atlas. Read me the last message.",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": true,
+      "kind": "positive",
+      "text": "Hey Atlas, start a focus session.",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": true,
+      "kind": "positive",
+      "text": "Atlas, remind me at five.",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": true,
+      "kind": "positive",
+      "text": "Okay. Atlas, open the workshop.",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": false,
+      "kind": "ordinary",
+      "text": "The meeting moved to Thursday afternoon, so I will send the notes after lunch.",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": false,
+      "kind": "ordinary",
+      "text": "Please water the plants and check whether the parcel arrived this morning.",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": false,
+      "kind": "ordinary",
+      "text": "We should compare the two quotes before we decide on the new laptop.",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": false,
+      "kind": "ordinary",
+      "text": "It rained all weekend, but the forecast for next week looks much better.",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": false,
+      "kind": "decoy",
+      "text": "At last, the report is finished.",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": false,
+      "kind": "decoy",
+      "text": "That was a battle for us all.",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": false,
+      "kind": "decoy",
+      "text": "The outlet is on the left side.",
+      "voice": "voice-en_GB-alba-medium"
+    },
+    {
+      "detected": true,
+      "kind": "positive",
+      "text": "Atlas, what is on my list today?",
+      "voice": "voice-en_US-lessac-medium"
+    },
+    {
+      "detected": true,
+      "kind": "positive",
+      "text": "Atlas. Read me the last message.",
+      "voice": "voice-en_US-lessac-medium"
+    },
+    {
+      "detected": true,
+      "kind": "positive",
+      "text": "Hey Atlas, start a focus session.",
+      "voice": "voice-en_US-lessac-medium"
+    },
+    {
+      "detected": true,
+      "kind": "positive",
+      "text": "Atlas, remind me at five.",
+      "voice": "voice-en_US-lessac-medium"
+    },
+    {
+      "detected": true,
+      "kind": "positive",
+      "text": "Okay. Atlas, open the workshop.",
+      "voice": "voice-en_US-lessac-medium"
+    },
+    {
+      "detected": false,
+      "kind": "ordinary",
+      "text": "The meeting moved to Thursday afternoon, so I will send the notes after lunch.",
+      "voice": "voice-en_US-lessac-medium"
+    },
+    {
+      "detected": false,
+      "kind": "ordinary",
+      "text": "Please water the plants and check whether the parcel arrived this morning.",
+      "voice": "voice-en_US-lessac-medium"
+    },
+    {
+      "detected": false,
+      "kind": "ordinary",
+      "text": "We should compare the two quotes before we decide on the new laptop.",
+      "voice": "voice-en_US-lessac-medium"
+    },
+    {
+      "detected": false,
+      "kind": "ordinary",
+      "text": "It rained all weekend, but the forecast for next week looks much better.",
+      "voice": "voice-en_US-lessac-medium"
+    },
+    {
+      "detected": false,
+      "kind": "decoy",
+      "text": "At last, the report is finished.",
+      "voice": "voice-en_US-lessac-medium"
+    },
+    {
+      "detected": false,
+      "kind": "decoy",
+      "text": "That was a battle for us all.",
+      "voice": "voice-en_US-lessac-medium"
+    },
+    {
+      "detected": false,
+      "kind": "decoy",
+      "text": "The outlet is on the left side.",
+      "voice": "voice-en_US-lessac-medium"
+    }
+  ],
+  "sensitivity": "balanced"
+}

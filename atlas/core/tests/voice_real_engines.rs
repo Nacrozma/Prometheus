@@ -113,3 +113,105 @@ async fn real_engines_speak_and_understand_and_report_benchmarks() {
     std::fs::write(out.join("voice-benchmark.json"), &pretty).unwrap();
     println!("{pretty}");
 }
+
+/// The wake word with the real keyword spotter: the genuine sherpa-onnx engine (its C API loaded
+/// in-process) and the pinned model, fed speech synthesised by the real voices through the same
+/// entry point the window uses (`wake_feed`, 100 ms blocks). Synthetic speech, not a person in a
+/// room: this proves loading, decoding and the thresholds on the CI machine, not the owner's
+/// microphone. Writes `wake-word.json` next to the voice benchmark.
+#[tokio::test]
+#[ignore = "downloads the real speech engine, two voices and the wake-word model; run in CI"]
+async fn real_wake_word_hears_atlas_in_synthesised_speech() {
+    use atlas_core::presence::{PresenceEvent, TalkSource};
+    let tmp = tempfile::tempdir().unwrap();
+    let out = std::path::PathBuf::from(std::env::var("ATLAS_VOICE_BENCH_OUT").unwrap_or_else(|_| tmp.path().join("out").to_string_lossy().into_owned()));
+    std::fs::create_dir_all(&out).unwrap();
+    let a = Atlas::new(AtlasConfig {
+        db_path: None,
+        secrets: Arc::new(MemorySecrets::default()),
+        bus: Arc::new(RecordingBus::default()),
+        factory: None,
+        version: "wake-bench".into(),
+        data_dir: Some(tmp.path().join("data")),
+    })
+    .unwrap();
+    let engine = catalog::engine(catalog::ArtifactKind::TtsEngine).expect("a speech engine for this platform");
+    let voices = ["voice-en_GB-alba-medium", "voice-en_US-lessac-medium"];
+    for id in [engine.id, catalog::WAKE_MODEL_ID].into_iter().chain(voices) {
+        a.voice_install(id, &mut |_| {}).await.unwrap_or_else(|e| panic!("install {id}: {e}"));
+        assert!(a.voice_verify(id).unwrap().is_empty(), "{id} files match their hashes");
+    }
+    let mut s = a.settings().unwrap();
+    s.presence.wake_word = true;
+    s.presence.wake_cooldown_ms = 500;
+    a.update_settings(s).unwrap();
+    let st = a.wake_status().unwrap();
+    assert!(st.active, "{st:?}");
+
+    const POSITIVE: [&str; 5] = ["Atlas, what is on my list today?", "Atlas. Read me the last message.", "Hey Atlas, start a focus session.", "Atlas, remind me at five.", "Okay. Atlas, open the workshop."];
+    const ORDINARY: [&str; 4] = [
+        "The meeting moved to Thursday afternoon, so I will send the notes after lunch.",
+        "Please water the plants and check whether the parcel arrived this morning.",
+        "We should compare the two quotes before we decide on the new laptop.",
+        "It rained all weekend, but the forecast for next week looks much better.",
+    ];
+    const DECOY: [&str; 3] = ["At last, the report is finished.", "That was a battle for us all.", "The outlet is on the left side."];
+
+    let mut rows = vec![];
+    let (mut heard, mut positives, mut ordinary_false, mut decoy_false) = (0, 0, 0, 0);
+    for voice in voices {
+        let mut vs = a.settings().unwrap();
+        vs.voice.tts_voice = Some(voice.into());
+        a.update_settings(vs).unwrap();
+        for (kind, text) in POSITIVE.iter().map(|t| ("positive", *t)).chain(ORDINARY.iter().map(|t| ("ordinary", *t))).chain(DECOY.iter().map(|t| ("decoy", *t))) {
+            let speech = wav::resample(&wav::decode(&a.voice_synthesize(text, Some(1.0)).await.unwrap()).unwrap(), 16_000);
+            // Half a second of quiet either side, as between sentences.
+            let mut samples = vec![0i16; 8_000];
+            samples.extend_from_slice(&speech.samples);
+            samples.extend(std::iter::repeat_n(0i16, 8_000));
+            let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+            let mut detected = false;
+            for block in bytes.chunks(3_200) {
+                let r = a.wake_feed(block, 16_000).unwrap();
+                if r.detected {
+                    detected = true;
+                    // What the window does next, so the next sentence starts from idle.
+                    a.presence_event(&PresenceEvent::ListenStart { source: TalkSource::Wake }).unwrap();
+                    a.presence_event(&PresenceEvent::ListenCancel).unwrap();
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(550)).await; // past the cooldown
+            match kind {
+                "positive" => {
+                    positives += 1;
+                    heard += detected as u32;
+                }
+                "ordinary" => ordinary_false += detected as u32,
+                _ => decoy_false += detected as u32,
+            }
+            println!("{voice} {kind:8} {} {text}", if detected { "WAKE" } else { "-   " });
+            rows.push(serde_json::json!({"voice": voice, "kind": kind, "text": text, "detected": detected}));
+        }
+    }
+    let stats = a.wake_status().unwrap().stats;
+    let report = serde_json::json!({
+        "platform": catalog::current_platform(),
+        "engine": a.wake_status().unwrap().engine,
+        "sensitivity": "balanced",
+        "detected": heard, "positives": positives,
+        "ordinary_false_wakes": ordinary_false, "ordinary_sentences": ORDINARY.len() * voices.len(),
+        "decoy_false_wakes": decoy_false, "decoy_sentences": DECOY.len() * voices.len(),
+        "audio_seconds": stats.audio_seconds,
+        "ms_per_100ms_median": stats.ms_per_100ms_median,
+        "ms_per_100ms_p95": stats.ms_per_100ms_p95,
+        "load_percent": stats.load_percent,
+        "rows": rows,
+        "note": "Synthetic speech (Piper voices), no microphone or room: detection on real voices differs.",
+    });
+    let pretty = serde_json::to_string_pretty(&report).unwrap();
+    std::fs::write(out.join("wake-word.json"), &pretty).unwrap();
+    println!("{pretty}");
+    assert!(heard * 10 >= positives * 6, "the real spotter hears “ATLAS” in most synthesised requests: {heard}/{positives}");
+    assert_eq!(ordinary_false, 0, "ordinary speech never wakes ATLAS");
+    assert!(stats.ms_per_100ms_p95.unwrap() < 50.0, "keeps up with the microphone: {stats:?}");
+}

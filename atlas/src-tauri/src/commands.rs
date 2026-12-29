@@ -57,6 +57,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         workshop_layout, workshop_layout_save, workshop_asset, workshop_document, workshop_hand_model_status, workshop_hand_model_install, workshop_hand_model_remove, workshop_hand_model_bytes,
         orb_set_state, orb_open_main, orb_hide, orb_drag_end,
         presence_status, presence_event, presence_set_private, presence_history,
+        wake_status, wake_feed, wake_outcome, wake_reset_stats,
         voice_synthesize, voice_stop_speech, voice_transcribe, voice_cancel_transcription, voice_benchmark,
         orbit_sessions, orbit_create, orbit_get, orbit_apply, orbit_propose, orbit_run_todo, orbit_delete,
     ]
@@ -442,6 +443,46 @@ fn presence_set_private(app: AppHandle, state: State<'_, AppState>, on: bool) ->
 #[tauri::command]
 fn presence_history(state: State<'_, AppState>) -> R<Vec<atlas_core::presence::Transition>> {
     Ok(state.atlas.presence_history())
+}
+
+// ----- the wake word (Presence) -----
+
+#[tauri::command]
+fn wake_status(state: State<'_, AppState>) -> R<atlas_core::wake::WakeStatus> {
+    state.atlas.wake_status()
+}
+
+/// One block of 16 kHz, 16-bit little-endian mono audio, sent raw (like a recording) while the
+/// wake word is on. The core refuses it when the wake word is off or Private mode is on; it is
+/// analysed in memory and dropped.
+#[tauri::command]
+async fn wake_feed(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> R<atlas_core::wake::WakeFeed> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(AtlasError::Validation("wake-word audio must be sent as raw audio".into()));
+    };
+    let rate = request
+        .headers()
+        .get("x-sample-rate")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<u32>().ok())
+        .ok_or_else(|| AtlasError::Validation("the audio's sample rate is missing".into()))?;
+    let atlas = state.atlas.clone();
+    let bytes = bytes.clone();
+    // The first block loads the model; every block runs the spotter. Neither may block the IPC thread.
+    tauri::async_runtime::spawn_blocking(move || atlas.wake_feed(&bytes, rate))
+        .await
+        .map_err(|e| AtlasError::Internal(format!("the wake-word check stopped: {e}")))?
+}
+
+/// What followed a wake: a request (`true`) or silence (`false`, counted as a likely false wake).
+#[tauri::command]
+fn wake_outcome(state: State<'_, AppState>, request: bool) {
+    state.atlas.wake_outcome(request)
+}
+
+#[tauri::command]
+fn wake_reset_stats(state: State<'_, AppState>) -> R<atlas_core::wake::WakeStatus> {
+    state.atlas.wake_reset_stats()
 }
 
 /// What the desktop presence is actually doing right now (tray shown, shortcut registered or why not).

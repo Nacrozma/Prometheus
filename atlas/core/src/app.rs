@@ -74,6 +74,8 @@ pub struct Atlas {
     /// The voice lifecycle (Presence): the one authority for what the microphone and speakers
     /// are doing and whether the microphone may be used.
     pub presence: crate::presence::PresenceEngine,
+    /// The wake word's spotter and counts (see `wake.rs`).
+    pub wake: crate::wake::WakeMonitor,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -161,6 +163,7 @@ impl Atlas {
             vault_cancels: Arc::new(Mutex::new(HashMap::new())),
             mission_cancels: Mutex::new(HashMap::new()),
             presence: crate::presence::PresenceEngine::new(private),
+            wake: Default::default(),
         });
         // Specialist missions left running when Atlas closed are marked interrupted, never resumed.
         if let Ok(n) = crate::specialists::recover(&atlas.db)
@@ -249,12 +252,20 @@ impl Atlas {
             ("system_notifications", a.notifications.system, b.notifications.system),
             ("global_shortcut", a.shortcut_enabled, b.shortcut_enabled),
             ("talk_shortcut", current.presence.talk_shortcut_enabled, new.presence.talk_shortcut_enabled),
+            ("wake_word", current.presence.wake_word, new.presence.wake_word),
             ("close_to_tray", a.close_to_tray, b.close_to_tray),
             ("proactive_paused", current.schedule.paused, new.schedule.paused),
         ] {
             if was != is {
                 audit::record(&self.db, "desktop.permission_changed", "info", None, None, json!({ "setting": what, "enabled": is }));
             }
+        }
+        // The spotter is released when it may not run, and rebuilt when its sensitivity changes.
+        if !new.presence.wake_word || new.presence.private || current.presence.wake_sensitivity != new.presence.wake_sensitivity {
+            self.wake.unload();
+        }
+        if current.presence.wake_word != new.presence.wake_word {
+            notify(&self.bus, Topic::Presence, None);
         }
         if current.presence.private != new.presence.private {
             self.presence.set_private(new.presence.private, self.presence_activity())?;

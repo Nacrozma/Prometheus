@@ -18,6 +18,7 @@ pub mod memory;
 pub mod orbit;
 pub mod policy;
 pub mod presence;
+pub mod wake;
 pub mod pricing;
 pub mod projects;
 pub mod providers;

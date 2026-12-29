@@ -20,9 +20,13 @@ interface VoiceStore {
   interruptedAt: number;
   setStatus: (s: VoiceStatus) => void;
   setSettings: (v: Settings["voice"]) => void;
+  /** How the current recording was started (a wake-word recording ends by itself after a pause). */
+  source: TalkSource | null;
   /** Asks the core first (Presence); a refusal, such as Private mode, leaves the microphone off. */
-  startListening: (source?: TalkSource) => Promise<void>;
+  startListening: (source?: TalkSource, extra?: { preroll?: () => Float32Array[] }) => Promise<void>;
   stopListening: () => Promise<void>;
+  /** The page that placed or sent a draft takes it, so a page opened later never applies it again. */
+  consumeDraft: (nonce: number) => void;
   cancelListening: () => void;
   toggleListening: (source?: TalkSource) => Promise<void>;
   stopSpeaking: () => void;
@@ -42,6 +46,23 @@ const refusal = (e: unknown, fallback: string) => (e instanceof AtlasError ? e.m
 /** Tell the core about something that already happened (it cannot be refused in a way that matters). */
 const told = (e: Parameters<typeof api.presenceEvent>[0]) => void api.presenceEvent(e).catch(() => undefined);
 
+/**
+ * End of speech for a recording started by the wake word (there is no button to release): it stops
+ * after a second of quiet once speech was heard, and is cancelled if nothing is said within four
+ * seconds (reported to the core as a likely false wake). Loudness is the recording's own RMS level.
+ */
+export const WAKE_ENDPOINT = { speechLevel: 0.02, silenceMs: 1_000, noSpeechMs: 4_000, tickMs: 100 };
+let endpointTimer: ReturnType<typeof setInterval> | null = null;
+function stopEndpointing() {
+  if (endpointTimer) clearInterval(endpointTimer);
+  endpointTimer = null;
+}
+
+/** A request that starts with the wake word itself ("Atlas, …") keeps only the request. */
+export function stripWakeWord(text: string): string {
+  return text.replace(/^\s*atlas\b[\s,.!?:;-]*/i, "").trim();
+}
+
 export const useVoice = create<VoiceStore>((set, get) => {
   audio.subscribe(() => set({ playback: audio.state, caption: audio.caption, interruptedAt: audio.interruptedAt, ...(audio.error ? { error: audio.error } : {}) }));
   audio.onCaptureLost = (reason) => {
@@ -58,6 +79,7 @@ export const useVoice = create<VoiceStore>((set, get) => {
     playback: "idle",
     caption: "",
     error: null,
+    source: null,
     draft: null,
     awaitingReply: false,
     interruptedAt: 0,
@@ -68,7 +90,7 @@ export const useVoice = create<VoiceStore>((set, get) => {
       audio.preferOutput(v.output_device ?? null);
       set({ settings: v });
     },
-    startListening: async (source = "window") => {
+    startListening: async (source = "window", extra = {}) => {
       const { status, settings, capture } = get();
       if (capture !== "off") return;
       if (!settings?.enabled) return set({ error: "Voice is off. Turn it on in Settings → Voice." });
@@ -81,8 +103,32 @@ export const useVoice = create<VoiceStore>((set, get) => {
         return set({ error: refusal(e, "Atlas could not start listening.") });
       }
       try {
-        await audio.startCapture({ deviceId: settings.input_device, fixture: status.fixtures });
-        set({ capture: "listening" });
+        const wake = source === "wake";
+        await audio.startCapture({ deviceId: settings.input_device, fixture: status.fixtures, fixtureSpeechMs: wake && status.fixtures ? 1_200 : undefined, preroll: extra.preroll });
+        set({ capture: "listening", source });
+        if (wake) {
+          const started = performance.now();
+          let spoke = 0;
+          let lastLoud = 0;
+          stopEndpointing();
+          endpointTimer = setInterval(() => {
+            if (get().capture !== "listening" || get().source !== "wake") return stopEndpointing();
+            const now = performance.now();
+            if (audio.level() > WAKE_ENDPOINT.speechLevel) {
+              spoke ||= now;
+              lastLoud = now;
+            }
+            if (!spoke && now - started > WAKE_ENDPOINT.noSpeechMs) {
+              stopEndpointing();
+              void api.wakeOutcome(false).catch(() => undefined);
+              get().cancelListening();
+            } else if (spoke && now - lastLoud > WAKE_ENDPOINT.silenceMs) {
+              stopEndpointing();
+              void api.wakeOutcome(true).catch(() => undefined);
+              void get().stopListening();
+            }
+          }, WAKE_ENDPOINT.tickMs);
+        }
       } catch (e) {
         told({ kind: "listen_cancel" });
         set({ capture: "off", error: e instanceof AtlasError ? e.message : "The microphone could not be started." });
@@ -90,6 +136,8 @@ export const useVoice = create<VoiceStore>((set, get) => {
     },
     stopListening: async () => {
       if (get().capture !== "listening") return;
+      stopEndpointing();
+      const wake = get().source === "wake";
       const pcm = audio.stopCapture();
       // Refused when the core closed the capture meanwhile (Private mode): the recording is dropped.
       try {
@@ -110,7 +158,11 @@ export const useVoice = create<VoiceStore>((set, get) => {
           return set({ capture: "off" });
         }
         if (!t.text.trim()) set({ capture: "off", error: "I didn't catch anything. Try again a little closer to the microphone." });
-        else set({ capture: "off", draft: { text: t.text.trim(), nonce: ++nonce } });
+        else {
+          const text = wake ? stripWakeWord(t.text) : t.text.trim();
+          if (!text) set({ capture: "off", error: "I heard “ATLAS” but no request after it." });
+          else set({ capture: "off", draft: { text, nonce: ++nonce } });
+        }
       } catch (e) {
         pcm.fill(0);
         if (e instanceof AtlasError && e.code === "cancelled") return set({ capture: "off" });
@@ -118,7 +170,11 @@ export const useVoice = create<VoiceStore>((set, get) => {
         set({ capture: "off", error: e instanceof AtlasError ? e.message : "Speech recognition failed." });
       }
     },
+    consumeDraft: (n) => {
+      if (get().draft?.nonce === n) set({ draft: null });
+    },
     cancelListening: () => {
+      stopEndpointing();
       const c = get().capture;
       if (c === "listening") audio.cancelCapture();
       if (c === "transcribing") void api.voiceCancelTranscription().catch(() => {});

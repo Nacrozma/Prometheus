@@ -264,6 +264,7 @@ export function OrbitPage() {
   useEffect(() => {
     if (!draft || draft.nonce === lastDraft.current) return;
     lastDraft.current = draft.nonce;
+    useVoice.getState().consumeDraft(draft.nonce); // never sent again when ORBIT is opened later
     void talkRef.current(draft.text);
   }, [draft]);
   // after Atlas finishes speaking, listen again (continuous), never while a step or approval waits

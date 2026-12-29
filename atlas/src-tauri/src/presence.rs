@@ -76,6 +76,7 @@ pub struct Presence {
     shortcut: Mutex<ShortcutState>,
     talk: Mutex<ShortcutState>,
     private_item: Mutex<Option<tauri::menu::CheckMenuItem<tauri::Wry>>>,
+    wake_item: Mutex<Option<tauri::menu::CheckMenuItem<tauri::Wry>>>,
     tray_visible: Mutex<bool>,
     tray_supported: Mutex<bool>,
     close_to_tray: Mutex<bool>,
@@ -123,10 +124,14 @@ impl Presence {
             let open = MenuItem::with_id(app, "open", "Open Atlas", true, None::<&str>)?;
             let talk_item = MenuItem::with_id(app, "talk", "Talk to Atlas", true, None::<&str>)?;
             let private = CheckMenuItem::with_id(app, "private", "Private mode (microphone off)", true, false, None::<&str>)?;
+            let wake = CheckMenuItem::with_id(app, "wake", "Listen for “ATLAS”", true, false, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Atlas", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &talk_item, &private, &PredefinedMenuItem::separator(app)?, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &talk_item, &wake, &private, &PredefinedMenuItem::separator(app)?, &quit])?;
             if let Ok(mut slot) = self.private_item.lock() {
                 *slot = Some(private.clone());
+            }
+            if let Ok(mut slot) = self.wake_item.lock() {
+                *slot = Some(wake.clone());
             }
             let mut b = TrayIconBuilder::with_id(TRAY_ID).tooltip("ATLAS Co-Pilot").menu(&menu).show_menu_on_left_click(false);
             if let Some(icon) = app.default_window_icon() {
@@ -136,6 +141,7 @@ impl Presence {
                 "open" => summon(app, false),
                 "talk" => self::talk(app, true),
                 "private" => toggle_private(app),
+                "wake" => toggle_wake(app),
                 "quit" => quit_app(app),
                 _ => {}
             })
@@ -180,6 +186,13 @@ impl Presence {
             && let Some(item) = item.as_ref()
         {
             let _ = item.set_checked(p.private);
+        }
+        if let Ok(item) = self.wake_item.lock()
+            && let Some(item) = item.as_ref()
+        {
+            let _ = item.set_checked(p.wake_word);
+            // While Private mode is on the wake word cannot run, so it cannot be turned on here.
+            let _ = item.set_enabled(!p.private || p.wake_word);
         }
     }
 
@@ -284,6 +297,22 @@ fn toggle_private(app: &AppHandle) {
     let Some(state) = app.try_state::<crate::AppState>() else { return };
     let on = !state.atlas.presence.is_private();
     if let Ok(saved) = state.atlas.set_private_mode(on).and_then(|_| state.atlas.settings())
+        && let Some(p) = app.try_state::<Presence>()
+    {
+        p.apply(app, &saved.desktop, &saved.presence);
+    }
+}
+
+/// The tray's wake-word item: turns listening for "ATLAS" on or off, saved like any setting. The
+/// window shows whether it can actually run (model and engine installed) and the indicator.
+fn toggle_wake(app: &AppHandle) {
+    let Some(state) = app.try_state::<crate::AppState>() else { return };
+    let Ok(mut s) = state.atlas.settings() else { return };
+    s.presence.wake_word = !s.presence.wake_word;
+    if s.presence.wake_word && s.presence.private {
+        s.presence.wake_word = false;
+    }
+    if let Ok(saved) = state.atlas.update_settings(s)
         && let Some(p) = app.try_state::<Presence>()
     {
         p.apply(app, &saved.desktop, &saved.presence);

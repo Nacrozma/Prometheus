@@ -141,8 +141,15 @@ export const SettingsSchema = z.object({
   forge: z.object({ command_timeout_secs: z.number(), max_output_kb: z.number() }),
   workshop: WorkshopSettingsSchemaRef(),
   presence: z
-    .object({ private: z.boolean(), talk_shortcut_enabled: z.boolean(), talk_shortcut: z.string() })
-    .default({ private: false, talk_shortcut_enabled: false, talk_shortcut: "Ctrl+Shift+Space" }),
+    .object({
+      private: z.boolean(),
+      talk_shortcut_enabled: z.boolean(),
+      talk_shortcut: z.string(),
+      wake_word: z.boolean().default(false),
+      wake_sensitivity: z.enum(["low", "balanced", "high"]).default("balanced"),
+      wake_cooldown_ms: z.number().default(2000),
+    })
+    .default({ private: false, talk_shortcut_enabled: false, talk_shortcut: "Ctrl+Shift+Space", wake_word: false, wake_sensitivity: "balanced", wake_cooldown_ms: 2000 }),
   first_launch: z.object({ completed_at: z.string().nullable() }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
@@ -786,7 +793,7 @@ export const MissionDetailSchema = z.object({
 export type MissionDetail = z.infer<typeof MissionDetailSchema>;
 
 // ---------- voice ----------
-export const ArtifactKindSchema = z.enum(["tts_engine", "stt_engine", "voice", "stt_model"]);
+export const ArtifactKindSchema = z.enum(["tts_engine", "stt_engine", "voice", "stt_model", "wake_model"]);
 export const ArtifactStatusSchema = z.object({
   id: z.string(),
   kind: ArtifactKindSchema,
@@ -1336,3 +1343,40 @@ export const HandModelStatusSchema = z.object({
   sha256: z.string(),
 });
 export type HandModelStatus = z.infer<typeof HandModelStatusSchema>;
+
+// ---------- the wake word (Presence phase C) ----------
+export const WakeSensitivitySchema = z.enum(["low", "balanced", "high"]);
+export type WakeSensitivity = z.infer<typeof WakeSensitivitySchema>;
+export const WakeStatsSchema = z.object({
+  audio_seconds: z.number(),
+  detections: z.number(),
+  ignored_cooldown: z.number(),
+  ignored_speaking: z.number(),
+  ignored_busy: z.number(),
+  with_request: z.number(),
+  no_request: z.number(),
+  last_detection_at: z.string().nullable(),
+  ms_per_100ms_median: z.number().nullable(),
+  ms_per_100ms_p95: z.number().nullable(),
+  load_percent: z.number().nullable(),
+});
+export type WakeStats = z.infer<typeof WakeStatsSchema>;
+export const WakeStatusSchema = z.object({
+  enabled: z.boolean(),
+  private: z.boolean(),
+  sensitivity: WakeSensitivitySchema,
+  cooldown_ms: z.number(),
+  model: ArtifactStatusSchema,
+  engine_ready: z.boolean(),
+  ready: z.boolean(),
+  active: z.boolean(),
+  blocked: z.string().nullable(),
+  loaded: z.boolean(),
+  engine: z.string().nullable(),
+  error: z.string().nullable(),
+  fixtures: z.boolean(),
+  stats: WakeStatsSchema,
+});
+export type WakeStatus = z.infer<typeof WakeStatusSchema>;
+export const WakeFeedSchema = z.object({ detected: z.boolean(), ignored: z.enum(["cooldown", "speaking", "busy"]).nullable(), presence: PresenceSnapshotSchema });
+export type WakeFeed = z.infer<typeof WakeFeedSchema>;

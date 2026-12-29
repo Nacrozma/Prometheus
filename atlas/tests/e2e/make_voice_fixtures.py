@@ -42,6 +42,7 @@ def main():
     voice = tar_bz2({"voice/voice.onnx": filler, "voice/tokens.txt": b"_ 0\n", "voice/espeak-ng-data/phontab": b"x"})
     stt_engine = zip_bytes({"Release/README-fixture.txt": b"stand-in engine (never executed)\n", "Release/blob": filler})
     model = filler + b"stand-in whisper model"
+    wake = tar_bz2({"kws/tokens.txt": "<blk> 0\n▁AT 1\nLA 2\nS 3\n".encode(), "kws/encoder.int8.onnx": filler})
     items = {
         "tts-engine-sherpa-onnx-1.12.40-windows": ("tts-win.tar.bz2", engine),
         "tts-engine-sherpa-onnx-1.12.40-linux": ("tts-linux.tar.bz2", engine),
@@ -49,6 +50,7 @@ def main():
         "voice-en_GB-alba-medium": ("alba.tar.bz2", voice),
         "stt-whisper-base": ("ggml-base.bin", model),
         "stt-whisper-tiny": ("ggml-tiny.bin", model + b"tiny"),
+        "wake-kws-zipformer-gigaspeech-3.3m": ("wake.tar.bz2", wake),
     }
     overrides = []
     for id_, (name, data) in items.items():

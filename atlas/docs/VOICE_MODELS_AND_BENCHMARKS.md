@@ -23,6 +23,12 @@ All sizes are the published download sizes. Every file is verified against the S
     1.12.40 still bundles espeak-ng.
 * **whisper.cpp 1.8.2:** the newest release that ships Windows binaries (1.9.x are source-only).
 
+## Wake-word model (Presence)
+
+| Model | Download | Licence | Runs on | Notes |
+|---|---|---|---|---|
+| sherpa-onnx keyword spotter, zipformer gigaspeech 3.3M (2024-01-01), int8 | 16.8 MiB | Apache-2.0 | the sherpa-onnx 1.12.40 engine above (its C API, loaded in process) | Open vocabulary: “ATLAS” is written as the model's tokens, no training. Optional; off by default. Results and limits: [`PRESENCE_ARCHITECTURE.md`](PRESENCE_ARCHITECTURE.md) → Wake word |
+
 ## Voices (Piper, VITS)
 
 | Voice | Language | Download | Licence (dataset) | Notes |

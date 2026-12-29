@@ -119,7 +119,8 @@ export class AudioEngine {
   }
 
   /** Load the capture module once per audio context. False where worklets are unavailable. */
-  private loadWorklet(ctx: AudioContext): Promise<boolean> {
+  /** Load the capture worklet once (shared with the wake-word monitor). */
+  loadWorklet(ctx: AudioContext): Promise<boolean> {
     if (!this.workletLoaded) {
       this.workletLoaded =
         ctx.audioWorklet && typeof AudioWorkletNode !== "undefined"
@@ -291,8 +292,13 @@ export class AudioEngine {
 
   // ----- capture -----
 
-  /** Start recording. `fixture` uses a synthetic test signal instead of a microphone (test builds). */
-  async startCapture(opts: { deviceId?: string | null; fixture?: boolean } = {}): Promise<void> {
+  /**
+   * Start recording. `fixture` uses a synthetic test signal instead of a microphone (test builds);
+   * `fixtureSpeechMs` ends that signal after a while, like a speaker who stops talking. `preroll`
+   * hands over audio heard just before (by the wake-word monitor, at this context's rate), so the
+   * first words after "ATLAS" are not lost while the recording starts.
+   */
+  async startCapture(opts: { deviceId?: string | null; fixture?: boolean; fixtureSpeechMs?: number; preroll?: () => Float32Array[] } = {}): Promise<void> {
     if (this.capturing) return;
     this.stop(false);
     const ctx = this.context();
@@ -315,6 +321,11 @@ export class AudioEngine {
       osc.connect(env);
       osc.start();
       lfo.start();
+      if (opts.fixtureSpeechMs) {
+        const end = ctx.currentTime + opts.fixtureSpeechMs / 1000;
+        env.gain.setValueAtTime(0, end);
+        depth.gain.setValueAtTime(0, end);
+      }
       this.fixtureNodes = [osc, lfo];
       this.source = env;
     } else {
@@ -353,6 +364,7 @@ export class AudioEngine {
       this.processor.connect(this.mute).connect(ctx.destination);
       this.captureBackend = "script-processor";
     }
+    if (opts.preroll) this.chunks.push(...opts.preroll());
     this.capturing = true;
     this.captureTimer = setTimeout(() => this.lose("Recordings are limited to two minutes; listening stopped."), MAX_RECORDING_MS);
     this.emit();

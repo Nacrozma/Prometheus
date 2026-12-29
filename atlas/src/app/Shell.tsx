@@ -23,6 +23,7 @@ import { TasksPage } from "@/features/tasks/Tasks";
 import { VoicePage } from "@/features/voice/Voice";
 import { PresenceProvider } from "@/features/desktop/PresenceProvider";
 import { PresenceBridge } from "@/features/presence/PresenceBridge";
+import { WakeBridge, WakeIndicator } from "@/features/presence/WakeBridge";
 import { VoiceProvider } from "@/features/voice/VoiceProvider";
 import { useUi } from "@/state/ui";
 import { ApprovalDock } from "./ApprovalDock";
@@ -126,6 +127,8 @@ export function Shell() {
       <VoiceProvider />
       <PresenceProvider />
       <PresenceBridge />
+      <WakeBridge />
+      {immersive && <WakeIndicator floating />}
       <WorkshopPresence />
       <FocusDialog />
     </div>

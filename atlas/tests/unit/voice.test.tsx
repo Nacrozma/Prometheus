@@ -22,8 +22,10 @@ vi.mock("@/lib/bridge", () => ({
     voiceTranscribe: (...a: unknown[]) => transcribe(...a),
     voiceCancelTranscription: () => cancelTranscription(),
     presenceEvent: (...a: unknown[]) => presenceEvent(...a),
+    wakeOutcome: (...a: unknown[]) => wakeOutcome(...a),
   },
 }));
+const wakeOutcome = vi.fn().mockResolvedValue(null);
 
 // A minimal Web Audio stand-in that records what is played.
 class FakeSource {
@@ -46,7 +48,7 @@ class FakeCtx {
   sampleRate = 48_000;
   destination = {};
   createGain() {
-    return { gain: { value: 1 }, connect: (x: unknown) => x, disconnect() {} };
+    return { gain: { value: 1, setValueAtTime() {} }, connect: (x: unknown) => x, disconnect() {} };
   }
   createAnalyser() {
     return { fftSize: 512, smoothingTimeConstant: 0, frequencyBinCount: 256, connect: (x: unknown) => x, getFloatTimeDomainData: (b: Float32Array) => b.fill(0.25) };
@@ -76,7 +78,8 @@ class FakeCtx {
 
 const { AudioEngine, resample, toInt16, concat } = await import("@/features/voice/audioEngine");
 const { computeBands, BANDS, STATE_INDEX } = await import("@/features/voice/ringShader");
-const { voicePhase, useVoice } = await import("@/state/voice");
+const { voicePhase, useVoice, WAKE_ENDPOINT, stripWakeWord } = await import("@/state/voice");
+const { audio } = await import("@/features/voice/audioEngine");
 const { VoiceRing } = await import("@/features/voice/VoiceRing");
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -270,6 +273,59 @@ describe("push-to-talk store", () => {
     await useVoice.getState().stopListening();
     expect(useVoice.getState().draft).toBeNull();
     expect(useVoice.getState().capture).toBe("off");
+  });
+
+  it("a recording started by the wake word ends itself after a pause and keeps only the request", async () => {
+    Object.assign(WAKE_ENDPOINT, { tickMs: 5, silenceMs: 40, noSpeechMs: 80 });
+    wakeOutcome.mockClear();
+    useVoice.setState({ settings: { enabled: true, input_device: null, volume: 90, speed: 1 } as never, status: { stt_ready: true, fixtures: true } as never, draft: null });
+    let loud = true;
+    const level = vi.spyOn(audio, "level").mockImplementation(() => (loud ? 0.2 : 0.001));
+    transcribe.mockResolvedValueOnce({ text: "Atlas, what is on my list today?", audio_ms: 1500, elapsed_ms: 60, engine: "fixture" });
+    const preroll = vi.fn(() => [new Float32Array(480)]);
+    await useVoice.getState().startListening("wake", { preroll });
+    expect(preroll).toHaveBeenCalledOnce(); // the words right after "ATLAS" are part of the recording
+    expect(presenceEvent).toHaveBeenCalledWith({ kind: "listen_start", source: "wake" });
+    expect(useVoice.getState()).toMatchObject({ capture: "listening", source: "wake" });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(useVoice.getState().capture).toBe("listening"); // still talking
+    loud = false;
+    await new Promise((r) => setTimeout(r, 120));
+    expect(useVoice.getState().capture).toBe("off");
+    expect(useVoice.getState().draft?.text).toBe("what is on my list today?"); // into the composer, not sent
+    expect(wakeOutcome).toHaveBeenCalledWith(true);
+
+    // Nothing said after "ATLAS": the recording is cancelled and reported as a likely false wake.
+    wakeOutcome.mockClear();
+    transcribe.mockClear();
+    await useVoice.getState().startListening("wake");
+    await new Promise((r) => setTimeout(r, 160));
+    expect(useVoice.getState().capture).toBe("off");
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(wakeOutcome).toHaveBeenCalledWith(false);
+    expect(presenceEvent).toHaveBeenLastCalledWith({ kind: "listen_cancel" });
+
+    // Push-to-talk recordings never end by themselves.
+    await useVoice.getState().startListening("window");
+    await new Promise((r) => setTimeout(r, 160));
+    expect(useVoice.getState().capture).toBe("listening");
+    useVoice.getState().cancelListening();
+    level.mockRestore();
+  });
+
+  it("a draft is taken once: the page that placed it consumes it, a stale nonce changes nothing", () => {
+    useVoice.setState({ draft: { text: "What is 6 times 7?", nonce: 41 } });
+    useVoice.getState().consumeDraft(40); // an older draft's nonce
+    expect(useVoice.getState().draft?.nonce).toBe(41);
+    useVoice.getState().consumeDraft(41);
+    expect(useVoice.getState().draft).toBeNull();
+  });
+
+  it("strips only a leading wake word from a request", () => {
+    expect(stripWakeWord("Atlas, read me the last message.")).toBe("read me the last message.");
+    expect(stripWakeWord("ATLAS what time is it")).toBe("what time is it");
+    expect(stripWakeWord("Show the atlas of Europe")).toBe("Show the atlas of Europe");
+    expect(stripWakeWord("Atlas.")).toBe("");
   });
 
   it("one key press never starts and immediately stops listening", async () => {

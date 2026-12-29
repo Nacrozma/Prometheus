@@ -15,6 +15,7 @@
 pub mod catalog;
 pub mod download;
 pub mod hardware;
+pub mod kws;
 pub mod stt;
 pub mod tts;
 pub mod wav;
@@ -114,7 +115,7 @@ impl VoiceService {
             // Leftover temporary audio from a crash is removed at startup.
             let _ = std::fs::remove_dir_all(r.join("tmp"));
             // Interrupted installs leave staging folders; remove them too.
-            for kind in ["engines", "voices", "models"] {
+            for kind in ["engines", "voices", "models", "wake"] {
                 if let Ok(rd) = std::fs::read_dir(r.join(kind)) {
                     for e in rd.flatten() {
                         if e.file_name().to_string_lossy().ends_with(".staging") {
@@ -297,6 +298,39 @@ impl VoiceService {
         }
     }
 
+    /// The wake-word model's install state.
+    pub fn wake_model_status(&self) -> ArtifactStatus {
+        self.status_of(catalog::get(catalog::WAKE_MODEL_ID).expect("wake model is in the catalog"))
+    }
+
+    /// Build the keyword spotter: the real one from the installed engine and model, or the test
+    /// stand-in in test builds (which still requires the model to be installed, like every stand-in).
+    pub fn wake_spotter(&self, sensitivity: kws::Sensitivity) -> Result<Box<dyn kws::KeywordSpotter>> {
+        let model = catalog::get(catalog::WAKE_MODEL_ID).expect("wake model is in the catalog");
+        let model_dir = self.require_installed(model)?;
+        if self.fixtures() {
+            return Ok(Box::new(kws::FixtureKws::default()));
+        }
+        let engine = catalog::engine(ArtifactKind::TtsEngine).ok_or_else(|| AtlasError::Validation("the wake word is not available on this platform yet".into()))?;
+        let engine_dir = self
+            .require_installed(engine)
+            .map_err(|_| AtlasError::NotFound("the wake word needs the speech output engine; set up speech output in Settings → Voice".into()))?;
+        Ok(Box::new(kws::SherpaKws::load(&engine_dir, &model_dir, sensitivity)?))
+    }
+
+    /// Whether this platform has an engine the wake word can run on (or a test build stands in).
+    pub fn wake_supported(&self) -> bool {
+        catalog::engine(ArtifactKind::TtsEngine).is_some() || self.fixtures()
+    }
+
+    /// Whether the engine the wake word runs on is installed (or stood in for by a test build).
+    pub fn wake_engine_ready(&self) -> bool {
+        match catalog::engine(ArtifactKind::TtsEngine) {
+            Some(e) => self.state_of(e) == InstallState::Installed,
+            None => self.fixtures(),
+        }
+    }
+
     pub fn tts_engine(&self, settings: &Settings) -> Result<Arc<dyn TextToSpeech>> {
         let voice = Self::selected_voice(settings);
         let voice_dir = self.require_installed(voice)?;
@@ -473,7 +507,11 @@ impl crate::app::Atlas {
     }
 
     pub fn voice_remove(&self, id: &str) -> Result<VoiceStatus> {
+        // The wake word keeps the engine's library and its model open; release them first (on
+        // Windows a loaded library cannot be deleted). It loads again on the next block if possible.
+        self.wake.unload();
         self.voice.remove(id)?;
+        crate::events::notify(&self.bus, crate::events::Topic::Presence, None);
         crate::audit::record(&self.db, "voice.removed", "info", None, None, serde_json::json!({"id": id}));
         crate::events::notify(&self.bus, crate::events::Topic::Settings, None);
         self.voice_status()

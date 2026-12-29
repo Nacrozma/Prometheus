@@ -276,6 +276,8 @@ export function CompanionPage() {
     handledDraft.current = voiceDraft.nonce;
     if (useVoice.getState().settings?.auto_send && !running) void onSend(voiceDraft.text);
     else setComposerDraft(voiceDraft);
+    // Taken: opening this page (or ORBIT) again later must not place or send it a second time.
+    useVoice.getState().consumeDraft(voiceDraft.nonce);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voiceDraft]);
 
