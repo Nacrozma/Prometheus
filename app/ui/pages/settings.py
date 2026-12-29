@@ -166,11 +166,19 @@ class SettingsPage(Page):
 
         # ---- autonomy ----
         au = Card("")
-        self.auto = QCheckBox("Auto-approve tools with real-world effects (not recommended)")
+        self.low_auto = QCheckBox("Run low-risk desktop actions without asking (open a website, open a workspace document)")
+        self.low_auto.setChecked(bool(settings.get("low_risk_auto")))
+        self.low_auto.toggled.connect(lambda on: self._set("low_risk_auto", on))
+        au.body.addWidget(self.low_auto)
+        self.auto = QCheckBox("Auto-approve moderate actions too (not recommended)")
         self.auto.setChecked(settings.get("auto_approve"))
         self.auto.toggled.connect(self._auto)
         au.body.addWidget(self.auto)
-        au.body.addWidget(label("With this off, every write, shell command, code run, patch or hardware action shows an approval card first. Denied tools in permissions.json stay denied either way.", "faint"))
+        au.body.addWidget(label("Every action has a risk level. Low: reading, computing, opening a site or a document. Moderate: creating or adding to a file, "
+                                "editing with Undo, exporting notes. High: overwriting a file, changing important project files, running code or shell "
+                                "commands, controlling the mouse and keyboard, changing Prometheus itself. Critical: deleting, wiping, system settings, "
+                                "privilege changes, moving hardware. High and critical always ask; critical needs a typed code and cannot be approved by voice. "
+                                "Approvals expire after 3 minutes. Denied tools in permissions.json stay denied either way.", "faint"))
         ap = Card("")
         self.nav_box = QCheckBox("Keep the navigation collapsed to icons (Ctrl+B toggles it any time)")
         self.nav_box.setChecked(bool(settings.get("nav_collapsed")))
@@ -448,7 +456,7 @@ class SettingsPage(Page):
 
         self.settings.set(key, value)
         self.behaviour_changed.emit()
-        notify(self, "Setting saved", "ok", {"close_to_tray": "Closing the window keeps Prometheus in the tray" if value else "Closing the window quits Prometheus", "show_notifications": "System notifications for reminders are on" if value else "System notifications are off", "reduced_motion": "Motion reduced: the sun holds still" if value else "Motion restored", "auto_approve": "Auto-approve is ON" if value else "Auto-approve is off: tools ask first"}.get(key, ""))
+        notify(self, "Setting saved", "ok", {"close_to_tray": "Closing the window keeps Prometheus in the tray" if value else "Closing the window quits Prometheus", "show_notifications": "System notifications for reminders are on" if value else "System notifications are off", "reduced_motion": "Motion reduced: the sun holds still" if value else "Motion restored", "auto_approve": "Moderate actions run without asking; high and critical still ask" if value else "Auto-approve is off: moderate actions ask first", "low_risk_auto": "Low-risk desktop actions run without asking" if value else "Low-risk desktop actions ask first"}.get(key, ""))
 
     def _nav(self, on: bool) -> None:
         win = self.window()
@@ -478,8 +486,9 @@ class SettingsPage(Page):
             ok = QMessageBox.warning(
                 self,
                 "Turn on auto-approve?",
-                "Tools that write files, run shell commands, run code, apply patches or control hardware will run WITHOUT asking you first.\n\n"
-                "The safety policy and denied tools still apply, but you will not see each action before it happens.",
+                "Moderate actions (creating or adding to files, edits that Undo can restore, exporting notes) will run WITHOUT asking you first.\n\n"
+                "High-risk and critical actions (overwriting files, running code or commands, controlling the mouse and keyboard, deleting, "
+                "system changes, hardware) still ask every time, and denied tools stay denied.",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )

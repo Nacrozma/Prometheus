@@ -1,9 +1,10 @@
 # Presence architecture
 
-Status: **Phases A–I implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
+Status: **Phases A–J implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
 voice-activity endpointing, hands-free submission, barge-in with echo cancellation, desktop-wide orb with
 captions, spoken-reply track, optional premium voice, optional Anthropic provider with routing profiles, desktop
-awareness with screen inspection on request). Later phases are listed at the
+awareness with screen inspection on request, risk-tiered actions with conversational approvals). Security:
+`docs/PRESENCE_SECURITY.md`. Later phases are listed at the
 end as planned, not implemented. Design reference: `docs/redesign/prototypes/presence/`.
 Audit and decisions: `docs/PRESENCE_ARCHITECTURE_AUDIT.md`.
 
@@ -265,6 +266,25 @@ read and where it goes.
 * **Level 3 — controlled interaction** goes through the risk-tiered action interface (Phase J), not here. Screen
   content, web pages and documents stay untrusted data and cannot grant authority.
 
+## Risk-tiered actions and conversational approvals (`risk.py`, `consent.py`, Phase J)
+
+The existing gate, extended (no second approval store):
+
+* `risk.classify(tool, args, workspace, dangerous, operator_ask)` gives each pending call a tier from its actual
+  arguments; `needs_confirmation` decides by tier. The worker's `_confirm_tool` uses both and exposes the tier as
+  `worker.pending_risk` (the `confirmation_requested(tool, args)` signal is unchanged, so the HUD keeps working).
+  `DANGEROUS_TOOLS.reasons(name)` separates a built-in/unsandboxed tool from a `permissions.json` "ask" entry.
+* The Companion's and ORBIT's `ApprovalCard` shows the tier and its reason, the expiry time, and for critical
+  calls a code field that unlocks Approve. Approvals expire after 3 minutes.
+* While a card waits, `Companion.send` (typed) and `MainWindow._presence_heard` (spoken, raw transcript, with
+  `Heard.started`) hand the words to `Companion.approval_words`, which asks `consent.decide` and then answers the
+  card through the same `_answer` path as a click. A reply that does not decide it is shown on the card. For a
+  request made by voice, the question is spoken ("I need your OK to … Say yes or no").
+* Every answer is recorded in the core's audit log with how it was given. Settings → Privacy & autonomy: "Run
+  low-risk desktop actions without asking" (off) and "Auto-approve moderate actions too" (off).
+* New desktop actions in the core: `open_website`, `open_file` (both low, both gated by default).
+* Tiers, rules and threat notes: `PRESENCE_SECURITY.md`.
+
 ## Planned (not implemented yet)
 
-J risk-tiered actions and conversational approvals · K proactive notifications · L engineering integration.
+ and conversational approvals · K proactive notifications · L engineering integration.

@@ -612,6 +612,52 @@ _WINDOW_SCRIPT = textwrap.dedent(r"""
                                        and comp.messages[-1] == {"role": "user", "content": "how do I take a screenshot?"})
         win.core.p.llm_router = real_router
         out["aware_rows"] = ps.aware_prom.isChecked() and ps.aware_app.currentData() == "off" and ps.screen_look.isChecked()
+
+        # Phase J: risk tiers on the card, approvals in words (typed and spoken), single use, stale, critical, expiry
+        import risk as R
+        from app.services.presence.audio import Heard
+        class GateWorker:
+            def __init__(self): self.answers, self.pending_risk = [], None
+            def provide_confirmation(self, ok): self.answers.append(ok)
+            def isRunning(self): return True
+            def request_stop(self): pass
+        gw = GateWorker()
+        comp.worker = gw
+        comp.send = type(comp).send.__get__(comp)                 # the real send again
+        def card(tool, args):
+            gw.pending_risk = R.classify(tool, args, win.core.paths()["workspace"], dangerous=True)
+            comp._confirm(tool, json.dumps(args)); app.processEvents()
+            return comp.pending
+        p1 = card("write_file", {"path": "zz_new.md", "content": "x"})
+        out["card_tier_shown"] = comp.card is not None and comp.card.badge.text() == "MODERATE"
+        comp.send("yes"); app.processEvents()
+        out["typed_yes_approves"] = gw.answers == [True] and comp.card is None and p1.answered == "approved"
+        out["replay_ignored"] = comp.approval_words("yes") == "none" and gw.answers == [True]
+        p2 = card("execute_shell", {"command": "git status"})
+        comp.send("yes"); app.processEvents()
+        out["high_needs_approve"] = gw.answers == [True] and comp.card is not None
+        stale = Heard("approve", 0.6, "talk", "", started=p2.shown_at - 2.0)
+        win._presence_heard(stale); app.processEvents()
+        out["stale_voice_rejected"] = gw.answers == [True] and comp.card is not None
+        win._presence_heard(Heard("approve", 0.6, "talk", "", started=p2.shown_at + 0.5)); app.processEvents()
+        out["voice_approve"] = gw.answers == [True, True] and comp.card is None
+        p3 = card("execute_shell", {"command": "rm -rf build"})
+        out["critical_code"] = (comp.card.badge.text() == "CRITICAL" and not comp.card.allow.isEnabled()
+                                and comp.approval_words("approve", by_voice=True) == "asked" and gw.answers == [True, True])
+        comp.card.code_box.setText(p3.code.lower()); app.processEvents()
+        out["critical_code_unlocks"] = comp.card.allow.isEnabled()
+        comp.card.allow.click(); app.processEvents()
+        out["critical_approved_on_card"] = gw.answers == [True, True, True]
+        p4 = card("write_file", {"path": "zz_other.md", "content": "y"})
+        comp.send("yes to all"); app.processEvents()
+        out["no_blanket"] = comp.card is not None and len(gw.answers) == 3
+        comp._expire(p4.id); app.processEvents()
+        out["expired_denied"] = gw.answers[-1] is False and comp.card is None and p4.answered == "denied"
+        with open(win.core.p.audit_log.path, encoding="utf-8") as f:
+            audit = f.read()
+        out["audited"] = ("approved by typed reply" in audit and "approved by voice" in audit and "approved by the card" in audit
+                          and "no answer within 3 minutes" in audit)
+        comp.worker = None
         print("RESULT" + json.dumps(out), flush=True)
         comp.voice = None
         win.quit()
@@ -658,7 +704,10 @@ _COMMON = ("no_voice_told", "talk_opened", "talk_closed", "gate_private", "recor
            "spoken_brief", "online_not_forced", "hush_after_barge_in", "orb_always", "orb_large", "orb_heard_caption",
            "orb_listening", "orb_mic_closed", "orb_spoken_caption", "orb_private", "spoken_rows", "call_me_clean", "orb_off",
            "aware_context", "look_blind_refused", "look_countdown", "look_sent", "look_window_back", "look_cancelled",
-           "look_private", "aware_private_none", "look_only_when_asked", "aware_rows")
+           "look_private", "aware_private_none", "look_only_when_asked", "aware_rows",
+           "card_tier_shown", "typed_yes_approves", "replay_ignored", "high_needs_approve", "stale_voice_rejected",
+           "voice_approve", "critical_code", "critical_code_unlocks", "critical_approved_on_card", "no_blanket",
+           "expired_denied", "audited")
 
 
 def test_window_talk_shortcut_private_mode_and_settings(tmp_path):

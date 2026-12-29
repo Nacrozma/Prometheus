@@ -12,7 +12,7 @@ ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))  # noqa: F821 (SPECPATH is 
 CORE_MODULES = [
     "prometheus", "gui_orb", "gui_markdown", "gui_config", "gui_session", "gui_birth", "state_io",
     "safety", "memory_graph", "skill_forge", "patch_gate", "reflection", "engineering", "arm_sim",
-    "obsidian_memory", "sibling_adapter", "arm_bridge", "arm_gesture",
+    "obsidian_memory", "sibling_adapter", "arm_bridge", "arm_gesture", "risk",
     # the optional Anthropic provider (imported when an Anthropic key is set) and its SDK
     "anthropic_provider", "anthropic",
     # the engineering laboratory (imported lazily by the engineering_lab tool and the desktop lab)
@@ -31,7 +31,7 @@ CORE_MODULES = [
     # below); the models themselves are downloaded on demand into the data folder, never bundled
     "app.services.presence", "app.services.presence.state", "app.services.presence.hotkey", "app.services.presence.privacy",
     "app.services.presence.models", "app.services.presence.wake", "app.services.presence.vad", "app.services.presence.audio",
-    "app.services.presence.transcript", "app.services.presence.echo", "app.services.presence.spoken", "app.services.presence.diagnostics", "app.services.presence.awareness", "app.ui.presence_bridge", "app.ui.presence_settings", "sherpa_onnx",
+    "app.services.presence.transcript", "app.services.presence.echo", "app.services.presence.spoken", "app.services.presence.diagnostics", "app.services.presence.awareness", "app.services.presence.consent", "app.ui.presence_bridge", "app.ui.presence_settings", "sherpa_onnx",
 ]
 
 a = Analysis(  # noqa: F821

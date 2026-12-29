@@ -96,11 +96,13 @@ class ApprovalCard(QFrame):
 
     answered = pyqtSignal(bool)
 
-    def __init__(self, tool: str, args_json: str, parent: Optional[QWidget] = None, workspace: str = "", reason: str = ""):
+    def __init__(self, tool: str, args_json: str, parent: Optional[QWidget] = None, workspace: str = "", reason: str = "",
+                 risk=None, code: str = "", expires_text: str = ""):
         super().__init__(parent)
         from ...services.approval import describe
         import gui_markdown as md
 
+        self.code = code if risk is not None and getattr(risk, "tier", "") == "critical" else ""
         self.setObjectName("approval")
         self.setAccessibleName(f"Approval needed: {tool}")
         try:
@@ -123,9 +125,20 @@ class ApprovalCard(QFrame):
         t.setStyleSheet("font-size: 13pt;")
         col.addWidget(t)
         head.addLayout(col, 1)
+        side = QVBoxLayout()
+        side.setSpacing(4)
+        if risk is not None:
+            tone = {"low": T.OK, "moderate": T.INFO, "high": T.WARN, "critical": T.ERR}.get(risk.tier, T.TEXT_SECONDARY)
+            self.badge = label(risk.label, "eyebrow", wrap=False)
+            self.badge.setAccessibleName(f"Risk: {risk.label}")
+            self.badge.setStyleSheet(f"color: {tone}; border: 1px solid {tone}; border-radius: 4px; padding: 1px 6px;")
+            side.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignRight)
         tl = label(tool, "mono", wrap=False)
-        head.addWidget(tl, 0, Qt.AlignmentFlag.AlignTop)
+        side.addWidget(tl, 0, Qt.AlignmentFlag.AlignRight)
+        head.addLayout(side)
         lay.addLayout(head)
+        if risk is not None:
+            lay.addWidget(label(risk.reason, "sub"))
         if reason.strip():
             r = label("Why: " + " ".join(reason.split())[:320], "sub")
             lay.addWidget(r)
@@ -169,7 +182,14 @@ class ApprovalCard(QFrame):
         more.toggled.connect(lambda on: (self.details.setVisible(on), more.setText("Hide the exact arguments" if on else "Show the exact arguments")))
         row.addWidget(more)
         row.addStretch(1)
-        row.addWidget(label("Nothing runs until you choose. The core checks the call again and records it in the audit log.", "faint"), 0)
+        if self.code:
+            hint = "Critical: type the code to approve; a spoken or typed “yes” cannot approve this."
+        elif risk is not None and risk.tier == "high":
+            hint = "Or answer in words: “approve” or “no”."
+        else:
+            hint = "Or answer in words: “yes” or “no”."
+        self.hint = label(f"{hint} Nothing runs until you choose{(' · ' + expires_text) if expires_text else ''}. The core checks the call again and records it in the audit log.", "faint")
+        row.addWidget(self.hint, 0)
         lay.addLayout(row)
         lay.addWidget(self.details)
         btns = QHBoxLayout()
@@ -184,9 +204,29 @@ class ApprovalCard(QFrame):
         allow.setAccessibleName(f"Approve {d['title']}")
         deny.clicked.connect(lambda: self.answered.emit(False))
         allow.clicked.connect(lambda: self.answered.emit(True))
+        self.allow = allow
+        if self.code:
+            self.code_box = QLineEdit()
+            self.code_box.setPlaceholderText("Type the code")
+            self.code_box.setAccessibleName(f"Type the code {self.code} to approve this critical action")
+            self.code_box.setMaximumWidth(220)
+            self.code_box.textChanged.connect(lambda t: allow.setEnabled(t.strip().upper() == self.code))
+            allow.setEnabled(False)
+            btns.addWidget(label(f"Code: {self.code}", "mono", wrap=False))
+            btns.addWidget(self.code_box)
         btns.addWidget(deny)
         btns.addWidget(allow)
+        self.notice = label("", "sub")
+        self.notice.setStyleSheet(f"color: {T.WARN};")
+        self.notice.setAccessibleName("Reply to your answer")
+        self.notice.hide()
+        lay.addWidget(self.notice)
         lay.addLayout(btns)
+
+    def say(self, text: str) -> None:
+        """A reply to an answer in words that did not decide the card (asked again, or refused), shown on the card."""
+        self.notice.setText(text)
+        self.notice.setVisible(bool(text))
 
 
 class Composer(QPlainTextEdit):
@@ -285,6 +325,7 @@ class CompanionPage(Page):
         self.messages: List[dict] = self.conv["messages"]
         self.worker = None
         self.card: Optional[ApprovalCard] = None
+        self.pending = None                     # consent.Pending for the card on screen (one at a time)
         self.entries: List[str] = []
         self.raw: Dict[int, str] = {}
         self.code: dict = {}
@@ -805,6 +846,10 @@ class CompanionPage(Page):
         text = (text if isinstance(text, str) else self.input.text()).strip()
         if not text:
             return
+        if self.card is not None and getattr(self, "pending", None) is not None and image is None:
+            self.input.clear()
+            self.approval_words(text, by_voice=self._next_by_voice)
+            return
         if self.busy():
             self.add("System", "Still working on the previous request. Press Stop (Esc) to cancel it.", T.WARN)
             return
@@ -866,7 +911,8 @@ class CompanionPage(Page):
         self.last_error = ""
         auto = bool(self.settings.get("auto_approve")) and not self.conv.get("mission")  # never inside a Forge mission
         w = self.g.PrometheusWorker(self.core.router, self.messages, auto_approve=auto, fallback_models=self.config.get("fallback_models"),
-                                    attach_image=attach_image)
+                                    attach_image=attach_image,
+                                    low_risk_auto=bool(self.settings.get("low_risk_auto")) and not self.conv.get("mission"))
         w.state_changed.connect(self._worker_state)
         w.status_updated.connect(self._status)
         w.tool_executed.connect(self._tool_done)
@@ -1010,20 +1056,87 @@ class CompanionPage(Page):
                 return
         self.set_state("WARNING")
         self._clear_card()
+        import risk as R
+        from ...services.presence import consent as CS
+
+        try:
+            args = json.loads(args_json)
+        except Exception:
+            args = {}
+        r = getattr(self.worker, "pending_risk", None) if self.worker is not None else None
+        if r is None:
+            r = R.classify(tool, args, self.core.paths()["workspace"], dangerous=True)
         reason = next((m.get("content") or "" for m in reversed(self.messages) if m.get("role") == "assistant" and m.get("tool_calls")), "")
-        self.card = ApprovalCard(tool, args_json, workspace=self.core.paths()["workspace"], reason=reason)
-        self.card.answered.connect(lambda ok, t=tool: self._answer(t, ok))
+        from ...services.approval import describe
+
+        title = describe(tool, args if isinstance(args, dict) else {}, self.core.paths()["workspace"])["title"]
+        self.pending = CS.Pending(tool, CS.bind(tool, args), r.tier, title, time.monotonic())
+        self._pending_args = args
+        until = time.strftime("%H:%M", time.localtime(time.time() + self.pending.ttl_s))
+        self.card = ApprovalCard(tool, args_json, workspace=self.core.paths()["workspace"], reason=reason, risk=r,
+                                 code=self.pending.code, expires_text=f"expires at {until}")
+        self.card.answered.connect(lambda ok, t=tool: self._answer(t, ok, "the card"))
+        pid = self.pending.id
+        QTimer.singleShot(int(self.pending.ttl_s * 1000), lambda: self._expire(pid))
+        if self._by_voice:                       # asked by voice: ask back by voice (the card says the same)
+            self._say("This needs you to confirm on screen." if r.tier == "critical" else
+                      f"I need your OK to {title[:1].lower() + title[1:]}. Say {'approve' if r.tier == 'high' else 'yes'} or no.")
         self.card_slot.addWidget(self.card)
         self.approval.emit("waiting", tool)
         self.window().activateWindow()
 
-    def _answer(self, tool: str, approved: bool) -> None:
+    def _answer(self, tool: str, approved: bool, via: str = "the card") -> None:
+        p = getattr(self, "pending", None)
+        if p is not None:
+            if p.answered:                      # single use: a second answer to the same card does nothing
+                return
+            p.answered = "approved" if approved else "denied"
+            try:                                # the core's one audit log: who answered, how, for which exact action
+                self.core.p.audit_log.record(tool, getattr(self, "_pending_args", {}), "approved" if approved else "answer",
+                                             f"{'approved' if approved else 'denied'} by {via} · {p.tier} risk · action {p.binding[:12]}")
+            except Exception:
+                pass
+        self.pending = None
         self._clear_card()
         if self.worker is not None:
             self.worker.provide_confirmation(approved)
-        self.add("System", f"You {'approved' if approved else 'denied'} {tool}.", T.OK if approved else T.ERR)
+        self.add("System", f"You {'approved' if approved else 'denied'} {tool}{'' if via == 'the card' else ' (' + via + ')'}.", T.OK if approved else T.ERR)
         self.approval.emit("approved" if approved else "denied", tool)
         self.set_state(tool_state(tool) if approved else "THINKING")
+
+    def _expire(self, pid: str) -> None:
+        p = getattr(self, "pending", None)
+        if p is None or p.id != pid or p.answered:
+            return
+        self._answer(p.tool, False, f"no answer within {int(p.ttl_s // 60)} minutes")
+        self.add("System", f"The approval for {p.title} expired; nothing was done.", T.WARN)
+
+    def approval_words(self, text: str, by_voice: bool = False, heard_at: Optional[float] = None) -> str:
+        """A reply typed or spoken while a card waits. Returns "approved", "denied", "asked" or "none"."""
+        from ...services.presence import consent as CS
+
+        p = getattr(self, "pending", None)
+        if p is None or self.card is None:
+            return "none"
+        d = CS.decide(p, text, binding=CS.bind(p.tool, getattr(self, "_pending_args", {})), by_voice=by_voice, heard_at=heard_at)
+        how = f"{'voice' if by_voice else 'typed reply'}: “{' '.join(text.split())[:60]}”"
+        if d.action == "approve":
+            self.add("You", text)
+            self._answer(p.tool, True, how)
+            return "approved"
+        if d.action == "deny":
+            self.add("You", text)
+            self._answer(p.tool, False, how)
+            if d.sentence:
+                self.add("System", d.sentence, T.WARN)
+            return "denied"
+        self.add("You", text)
+        self.add("System", d.sentence, T.WARN)
+        if self.card is not None:
+            self.card.say(f"“{' '.join(text.split())[:60]}”: {d.sentence}")
+        if by_voice:
+            self._say(d.sentence)
+        return "asked"
 
     def _clear_card(self) -> None:
         if self.card is not None:
@@ -1038,7 +1151,8 @@ class CompanionPage(Page):
             self._speech_mine = False
         if self.busy():
             if self.card is not None:
-                self._answer("the pending tool", False)
+                p = getattr(self, "pending", None)
+                self._answer(p.tool if p is not None else "the pending tool", False, "Stop")
             self.worker.request_stop()
             self.add("System", "Stopping.", T.WARN)
 

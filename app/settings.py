@@ -22,7 +22,8 @@ DEFAULTS: Dict[str, Any] = {
     "launch_at_login": False,
     "show_notifications": True,
     "reduced_motion": False,
-    "auto_approve": False,
+    "auto_approve": False,                  # low and moderate actions only; high and critical always ask
+    "low_risk_auto": False,                 # run low-risk desktop actions (open a website / workspace document) without asking
     "global_shortcut": "",
     "window_geometry": [],
     "nav_collapsed": False,

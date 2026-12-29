@@ -2816,9 +2816,11 @@ OPERATIONAL RULES:
 - For any task spanning more than one turn, keep update_task_state current — it is what makes a task
   resumable in a future session.
 - Consequential tools (write_file, edit_file, execute_shell, run_code_forge, ghost_control, sculpt_workspace,
-  synthesize_dynamic_tool, apply_pending_patch, export_obsidian, and skills when Docker is not the sandbox)
-  wait for the operator's confirmation — a "refused" result means the operator declined it or the
-  permission policy denied it, not that the tool failed.
+  synthesize_dynamic_tool, apply_pending_patch, export_obsidian, open_website, open_file, and skills when Docker
+  is not the sandbox) wait for the operator's confirmation — a "refused" result means the operator declined it,
+  the approval expired, or the permission policy denied it, not that the tool failed. Each call has a risk level
+  (low, moderate, high, critical): high and critical always ask, critical needs the operator's typed code. Never
+  ask the operator for blanket approval; each approval covers one exact action.
 """
 
 
@@ -3764,7 +3766,7 @@ def tool_sculpt_workspace(applications: List[str]) -> dict:
 WORKSPACE_PROTECTED_FILES = {"prometheus.py", "gui_orb.py", "gui_config.py", "gui_markdown.py", "gui_birth.py",
                              "gui_session.py", "state_io.py", "memory_graph.py", "obsidian_memory.py", "skill_forge.py",
                              "patch_gate.py", "reflection.py", "safety.py", "engineering.py", "arm_sim.py", "arm_gesture.py",
-                             "arm_bridge.py", "arm_demo.py"}
+                             "arm_bridge.py", "arm_demo.py", "risk.py", "anthropic_provider.py"}
 # operator-owned safety state: the model must not be able to loosen its own rules or rewrite its own audit trail
 WORKSPACE_PROTECTED_STATE = {"permissions.json", "audit.jsonl", "skills.json", "tool_stats.json"}
 MAX_SHELL_OUTPUT_CHARS = 8000
@@ -3872,6 +3874,61 @@ def tool_edit_file(path: str, old_string: str, new_string: str, replace_all: boo
         return {"status": "success", "path": resolved, "replacements": count if replace_all else 1}
     except Exception as e:
         return {"status": "error", "message": str(e)}
+
+
+# ---- desktop actions (Presence Phase J, risk tier LOW): open, never change ----
+# Opening one of these with the system's default app could run it, so open_file refuses them.
+_RUNNABLE_EXTENSIONS = {
+    ".exe", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi",
+    ".msp", ".mst", ".scr", ".pif", ".lnk", ".url", ".reg", ".hta", ".cpl", ".msc", ".jar", ".sh", ".bash", ".zsh",
+    ".command", ".app", ".appimage", ".run", ".desktop", ".py", ".pyw", ".pyc", ".pl", ".rb", ".php", ".scf", ".inf",
+    ".gadget", ".dll", ".sys", ".drv", ".ocx", ".application", ".appref-ms", ".settingcontent-ms", ".library-ms", ".ws",
+}
+_URL_RE = re.compile(r"^https?://[^\s/$.?#][^\s]*$", re.I)
+
+
+def _open_with_system(target: str) -> None:
+    if sys.platform.startswith("win"):
+        os.startfile(target)  # type: ignore[attr-defined]  # the registered app for a document or folder
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "--", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        subprocess.Popen(["xdg-open", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def tool_open_website(url: str) -> dict:
+    """Open an http(s) address in the default browser."""
+    u = str(url or "").strip()
+    if len(u) > 2000 or not _URL_RE.match(u) or any(ord(c) < 32 for c in u):
+        return {"status": "refused", "reason": "Only a complete http:// or https:// address can be opened."}
+    try:
+        import webbrowser
+
+        if not webbrowser.open(u, new=2):
+            return {"status": "error", "message": "No web browser could be started on this computer."}
+    except Exception as e:
+        return {"status": "error", "message": f"Could not open the address: {type(e).__name__}"}
+    return {"status": "success", "opened": u}
+
+
+def tool_open_file(path: str) -> dict:
+    """Open a workspace document or folder in its usual app. Programs and scripts are refused."""
+    try:
+        resolved = _resolve_workspace_path(str(path or ""))
+    except PermissionError as e:
+        return {"status": "refused", "reason": str(e)}
+    if not os.path.exists(resolved):
+        return {"status": "error", "message": f"Nothing at '{path}' in the workspace."}
+    ext = os.path.splitext(resolved)[1].lower()
+    if os.path.isfile(resolved) and (ext in _RUNNABLE_EXTENSIONS or os.access(resolved, os.X_OK) and not sys.platform.startswith("win") and ext == ""):
+        return {"status": "refused", "reason": f"'{os.path.basename(resolved)}' is a program or script; open_file opens documents and folders only."}
+    if _is_secret_file(resolved):
+        return {"status": "refused", "reason": "Secret files are not opened by tools."}
+    try:
+        _open_with_system(resolved)
+    except Exception as e:
+        return {"status": "error", "message": f"Could not open it: {type(e).__name__}"}
+    return {"status": "success", "opened": os.path.relpath(resolved, os.path.realpath(WORKSPACE_DIR))}
 
 
 def tool_execute_shell(command: str, timeout_seconds: int = 30) -> dict:
@@ -4394,6 +4451,24 @@ _RAW_TOOL_SPECS: List[Dict[str, Any]] = [
         "parameters": {"type": "object", "properties": {}}
     },
     {
+        "name": "open_website",
+        "description": "Open a web page in the owner's default browser (http or https only). Use when the owner asks to open or show a site. Asks the owner first unless they allowed low-risk desktop actions.",
+        "parameters": {
+            "type": "object",
+            "properties": {"url": {"type": "string", "description": "Complete http:// or https:// address"}},
+            "required": ["url"]
+        }
+    },
+    {
+        "name": "open_file",
+        "description": "Open a document or folder from the workspace in its usual app (programs and scripts are refused). Use when the owner asks to open or show a file.",
+        "parameters": {
+            "type": "object",
+            "properties": {"path": {"type": "string", "description": "Workspace-relative path"}},
+            "required": ["path"]
+        }
+    },
+    {
         "name": "write_file",
         "description": "Create or overwrite a workspace file (or append with append=true). Refuses paths outside the workspace and refuses to touch prometheus.py/gui_orb.py — use propose_code_change for those.",
         "parameters": {
@@ -4536,10 +4611,23 @@ class _DangerousToolRegistry(set):
             pass
         return False
 
+    def reasons(self, name: str) -> Dict[str, bool]:
+        """Why a call needs a look: a built-in side-effect tool or an unsandboxed skill ("dangerous"), and/or the
+        operator's permissions file ("operator_ask"). Used by risk.classify through the worker's gate."""
+        ask = False
+        skill = False
+        try:
+            ask = policy.requires_confirmation(str(name))
+            skill = (name == "run_skill" or skill_registry.has(str(name))) and not skill_registry.strongly_sandboxed
+        except Exception:
+            pass
+        return {"dangerous": set.__contains__(self, name) or skill, "operator_ask": ask}
+
 
 DANGEROUS_TOOLS = _DangerousToolRegistry({
     "run_code_forge", "ghost_control", "sculpt_workspace", "synthesize_dynamic_tool",
     "apply_pending_patch", "execute_shell", "write_file", "edit_file", "export_obsidian",
+    "open_website", "open_file",   # desktop actions: low risk, but they act on the desktop, so they ask by default
 })
 
 
@@ -4656,6 +4744,12 @@ def _dispatch_tool_inner(name: str, arguments: Union[Dict[str, Any], str]) -> Di
 
         elif name == "apply_pending_patch":
             return tool_apply_pending_patch(arguments.get("patch_id", ""))
+
+        elif name == "open_website":
+            return tool_open_website(arguments.get("url", ""))
+
+        elif name == "open_file":
+            return tool_open_file(arguments.get("path", ""))
 
         elif name == "write_file":
             return tool_write_file(

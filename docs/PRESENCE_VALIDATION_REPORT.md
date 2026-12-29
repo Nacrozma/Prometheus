@@ -80,6 +80,24 @@ Not measured: how long a real output device keeps playing after the stop (`Sound
 it on real hardware; CI has no speakers), real rooms and loudspeakers, a person's voice, laptop microphones with
 automatic gain or the system's own echo cancellation, headphones.
 
+## Phase J — risk tiers, conversational approvals, desktop actions
+
+`tests/test_presence_actions.py` (66 tests, pass): 16 destructive shell commands are critical, 6 ordinary ones high;
+file tiers (new → moderate, overwrite → high, append → moderate, `.github`/`.env`/requirements → high), other tools,
+hardware prefixes critical; the confirmation matrix (high and critical ask under every setting); 25 reply phrasings;
+decisions: plain yes/no, binding to exact arguments, single use, expiry, stale speech, blanket, ambiguous,
+unrelated, high needs "approve", critical never approved by words; the worker's gate per tier with and without
+auto-approve and the low-risk setting; `open_website` refuses 8 non-http forms; `open_file` refuses programs,
+scripts, shortcuts, `.env`, paths outside the workspace; the model sees both tools; `risk.py` is protected from
+the file tools. Real-window test (offscreen and Xvfb, pass): tier badge on the card, typed "yes" approves a
+moderate card, replay ignored, "yes" re-asked on a high card, stale spoken "approve" rejected, fresh spoken
+"approve" accepted, critical card locked until the code is typed and not approved by voice, "yes to all"
+approves nothing, expiry denies, audit lines for card, typed and voice answers and the expiry. Screenshots:
+`docs/screenshots/presence/approval_high_reask.png`, `approval_critical.png`.
+
+Not verified: a real model choosing these tools, a spoken approval with real speech recognition (the window test
+feeds the transcript), opening a site or file on a real Windows desktop.
+
 ## Phase I — desktop awareness, screen inspection on request
 
 `tests/test_presence_awareness.py` (25 tests, pass): what counts as asking to look (7 phrasings) and what does not

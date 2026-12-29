@@ -1266,8 +1266,16 @@ class OrbitPage(Page):
             self._transition(node["id"], "awaiting_approval", f"asks to use {tool}")
         self.set_state("WARNING")
         self._clear_card()
-        self.card = ApprovalCard(tool, args_json, workspace=self.core.paths()["workspace"], reason=self._stream[-600:])
+        from ...services.presence import consent as CS
+
+        r = getattr(self.worker, "pending_risk", None) if self.worker is not None else None
+        code = CS.Pending(tool, "", getattr(r, "tier", ""), tool, 0.0).code
+        until = time.strftime("%H:%M", time.localtime(time.time() + CS.TTL_S))
+        self.card = ApprovalCard(tool, args_json, workspace=self.core.paths()["workspace"], reason=self._stream[-600:],
+                                 risk=r, code=code, expires_text=f"expires at {until}")
         self.card.answered.connect(lambda ok, t=tool: self._answer(t, ok))
+        card = self.card                        # approvals expire: an unanswered card counts as denied
+        QTimer.singleShot(int(CS.TTL_S * 1000), lambda: self._answer(tool, False) if self.card is card else None)
         self.card_slot.addWidget(self.card)
         if node:
             self.stage.select(node["id"])

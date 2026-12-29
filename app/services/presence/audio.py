@@ -99,6 +99,7 @@ class Capture:
     endpointer: Endpointer = field(default_factory=Endpointer)
     windower: Windower = field(default_factory=Windower)
     announced: bool = False                        # capture_started is sent with the first recorded block
+    started: float = 0.0                           # engine clock when recording began (pre-roll included)
 
     def pcm(self) -> np.ndarray:
         return np.concatenate(self.blocks) if self.blocks else np.zeros(0, dtype=np.float32)
@@ -114,6 +115,7 @@ class Heard:
     speech_s: float
     origin: str
     error: str = ""
+    started: float = 0.0                           # engine clock when its recording began (never later than the speech)
 
 
 class AudioEngine:
@@ -374,6 +376,7 @@ class AudioEngine:
         self._ensure_vad()
         self._vad.reset()
         cap = Capture(origin, endpointer=Endpointer(self._endpoint))
+        cap.started = self._clock() - (sum(len(b) for b in self._preroll) / SAMPLE_RATE if preroll else 0.0)
         if preroll:
             cap.blocks.extend(self._preroll)
         self._preroll.clear()
@@ -406,12 +409,12 @@ class AudioEngine:
         if self.pipeline.phase == S.CAPTURING:
             self.pipeline.send("speech_ended", result)
         pcm = cap.pcm()
-        w = threading.Thread(target=self._transcribe_worker, args=(pcm, cap.speech_s, cap.origin),
+        w = threading.Thread(target=self._transcribe_worker, args=(pcm, cap.speech_s, cap.origin, cap.started),
                              name="presence-stt", daemon=True)
         self._workers = [x for x in self._workers if x.is_alive()] + [w]
         w.start()
 
-    def _transcribe_worker(self, pcm: np.ndarray, speech_s: float, origin: str) -> None:
+    def _transcribe_worker(self, pcm: np.ndarray, speech_s: float, origin: str, started: float = 0.0) -> None:
         try:
             text = self._transcribe(pcm)
             err = ""
@@ -421,7 +424,7 @@ class AudioEngine:
             pcm[:] = 0                              # the recording is not kept once it is text
         self.pipeline.send("transcript_ready", "" if err else text)
         try:
-            self._on_heard(Heard(text, speech_s, origin, err))
+            self._on_heard(Heard(text, speech_s, origin, err, started))
         except Exception:
             pass
 

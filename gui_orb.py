@@ -1083,8 +1083,11 @@ class PrometheusWorker(QThread):
 
     _SENTENCE_END_RE = re.compile(r'[.!?]["\')\]]?(?:\s|$)')
 
-    def __init__(self, router, messages, auto_approve: bool = False, fallback_models=None, attach_image=None):
+    def __init__(self, router, messages, auto_approve: bool = False, fallback_models=None, attach_image=None,
+                 low_risk_auto: bool = False):
         super().__init__()
+        self.low_risk_auto = low_risk_auto      # run low-risk desktop actions without asking (Presence Phase J)
+        self.pending_risk = None                # risk.Risk of the call waiting for confirmation_requested
         self.router = router
         self.messages = messages
         # a picture for this turn only (Presence "look at my screen"): added to the request's copy of the last
@@ -1108,7 +1111,17 @@ class PrometheusWorker(QThread):
         self._confirm_event.set()
 
     def _confirm_tool(self, tool_name: str, args_str: str) -> bool:
-        if self.auto_approve or tool_name not in DANGEROUS_TOOLS:
+        """The approval gate, by risk tier: auto-approve covers low and moderate only; high and critical always ask."""
+        import risk as _risk
+
+        try:
+            args = json.loads(args_str) if args_str else {}
+        except ValueError:
+            args = {}
+        why = DANGEROUS_TOOLS.reasons(tool_name) if hasattr(DANGEROUS_TOOLS, "reasons") else {"dangerous": tool_name in DANGEROUS_TOOLS}
+        r = _risk.classify(tool_name, args, getattr(_prometheus_core, "WORKSPACE_DIR", ""), **why)
+        self.pending_risk = r
+        if not _risk.needs_confirmation(r, auto_approve=self.auto_approve, low_auto=self.low_risk_auto):
             return True
         self._confirm_event.clear()
         self.confirmation_requested.emit(tool_name, args_str)

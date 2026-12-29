@@ -905,6 +905,14 @@ class MainWindow(QMainWindow):
         if heard.error:
             self.companion.voice_heard("", False, f"Speech recognition failed: {heard.error}"[:200])
             return
+        if heard.text.strip() and self.companion.approval_waiting() and getattr(self.companion, "pending", None) is not None:
+            # an approval is waiting: these words answer it (short replies like "yes" skip the hands-free checks)
+            if self.current_section() != "Companion":
+                self.go("Companion")
+            out = self.companion.approval_words(heard.text, by_voice=True, heard_at=(heard.started or None))
+            self._caption({"approved": "APPROVED", "denied": "DENIED"}.get(out, "NEEDS YOUR OK"), f"“{heard.text.strip()[:80]}”",
+                          "highlight" if out == "approved" else "warn", 5)
+            return
         hands_free = str(self.settings.get("presence_submit") or "hands_free") == "hands_free"
         v = assess(heard.text, heard.speech_s, hands_free)
         if self.current_section() in ("Cockpit", "ORBIT") and v.text:
