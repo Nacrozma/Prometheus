@@ -502,12 +502,13 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * Next action: the owner's review of
   the Cockpit on a real Windows desktop. No release or version bump without the owner.
 
-## Presence (2026-12-29) — Phases A–D implemented, no version bump, nothing published
+## Presence (2026-12-29) — Phases A–E implemented, no version bump, nothing published
 * The owner's latest message was two pasted master directives (Prometheus and ATLAS "PRESENCE EVOLUTION"),
   approving everything; phases A→L for each, Prometheus first. `PRESENCE_DIRECTION.md` keeps the original direction.
 * Commits: 866c58e (A: audit + prototype), b02fa02 (B: state engine, system-wide shortcut, Private mode; Windows run
-  52496253818 green), then C–D (this commit: wake word, VAD, audio engine, hands-free).
-* Key files: `app/services/presence/` (state, hotkey, privacy, models, wake, vad, audio, transcript, diagnostics),
+  52496253818 green), f23d52f (C–D: wake word, VAD, audio engine, hands-free; Windows run 52502388442 green), then E
+  (this commit: barge-in with echo cancellation).
+* Key files: `app/services/presence/` (state, hotkey, privacy, models, wake, vad, audio, echo, transcript, diagnostics),
   `app/ui/presence_bridge.py`, `app/ui/presence_settings.py`, `MainWindow._setup_presence/_presence_talk/_presence_heard`,
   `Companion.presence_phase/voice_heard`; tests `tests/test_presence.py`, `tests/test_presence_voice.py`.
 * Real-model test locally: set `PROMETHEUS_PRESENCE_MODELS` to a data folder holding `presence/models/` and a
@@ -517,7 +518,13 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   did not help (measured) so not used; the talk shortcut uses the engine (auto-stop on silence) once voice input is
   set up, else the old Companion recorder; hands-free goes to the Companion (Cockpit/ORBIT: into their box).
 * Not verified: real microphone, a person's voice, real rooms, Windows audio devices (CI has none).
-* Next action: check the Windows run for the C–D commit (diagnostics step: count of renditions understood by
-  whisper.cpp, whisper latency; `-rs` now lists skips — the RegisterHotKey test must not be among them). Then Phase E:
-  barge-in with echo cancellation (FDAF/NLMS against the speech service's playback reference), target <250 ms.
-  After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.
+* Phase E decisions (all measured, see `PRESENCE_VALIDATION_REPORT.md`): microphone blocks 60 ms (3 canceller
+  blocks); reference read 20 ms *after* the mic stamp (reading early is non-causal); the canceller's delay line is
+  flushed at each new reply, the learned room kept; detection in 150–1200 Hz, expected residual = echo estimate ÷
+  min(measured reduction, 7 dB) + max(noise, residual floor), margin 8 dB, 80 ms within 250 ms; armed after 4 s of
+  learned playback per session. Barge-in is off by default (microphone open while speaking). Windows CI's
+  diagnostics step now also runs `run_barge_in` (reply alone must not stop; talked over must stop, < 1 s).
+* Next action: check the Windows run for the E commit (diagnostics: "barge-in: ok", latency and echo reduction
+  printed; self-test `echo_reduction_db`). Then Phase F: desktop-wide orb overlay (evolve FloatingOrb, always-on
+  mode, real states from `display_state`) and the spoken-reply engine (`spoken.py`: spoken text separate from the
+  written answer). After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.

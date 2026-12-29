@@ -145,11 +145,12 @@ def _self_test_arm() -> dict:
 
 def _self_test_presence() -> dict:
     """Presence: the voice phase machine refuses the microphone in Private mode, the end-of-request detector works,
-    and the bundled wake-word runtime (sherpa-onnx) loads. Models are downloaded on demand, so not checked here."""
+    the bundled wake-word runtime (sherpa-onnx) loads, and the echo canceller used for barge-in learns a simulated
+    echo path. Models are downloaded on demand, so not checked here."""
     try:
         import numpy as np
 
-        from app.services.presence import hotkey, models, state as S, vad
+        from app.services.presence import echo, hotkey, models, state as S, vad
 
         p = S.VoicePipeline(wake_enabled=True)
         p.send("private_on")
@@ -160,9 +161,22 @@ def _self_test_presence() -> dict:
         runtime, why = models.runtime_available()
         e = vad.EnergyVad()
         quiet = not e.is_speech(np.zeros(vad.WINDOW, dtype=np.float32))
-        return {"ok": bool(refused and ep.result == "ended" and runtime and quiet), "private_refuses_mic": refused,
-                "endpoint": ep.result, "wake_runtime": runtime, "wake_runtime_note": why,
-                "shortcut_backend": hotkey.backend_name()[0]}
+        rng = np.random.default_rng(1)
+        x = (rng.standard_normal(16000 * 2) * 0.1).astype(np.float32)
+        path = np.zeros(800, np.float32)
+        path[[160, 400, 700]] = (0.6, -0.3, 0.1)
+        mic = np.convolve(x, path)[:len(x)].astype(np.float32)
+        aec = echo.EchoCanceller(block=320, taps=320 * 13)
+        before = after = 0.0
+        for i in range(0, len(x) - 320 + 1, 320):
+            res, _ey, _ee = aec.process(x[i:i + 320], mic[i:i + 320])
+            if i >= len(x) // 2:
+                before += float(np.mean(mic[i:i + 320] ** 2))
+                after += float(np.mean(res.astype(np.float64) ** 2))
+        erle_db = round(10 * float(np.log10(before / max(after, 1e-20))), 1)
+        return {"ok": bool(refused and ep.result == "ended" and runtime and quiet and erle_db > 20),
+                "private_refuses_mic": refused, "endpoint": ep.result, "wake_runtime": runtime,
+                "wake_runtime_note": why, "shortcut_backend": hotkey.backend_name()[0], "echo_reduction_db": erle_db}
     except Exception as e:  # reported, not hidden
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 

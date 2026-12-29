@@ -60,7 +60,7 @@ jobs:
         run: python -m app.services.local_stt --ci-check "$env:RUNNER_TEMP\stt"
       - name: Local speech, for real (download sherpa-onnx + Alba voice, verify SHA-256, generate speech, try playback)
         run: python -m app.services.speech --ci-check "$env:RUNNER_TEMP\tts"
-      - name: Presence, for real (download wake-word + voice-activity models, verify SHA-256, wake word to request to text on synthetic speech)
+      - name: Presence, for real (download wake-word + voice-activity models, verify SHA-256, wake word to request to text, barge-in over a simulated room, on synthetic speech)
         run: python -m app.services.presence.diagnostics --ci-check "$env:RUNNER_TEMP\presence" "$env:RUNNER_TEMP\tts" "$env:RUNNER_TEMP\stt"
 
   build-and-verify:

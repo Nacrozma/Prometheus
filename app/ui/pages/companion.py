@@ -1100,10 +1100,17 @@ class CompanionPage(Page):
             self.glyph.set_audio_level(level)
 
     # ----- used by Presence (hands-free voice) -----
-    def presence_phase(self, phase: str) -> None:
+    def presence_phase(self, phase: str, interrupted: bool = False) -> None:
         """Show the hands-free pipeline's real phase (wake / capturing / transcribing) on this page's sun and
-        state line. A reply in progress keeps its own state."""
-        if self.busy() or self.mic.isChecked():
+        state line. A reply in progress keeps its own state; talking over the spoken reply (barge-in) says so."""
+        if self.mic.isChecked():
+            return
+        if interrupted and phase == "capturing":
+            if not self.busy():
+                self.set_state("LISTENING")
+            self.state_line.setText("● Stopped speaking. Listening")
+            return
+        if self.busy():
             return
         if phase in ("wake", "capturing"):
             self.set_state("LISTENING")

@@ -21,6 +21,7 @@ from ..services import local_stt
 from ..services.presence import models
 from ..services.presence import state as S
 from ..services.presence.audio import AudioEngine, SoundDeviceSource
+from ..services.presence.echo import ReferenceBuffer
 from ..services.presence.hotkey import DEFAULT_COMBO, GlobalHotkey, HotkeyStatus, parse
 from ..services.presence.privacy import GATE
 
@@ -43,11 +44,14 @@ class PresenceBridge(QObject):
     voice_changed = pyqtSignal(dict)
     #: model download progress: (what, done bytes, total bytes)
     setup_progress = pyqtSignal(str, int, int)
+    #: the person talked over a reply; the speech was already stopped (GUI thread)
+    barged_in = pyqtSignal()
 
     _hotkey_hit = pyqtSignal()           # from the hotkey thread
     _phase_hit = pyqtSignal(object)      # from whichever thread sent the event
     _heard_hit = pyqtSignal(object)      # from the transcription thread
     _level_hit = pyqtSignal(float)       # from the analysis thread
+    _barge_hit = pyqtSignal()            # from the analysis thread
 
     def __init__(self, settings, parent: Optional[QObject] = None, backend: Optional[str] = None,
                  data_dir: str = "", source_factory: Optional[Callable[[], object]] = None,
@@ -59,6 +63,10 @@ class PresenceBridge(QObject):
         self._source_factory = source_factory or SoundDeviceSource
         self._transcriber = transcriber
         self.engine: Optional[AudioEngine] = None
+        #: what the speaker plays (the speech player's tap writes it); the echo canceller's reference
+        self.reference = ReferenceBuffer()
+        #: stops speaking now; must be thread-safe (the main window sets SpeechService.stop)
+        self.stop_speech: Callable[[], None] = lambda: None
         self._setup: Optional[_ModelSetup] = None
         self._last_level = 0.0
         self.pipeline = S.VoicePipeline(wake_enabled=False)
@@ -68,6 +76,7 @@ class PresenceBridge(QObject):
         self._phase_hit.connect(self._on_transition)
         self._heard_hit.connect(self.heard.emit)
         self._level_hit.connect(self.level.emit)
+        self._barge_hit.connect(self.barged_in.emit)
         self.pipeline.subscribe(self._phase_hit.emit)
         self._timer = QTimer(self)        # time-outs only while a timed phase is active
         self._timer.setInterval(250)
@@ -180,9 +189,17 @@ class PresenceBridge(QObject):
             self.engine = AudioEngine(
                 self.pipeline, self._source_factory,
                 (lambda: WakeDetector(data, sens())) if models.status(data)["ready"] else None,
-                lambda: make_vad(models.vad_path(data)), transcribe, self._heard_hit.emit, self._on_level)
+                lambda: make_vad(models.vad_path(data)), transcribe, self._heard_hit.emit, self._on_level,
+                reference=self.reference, on_barge_in=self._on_barge_in,
+                barge_in_enabled=lambda: bool(self.settings.get("presence_barge_in")))
             self.engine.start()
         return self.engine
+
+    def _on_barge_in(self) -> None:                     # analysis thread: stop first, tell the GUI after
+        try:
+            self.stop_speech()
+        finally:
+            self._barge_hit.emit()
 
     def _on_level(self, rms: float) -> None:            # analysis thread: only while recording, at most ~10/s
         if self.pipeline.phase in S.RECORDING:

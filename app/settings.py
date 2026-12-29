@@ -82,6 +82,7 @@ DEFAULTS: Dict[str, Any] = {
     "presence_wake": False,                 # always-listening wake word: opt-in
     "presence_wake_sensitivity": "balanced",
     "presence_submit": "hands_free",        # hands_free | review
+    "presence_barge_in": False,             # interrupt a spoken reply by talking (echo-cancelled): opt-in
 }
 
 TYPES = {k: type(v) for k, v in DEFAULTS.items()}

@@ -1,6 +1,6 @@
 # Prometheus: current state
 
-**Updated:** 2026-12-29 (Presence Phases A–D) · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.7.0
+**Updated:** 2026-12-29 (Presence Phases A–E) · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.7.0
 (published under the owner's standing release authorisation once every Windows check passes) · Atlas (`atlas/`) is a separate product with its own state file (ATLAS 1.2.0 published 2026-12-28; its state: `atlas/docs/project/CURRENT_STATE.md`).
 
 **Next generation (2026-12-13):** baseline audit `NEXT_GENERATION_AUDIT.md`. **P0 (foundations) implemented**, no
@@ -116,7 +116,7 @@ published. **No bench (HIL) or physical test has been performed; the arm is not 
   uninstall). The first Windows run on `ae688ed` failed: the host-compiled firmware DLL did not load under MinGW;
   fixed in `8793a1e`.
 
-**Presence (owner-approved master directive 2026-12-29), Phases A–D implemented**, no version bump and nothing
+**Presence (owner-approved master directive 2026-12-29), Phases A–E implemented**, no version bump and nothing
 published. The owner approved the whole programme (wake word, hotkey, hands-free voice, barge-in, desktop orb, spoken
 personality, optional premium voice and Anthropic, awareness, risk-tiered actions, proactive notices, engineering);
 phases A→L in order. Docs: `PRESENCE_ARCHITECTURE_AUDIT.md`, `PRESENCE_ARCHITECTURE.md`, `PRESENCE_PRIVACY.md`,
@@ -130,7 +130,14 @@ phases A→L in order. Docs: `PRESENCE_ARCHITECTURE_AUDIT.md`, `PRESENCE_ARCHITE
   pinned SHA-256, `models.py`); Silero voice activity + endpointer (`vad.py`); one microphone owner (`audio.py`);
   hands-free submission with transcript checks (`transcript.py`); `sherpa-onnx==1.12.40` added to requirements, CI
   and the installer. Wake word is **off by default**. Synthetic accuracy: 53/60 detected, 2/90 false on near-word decoys.
-* Not verified anywhere: a real microphone, a person's voice, real rooms. Next: Phase E (barge-in + echo cancellation).
+  Windows CI (f23d52f, run 52502388442) green: real downloads, 2/6 synthetic renditions woke, both transcribed exactly
+  by whisper.cpp; packaged self-test loads the sherpa-onnx runtime; RegisterHotKey test ran and passed.
+* **E:** barge-in (`echo.py`: playback reference fed by the speech player's tap, streaming resampler, frequency-domain
+  echo canceller, voice-band detector), "Interrupt by talking" **off by default**. Simulated rooms with Piper speech:
+  1/50 false stops, 147/150 interruptions detected, median 115 ms / p95 158 ms (person as loud as the echo);
+  not armed during the first 4 s of playback in a session.
+* Not verified anywhere: a real microphone, a person's voice, real rooms and speakers. Next: Phase F (desktop orb
+  overlay + spoken-reply engine).
 
 **Command cockpit (2026-12-28), implemented**, no version bump and nothing published
 (`PROMETHEUS_COMMAND_VISUAL_REPORT.md`, mockup in `redesign/prototypes/command-cockpit/`):

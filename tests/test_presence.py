@@ -489,6 +489,18 @@ _WINDOW_SCRIPT = textwrap.dedent(r"""
         wait(lambda: P.pipeline.phase == "transcribing", 3)
         out["noise_dropped"] = wait(lambda: P.pipeline.phase == "off") and len(sent) == 1 and comp.input.text() == ""
         out["voice_status"] = P.voice_status()["text"]
+        # barge-in: the speech player feeds the echo canceller's reference; talking over a reply stops it
+        svc = win.speech.service
+        out["tap_wired"] = getattr(svc.player, "tap", None) == P.reference.push and P.stop_speech == svc.stop
+        stopped = []
+        P.stop_speech = lambda: stopped.append(1)
+        win.settings.set("presence_barge_in", True)
+        win.go("Settings")
+        P._on_barge_in()                                          # what the engine calls when it fires
+        P.pipeline.send("barge_in", "talked over the reply")
+        out["barge_in_shown"] = wait(lambda: "Stopped speaking" in comp.state_line.text()) and stopped == [1] \
+            and "talked over the reply" in win.statusBar().currentMessage() and win.current_section() == "Companion"
+        P.pipeline.send("cancel", "test")
         print("RESULT" + json.dumps(out), flush=True)
         comp.voice = None
         win.quit()
@@ -531,7 +543,7 @@ def _run_window(tmp_path, xvfb: bool):
 
 _COMMON = ("no_voice_told", "talk_opened", "talk_closed", "gate_private", "recorder_refused", "private_told",
            "settings_synced", "gate_open", "bad_refused", "good_stored", "hands_free_sent", "listening_shown",
-           "mic_closed_after", "review_box", "noise_dropped")
+           "mic_closed_after", "review_box", "noise_dropped", "tap_wired", "barge_in_shown")
 
 
 def test_window_talk_shortcut_private_mode_and_settings(tmp_path):

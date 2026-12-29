@@ -27,7 +27,9 @@ real microphone and speakers yet; that is listed under "Not yet validated".
 | Engine with stand-in microphone: wake → record → end on silence → transcribe; nobody speaks → back to monitoring; shortcut opens the microphone only for the request and closes it after; second press ends at once; Private mode closes the stream and drops the recording; device failure and transcription failure reported with sentences; queue overflow counted | same | pass |
 | Transcript assessment (send / box / drop) | same | pass |
 | Real main window: shortcut → hands-free request sent; review mode → box; "Thank you." on short audio dropped; listening and transcribing shown; microphone closed afterwards | `tests/test_presence.py` window tests (offscreen and Xvfb) | pass |
-| Real models end to end (real spotter + Silero VAD + engine, synthetic speech) | `test_real_models_end_to_end` (opt-in locally) and `diagnostics --ci-check` | Linux container: pass; Windows CI: see below |
+| Real models end to end (real spotter + Silero VAD + engine, synthetic speech) | `test_real_models_end_to_end` (opt-in locally) and `diagnostics --ci-check` | Linux container: pass; Windows CI: pass (below) |
+| **Windows CI** (run 52502388442, commit f23d52f): real model download and checks, real Silero VAD, real whisper.cpp, Alba voice | `diagnostics --ci-check` on the Windows runner | 2/6 renditions woke and were recorded; **both transcribed exactly** ("What is the weather like in Paris tomorrow?"). Wake → listening 0.08–0.10 ms; end of speech → text 3.0 s (whisper.cpp on the runner's CPU); analysis per 100 ms block median 0.21–0.48 ms, p95 7–8 ms; 0 blocks dropped |
+| Windows suite and packaged build (same run) | tests-windows, build-and-verify | 1039 passed, 6 skipped (none of them the `RegisterHotKey` test, which therefore ran and passed); packaged self-test: Presence ok, sherpa-onnx runtime loads in the frozen app, shortcut backend "windows" |
 | `diagnostics --ci-check` with the app's own downloaded Alba voice, Linux container, no whisper.cpp | 6 renditions of "Prometheus." + request | 5/6 woke and were recorded and ended by silence |
 | Wake → listening (stream already open) | same | 0.06–0.08 ms (Linux container) |
 | Analysis per 100 ms block (spotter or VAD) | same | median 0.6–0.8 ms, p95 6–10 ms; 0 blocks dropped |
@@ -50,6 +52,33 @@ Extra spellings of the keyword (PROMETHIUS, PRO METHEUS, PROMETHEOUS) did not ch
 adopted. These are synthetic voices in silence: real voices, accents, distance, rooms and background noise are not
 covered, and false wakes over hours of real audio are not measured yet.
 
+## Phase E — barge-in (talking over a reply)
+
+All synthetic: Piper speech played through simulated rooms (random impulse responses, direct path 5–60 ms,
+reverberation time 0.2–0.5 s, a compressing loudspeaker model, -60 dBFS noise) into the real `AudioEngine` analysis
+step on an audio clock. Latency is measured from the interrupting voice's onset to the moment the engine stops the
+speech; it includes the 60 ms block. "Person +0 dB" means as loud at the microphone as Prometheus's echo.
+
+| Check | Where | Result |
+|---|---|---|
+| Unit tests: reference timeline and gaps, streaming resampler (22.05 kHz in 512-sample chunks, -57 dB error), canceller convergence, no barge-in on the reply alone (6 rooms × learned/first reply), interruptions stop it and start capturing (6 rooms), barge-in off never interrupts, wake word not checked while speaking, the player's tap / 20 ms blocks / stop timing | `tests/test_presence_voice.py` | pass |
+| Real window: player tap and stop wired; an interruption shows "Stopped speaking. Listening" and the status-bar reason | `tests/test_presence.py` window tests | pass |
+| **Windows-style path**: Alba replies handed over at 22.05 kHz in 512-sample chunks (as the player's tap does), one earlier reply first, interruption "Wait, stop. What about Friday?" — 50 fresh renditions | `diagnostics.run_barge_in`, Linux container | false stops on the reply alone **1/50**; interruptions detected 147/150; latency, person +0 dB: median **115 ms**, p95 **158 ms**; +6 dB: median 97 ms, p95 142 ms; -6 dB: median 132 ms, p95 1.2 s |
+| **16 random rooms**, Alba replies, Ryan interruptions, two loudspeaker compression levels, room already learned | scratch evaluation, Linux container | false stops 0/32; detected 96/96; latency +0 dB median 127 ms, p95 285 ms; +6 dB median 123 ms, p95 277 ms; -6 dB median 280 ms, p95 636 ms |
+| First reply of a session (room not learned yet) | same | 0/32 false stops; interruptions in the first 4 s of playback are **not** detected (by design: the canceller is still learning; the shortcut works) |
+| Echo reduced by the canceller (learned room) | same | 23–28 dB overall |
+| Analysis cost with the canceller | same | median 0.5–0.6 ms, p95 0.6–1.0 ms per 60 ms block |
+| Desktop self-test: the canceller learns a simulated echo path | `python -m app --self-test` | Linux: 24.6 dB, ok |
+
+Found and fixed while measuring: the reference was first read 50 ms early (non-causal: nothing was cancelled);
+each player chunk was resampled on its own (the reference drifted); the end of one reply was cancelled as a ghost
+echo from the next one's first words; leftover echo from fricatives and from the fading end of a reply looked like
+a person (now decided in the voice band, with a capped echo-reduction estimate and a residual floor).
+
+Not measured: how long a real output device keeps playing after the stop (`SoundDevicePlayer.last_stop_ms` records
+it on real hardware; CI has no speakers), real rooms and loudspeakers, a person's voice, laptop microphones with
+automatic gain or the system's own echo cancellation, headphones.
+
 ## Phase A — wake-word engine evaluation (synthetic)
 
 sherpa-onnx keyword spotter (zipformer gigaspeech 3.3M, int8), 3 Piper voices × 3 speeds, 6 positive phrases and
@@ -61,5 +90,6 @@ voices, accents, rooms and background noise are not covered by this.
 
 Physical Windows desktop, real microphone and speakers (the engine has only been fed recorded audio; on the CI
 machines there is no microphone), a person's voice, false wakes over hours of real audio, end-of-speech to text
-with whisper.cpp on real hardware (CI measures it on synthetic speech), barge-in with real echo, CPU and memory
-over a long session, any cloud voice or model provider (not reachable from this environment).
+with whisper.cpp on real hardware (CI measures it on synthetic speech), barge-in with real echo and real
+loudspeakers (only simulated rooms so far), CPU and memory over a long session, any cloud voice or model provider
+(not reachable from this environment).

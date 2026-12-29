@@ -686,6 +686,12 @@ class MainWindow(QMainWindow):
         self.presence.heard.connect(self._presence_heard)
         self.presence.transition.connect(self._presence_transition)
         self.presence.level.connect(self.companion._audio_level)
+        self.presence.barged_in.connect(self._presence_barged_in)
+        svc = getattr(self.speech, "service", None)
+        if svc is not None:                             # barge-in: the player feeds the echo canceller's reference
+            self.presence.stop_speech = svc.stop        # thread-safe: called the moment barge-in fires
+            if hasattr(svc, "player"):
+                svc.player.tap = self.presence.reference.push
         ps = self.settings_page.presence
         ps.shortcut_requested.connect(lambda combo: self.presence.set_combo(combo))
         ps.changed.connect(self._presence_setting)
@@ -704,6 +710,8 @@ class MainWindow(QMainWindow):
             self.presence.set_private(bool(self.settings.get("presence_private")))
         elif key == "presence_hotkey_global":
             self.presence.start_shortcut()
+        elif key == "presence_barge_in" and self.settings.get("presence_barge_in"):
+            self.presence.start_voice()                   # the engine opens the microphone while a reply plays
         elif key in ("presence_wake", "presence_wake_sensitivity"):
             st = self.presence.start_voice()
             if key == "presence_wake" and self.settings.get("presence_wake") and st["stt"] and not st["models"].get("ready") and st["models"].get("runtime", True):
@@ -712,7 +720,7 @@ class MainWindow(QMainWindow):
     def _presence_transition(self, t) -> None:
         """Real pipeline events: the Companion's sun and state line, the tray tooltip, and bringing the window up
         when the wake word is heard from another app."""
-        self.companion.presence_phase(t.after)
+        self.companion.presence_phase(t.after, interrupted=t.event == "barge_in" and t.accepted)
         if t.event == "wake_detected" and not self.isActiveWindow():
             self.show_and_raise()
         if self.tray is not None:
@@ -722,6 +730,14 @@ class MainWindow(QMainWindow):
             self.tray.setToolTip(f"{APP_NAME} — {words}" if words else APP_NAME)
         if t.after == "error" and t.detail:
             self.statusBar().showMessage(t.detail, 8000)
+
+    def _presence_barged_in(self) -> None:
+        """The person talked over a reply: the speech already stopped; say so and show listening."""
+        self.statusBar().showMessage("You talked over the reply, so it stopped. Listening…", 5000)
+        if self.tray is not None:
+            self.tray.setToolTip(f"{APP_NAME} — stopped speaking, listening")
+        if self.current_section() not in ("Companion", "Cockpit", "ORBIT"):
+            self.go("Companion")
 
     def _presence_heard(self, heard) -> None:
         """A hands-free request was transcribed: assess it, then send it or put it in the box."""

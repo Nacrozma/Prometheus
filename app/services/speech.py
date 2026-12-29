@@ -428,12 +428,23 @@ class MicrosoftEngine:
 # ------------------------------------------------------------------ playback
 
 class SoundDevicePlayer:
-    """Plays one utterance on the default output device; `abort()` stops it within one audio block."""
+    """Plays one utterance on the default output device; `abort()` stops it within one audio block (20 ms, plus
+    what the device has already buffered)."""
+
+    BLOCK_S = 0.02
 
     def __init__(self):
         self._abort = threading.Event()
+        self._abort_at: Optional[float] = None
+        #: the last abort: milliseconds from `abort()` until silence reached the speaker (device timing), or None
+        self.last_stop_ms: Optional[float] = None
+        #: optional (samples, sample_rate, monotonic time the samples reach the speaker): Presence's echo
+        #: canceller uses it as the reference for barge-in. Called from the audio thread; must be quick.
+        self.tap: Optional[Callable[["object", int, float], None]] = None
 
     def abort(self) -> None:
+        if not self._abort.is_set():
+            self._abort_at = time.monotonic()
         self._abort.set()
 
     def play(self, data, sr: int, level: Callable[[float], None]) -> int:
@@ -441,25 +452,42 @@ class SoundDevicePlayer:
         import sounddevice as sd
 
         self._abort.clear()
+        self._abort_at = None
         done = threading.Event()
         pos = 0
+
+        def ahead_of(t) -> float:
+            try:
+                return max(0.0, float(t.outputBufferDacTime) - float(t.currentTime))
+            except Exception:   # some host APIs report no timing
+                return 0.0
 
         def cb(outdata, frames, t, status):
             nonlocal pos
             if self._abort.is_set():
                 outdata[:] = 0
+                if self._abort_at is not None:
+                    self.last_stop_ms = (time.monotonic() + ahead_of(t) - self._abort_at) * 1000.0
+                    self._abort_at = None
                 raise sd.CallbackStop()
             chunk = data[pos:pos + frames]
             n = len(chunk)
             outdata[:n, 0] = chunk
             outdata[n:, 0] = 0
             pos += n
+            tap = self.tap
+            if tap is not None and n:
+                try:
+                    tap(chunk, sr, time.monotonic() + ahead_of(t))
+                except Exception:
+                    pass
             level(float(np.clip(np.sqrt(np.mean(chunk.astype("float64") ** 2)) * 4.8, 0, 1)) if n else 0.0)
             if n < frames:
                 raise sd.CallbackStop()
 
         try:
-            with sd.OutputStream(samplerate=sr, channels=1, dtype="float32", callback=cb, finished_callback=done.set):
+            with sd.OutputStream(samplerate=sr, channels=1, dtype="float32", blocksize=max(64, int(sr * self.BLOCK_S)),
+                                 callback=cb, finished_callback=done.set):
                 done.wait(timeout=len(data) / max(sr, 1) + 5.0)
         except Exception as e:
             raise SpeechError(f"The speaker could not be used ({e}).")

@@ -383,7 +383,7 @@ def test_wake_word_records_the_request_until_silence_then_transcribes():
     h = heard[0]
     assert h.origin == "wake" and not h.error
     samples = int(h.text)
-    assert 12 * A.BLOCK <= samples <= (12 + 8) * A.BLOCK          # the request plus the silence that ended it
+    assert 12 * A.BLOCK <= samples <= 12 * A.BLOCK + int((vad.EndpointConfig().silence_s + 0.4) * A.SAMPLE_RATE)   # + the silence that ended it
     assert seen[:3] == [S.WAKE, S.CAPTURING, S.TRANSCRIBING] and _wait(lambda: pipe.phase == S.MONITORING)
     lat = pipe.latency.summary()
     assert lat["wake_to_listening"]["n"] == 1 and lat["speech_end_to_text"]["n"] == 1
@@ -516,3 +516,223 @@ def test_real_models_end_to_end():
         if rep["ok"]:
             assert rep["vad"] == "silero" and rep["heard"]["origin"] == "wake"
     assert ok >= 2
+
+
+# ----- barge-in: echo cancellation and talking over the reply (Phase E) -----
+from app.services.presence import echo as E
+
+
+def _voice(seconds, f0, rate, seed, sr=16000):
+    """A speech-like test signal: a glottal pulse train at a wavering pitch plus breath noise, through a
+    resonance (a crude vocal tract), shaped by a syllable-rate envelope."""
+    rng = np.random.default_rng(seed)
+    n = int(seconds * sr)
+    t = np.arange(n) / sr
+    pitch = f0 * (1 + 0.08 * np.sin(2 * np.pi * 1.3 * t + seed))
+    pulses = (np.diff(np.floor(np.cumsum(pitch) / sr), prepend=0) > 0).astype(float)
+    excitation = pulses + 0.15 * rng.standard_normal(n)
+    k = np.arange(64)
+    tract = np.exp(-k / 12.0) * np.cos(2 * np.pi * k * rng.uniform(0.03, 0.08))
+    x = np.convolve(excitation, tract)[:n]
+    env = np.clip(np.sin(2 * np.pi * rate * t + rng.uniform(0, 6)), 0, None) ** 0.7
+    x *= env
+    return (0.3 * x / (np.max(np.abs(x)) + 1e-12)).astype(np.float32)      # peaks at -10 dBFS
+
+
+def _room(seed, delay_ms=45, drr_db=3.0):
+    rng = np.random.default_rng(seed)
+    n = 3200
+    d = int(delay_ms * 16)
+    t = np.arange(n) / 16000
+    tail = rng.standard_normal(n) * np.exp(-6.9 * np.maximum(t - delay_ms / 1000, 0) / 0.3)
+    tail[:d + 8] = 0
+    tail *= np.sqrt(1.0 / (10 ** (drr_db / 10) * np.sum(tail ** 2)))
+    tail[d] += 1.0
+    return (0.7 * tail).astype(np.float32)
+
+
+def _speaker(x):
+    """A small loudspeaker's mild compression (a linear canceller cannot remove distortion; strong distortion
+    limits barge-in, see PRESENCE_VALIDATION_REPORT.md)."""
+    return np.tanh(2.0 * x) / 2.0
+
+
+def test_reference_buffer_aligns_playback_to_time_and_fills_gaps():
+    r = E.ReferenceBuffer()
+    x = np.arange(1, 1601, dtype=np.float32)
+    r.push(x, 16000, 10.0)
+    r.push(x + 2000, 16000, 10.2)
+    assert np.array_equal(r.read(10.0, 1600), x)
+    assert not r.read(10.1, 1600).any()                       # the gap is silence
+    assert np.array_equal(r.read(10.2, 1600), x + 2000)
+    assert np.array_equal(r.read(10.05, 3), x[800:803])
+    assert r.active(10.5) and not r.active(11.0)
+    r2 = E.ReferenceBuffer()
+    r2.push(np.ones(2205, np.float32), 22050, 0.0)            # resampled to 16 kHz
+    assert abs(len(r2.read(0.0, 2000).nonzero()[0]) - 1600) <= 2
+
+
+def test_reference_buffer_resamples_a_chunked_stream_without_seams():
+    """The player hands over 22.05 kHz audio in small chunks; resampling each alone would drift and leave seams."""
+    sr, n = 22050, 512
+    x = (0.3 * np.sin(2 * np.pi * 440 * np.arange(sr) / sr)).astype(np.float32)
+    r = E.ReferenceBuffer()
+    for pos in range(0, len(x) - n + 1, n):
+        r.push(x[pos:pos + n], sr, 10.0 + pos / sr)
+    m = 15000
+    ideal = (0.3 * np.sin(2 * np.pi * 440 * np.arange(m) / 16000)).astype(np.float32)
+    err = r.read(10.0, m) - ideal
+    assert 10 * np.log10(np.mean(err ** 2) / np.mean(ideal ** 2)) < -45
+
+
+def test_echo_canceller_learns_the_room():
+    x = _voice(8.0, 190, 3.5, 1)
+    mic = np.convolve(x, _room(2))[:len(x)] + np.random.default_rng(3).standard_normal(len(x)).astype(np.float32) * 0.001
+    aec = E.EchoCanceller(block=320, taps=320 * 13)
+    before = after = 0.0
+    for i in range(0, len(x) - 320, 320):
+        e, _ey, _ee = aec.process(x[i:i + 320], mic[i:i + 320])
+        if i > len(x) // 2:
+            before += float(np.mean(mic[i:i + 320] ** 2))
+            after += float(np.mean(e.astype(np.float64) ** 2))
+    erle = 10 * np.log10(before / after)
+    assert erle > 12, erle              # speech-like input converges more slowly than noise (75 dB there)
+    assert aec.erle > 8
+
+
+def _barge_run(near_at=None, seconds=7.0, seed=0, enabled=True, near_db=0.0, warm=True):
+    """Drive the engine's analysis step on an audio clock: Prometheus's reply plays through a room into the
+    microphone; optionally a person starts talking at `near_at` seconds, `near_db` relative to the echo's level
+    (0 dB: the person is as loud at the microphone as the speaker's echo)."""
+    sr = 16000
+    far = _voice(seconds, 190, 3.5, 10 + seed)
+    mic = np.convolve(_speaker(far), _room(20 + seed))[:len(far)]
+    mic = mic + np.random.default_rng(seed).standard_normal(len(far)).astype(np.float32) * 0.001
+    onset = None
+    if near_at is not None:
+        near = _voice(seconds, 120, 4.5, 30 + seed)
+        rms = lambda v: float(np.sqrt(np.mean(v.astype(np.float64) ** 2)))
+        near *= rms(mic) / rms(near) * 10 ** (near_db / 20)
+        i0 = int(near_at * sr)
+        mic[i0:] += near[:len(mic) - i0]
+        onset = near_at + int(np.argmax(np.abs(near) > 0.05 * np.abs(near).max())) / sr
+    clock = [100.0]
+    ref = E.ReferenceBuffer()
+    stops = []
+    allow = [False]
+    pipe = S.VoicePipeline(wake_enabled=False)
+    eng = A.AudioEngine(pipe, lambda: None, None, ThresholdVad, lambda p: "", lambda h: None,
+                        clock=lambda: clock[0], reference=ref, on_barge_in=lambda: stops.append(clock[0]),
+                        barge_in_enabled=lambda: allow[0])
+
+    def play(x, m, t_start):
+        for i in range(0, len(x) - A.BLOCK + 1, A.BLOCK):
+            t = t_start + i / sr
+            if i == 0:
+                ref.push(x[:A.BLOCK], sr, t)
+            ref.push(x[i + A.BLOCK:i + 2 * A.BLOCK], sr, t + A.BLOCK / sr)   # the player is a block ahead
+            clock[0] = t + A.BLOCK / sr
+            if stops:
+                break
+            eng._process(m[i:i + A.BLOCK].copy(), t)
+
+    if warm:                                                  # an earlier reply in the same room, as in use
+        prev = _voice(6.0, 200, 3.2, 50 + seed)
+        prev_mic = np.convolve(_speaker(prev), _room(20 + seed))[:len(prev)]
+        play(prev, prev_mic, 80.0)
+        clock[0] = 95.0
+        eng._process(np.zeros(A.BLOCK, np.float32), 95.0)    # silence between replies
+    allow[0] = enabled
+    t_start = 100.0
+    play(far, mic, t_start)
+    return stops, onset, pipe, eng, t_start
+
+
+def test_no_barge_in_while_only_the_reply_is_heard():
+    for seed in range(6):
+        for warm in (True, False):                            # also the very first reply (filter still learning)
+            stops, _o, pipe, eng, _t = _barge_run(None, seed=seed, warm=warm)
+            assert stops == [], (seed, warm)
+            assert pipe.phase == S.OFF
+
+
+def test_talking_over_the_reply_stops_it_quickly_and_starts_listening():
+    lat = []
+    for seed in range(6):
+        stops, onset, pipe, eng, t0 = _barge_run(near_at=3.0 + 0.3 * (seed % 4), seed=seed)
+        assert stops, seed
+        lat.append((stops[0] - t0 - onset) * 1000)
+        assert pipe.phase == S.CAPTURING and eng._capture is not None and eng._capture.origin == "barge_in"
+        assert pipe.snapshot().interrupted
+    assert max(lat) < 300, lat                                  # block granularity included (100 ms)
+
+
+def test_barge_in_off_means_the_reply_is_never_interrupted():
+    stops, _o, pipe, _e, _t = _barge_run(near_at=3.0, enabled=False)
+    assert stops == [] and pipe.phase == S.OFF
+
+
+def test_wake_word_is_not_checked_while_prometheus_speaks():
+    class CountingWake(LoudWake):
+        calls = 0
+
+        def accept(self, block):
+            CountingWake.calls += 1
+            return super().accept(block)
+
+    ref = E.ReferenceBuffer()
+    pipe = S.VoicePipeline(wake_enabled=True)
+    eng = A.AudioEngine(pipe, lambda: None, None, ThresholdVad, lambda p: "", lambda h: None, reference=ref,
+                        clock=lambda: 50.05)
+    eng._wake = CountingWake()
+    ref.push(np.full(1600, 0.2, np.float32), 16000, 50.0)
+    eng._process(np.full(A.BLOCK, 0.9, np.float32), 50.0)     # would be a detection, but it is our own voice
+    assert CountingWake.calls == 0 and pipe.phase == S.MONITORING
+    eng._process(np.full(A.BLOCK, 0.9, np.float32), 52.0)     # nothing playing any more
+    assert CountingWake.calls == 1 and pipe.phase in (S.WAKE, S.CAPTURING)
+
+
+def test_speech_player_feeds_the_reference_and_measures_its_stop(monkeypatch):
+    """The real SoundDevicePlayer callback with a stand-in sounddevice: fixed 20 ms blocks, every played chunk
+    handed to the tap with the time it reaches the speaker, and an abort timed until silence reaches it."""
+    import sys
+    import types
+    from app.services import speech as SP
+
+    calls = {}
+
+    class CallbackStop(Exception):
+        pass
+
+    class Info:
+        def __init__(self, now):
+            self.currentTime, self.outputBufferDacTime = now, now + 0.03     # 30 ms in the device buffer
+
+    class OutputStream:
+        def __init__(self, samplerate, channels, dtype, blocksize, callback, finished_callback):
+            calls["blocksize"] = blocksize
+            self.cb, self.fin, self.sr = callback, finished_callback, samplerate
+
+        def __enter__(self):
+            out = np.zeros((calls["blocksize"], 1), np.float32)
+            try:
+                for k in range(1000):
+                    if k == 5:
+                        player.abort()
+                    self.cb(out, len(out), Info(float(k)), None)
+            except CallbackStop:
+                pass
+            self.fin()
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(OutputStream=OutputStream, CallbackStop=CallbackStop))
+    player = SP.SoundDevicePlayer()
+    tapped = []
+    player.tap = lambda chunk, sr, t: tapped.append((len(chunk), sr, t))
+    pos = player.play(np.full(22050, 0.1, np.float32), 22050, lambda v: None)
+    assert calls["blocksize"] == 441                                  # 20 ms at 22.05 kHz
+    assert pos == 5 * 441 and len(tapped) == 5 and all(n == 441 and sr == 22050 for n, sr, _ in tapped)
+    assert player.last_stop_ms is not None and 25 <= player.last_stop_ms <= 1000

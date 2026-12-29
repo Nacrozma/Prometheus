@@ -6,6 +6,11 @@ endpointing (wake / capturing). The recording is transcribed on a separate worke
 never blocks. Text is handed to `on_text`; the device is opened and closed only by the analysis thread, from the
 phase: open while monitoring, waking or capturing; closed otherwise (and always in Private mode).
 
+Barge-in (opt-in): while Prometheus is speaking the stream stays open, the speaker's own sound is removed with
+an adaptive echo canceller fed by the player's reference (echo.py), and a person talking over it stops the speech
+at once (`on_barge_in`, called from this thread) and starts recording the request from its first words. While
+anything is playing the wake word is not checked, so Prometheus cannot wake itself by saying its name.
+
 Failures (no device, PortAudio missing, a model that will not load) move the pipeline to its error phase with a
 sentence; Prometheus stays usable and the next action tries again once.
 """
@@ -22,13 +27,21 @@ from typing import Any, Callable, Deque, List, Optional
 import numpy as np
 
 from . import state as S
+from .echo import BargeInDetector, EchoCanceller, ReferenceBuffer
 from .privacy import GATE
 from .vad import WINDOW, EndpointConfig, Endpointer, Windower
 
 SAMPLE_RATE = 16000
-BLOCK = 1600                    # 100 ms
-QUEUE_BLOCKS = 50               # 5 s of audio; older blocks are dropped (and counted) if analysis falls behind
+BLOCK = 960                     # 60 ms: three echo-canceller blocks; barge-in reacts within one block
+QUEUE_BLOCKS = 84               # 5 s of audio; older blocks are dropped (and counted) if analysis falls behind
 PREROLL_S = 0.3                 # kept before a shortcut press, so the first syllable is not lost
+AEC_BLOCK = 320                 # 20 ms: three per microphone block
+REF_SLACK_S = 0.02              # the reference is read this much later than the microphone's time stamp: an echo
+                                # must never reach the microphone before its reference sample (an early stamp would
+                                # make that happen, and no filter can cancel it); later only adds delay to learn.
+                                # The player hands audio over ahead of the speaker, so those samples have arrived.
+AEC_WARM_BLOCKS = 200           # 4 s of playback learned (once per session: the room is kept) before barge-in may fire
+AEC_MIN_ERLE = 2.0              # ... and the canceller removes at least 3 dB of the echo (it has found the room)
 
 
 class SourceError(RuntimeError):
@@ -48,10 +61,12 @@ class SoundDeviceSource:
         except Exception as e:      # OSError when the PortAudio library is missing
             raise SourceError(f"No audio input is available ({type(e).__name__}: {e}).") from None
 
-        def cb(indata, frames, time_info, status):   # PortAudio's thread: copy and hand over, nothing else
-            if status and status.input_overflow:
-                pass                                    # counted as a drop by the queue side if it matters
-            on_block(indata[:, 0].copy())
+        def cb(indata, frames, time_info, status):   # PortAudio's thread: stamp, copy and hand over, nothing else
+            try:
+                behind = max(0.0, float(time_info.currentTime) - float(time_info.inputBufferAdcTime))
+            except Exception:
+                behind = frames / SAMPLE_RATE
+            on_block(indata[:, 0].copy(), time.monotonic() - behind)
 
         try:
             self._stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=BLOCK,
@@ -106,7 +121,9 @@ class AudioEngine:
                  wake_factory: Optional[Callable[[], Any]], vad_factory: Callable[[], Any],
                  transcriber: Callable[[np.ndarray], str], on_heard: Callable[[Heard], None],
                  on_level: Optional[Callable[[float], None]] = None, endpoint: Optional[EndpointConfig] = None,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic, reference: Optional[ReferenceBuffer] = None,
+                 on_barge_in: Optional[Callable[[], None]] = None,
+                 barge_in_enabled: Callable[[], bool] = lambda: False):
         self.pipeline = pipeline
         self._source_factory = source_factory
         self._wake_factory = wake_factory
@@ -116,10 +133,19 @@ class AudioEngine:
         self._on_level = on_level
         self._endpoint = endpoint or EndpointConfig()
         self._clock = clock
-        self._q: "queue.Queue[np.ndarray]" = queue.Queue(maxsize=QUEUE_BLOCKS)
+        self.reference = reference
+        self._on_barge_in = on_barge_in
+        self._barge_enabled = barge_in_enabled
+        self.aec = EchoCanceller(block=AEC_BLOCK, taps=AEC_BLOCK * 13)
+        self._barge = BargeInDetector()
+        self._was_playing = False
+        self.barge_ins = 0
+        self._q: "queue.Queue" = queue.Queue(maxsize=QUEUE_BLOCKS)
         self._preroll: Deque[np.ndarray] = collections.deque(maxlen=max(1, int(PREROLL_S * SAMPLE_RATE / BLOCK)))
         self._stop = threading.Event()
         self._wakeup = threading.Event()
+        if reference is not None:
+            reference.on_push = self._wakeup.set     # playback starting opens the stream for barge-in
         self._thread: Optional[threading.Thread] = None
         self._source = None
         self._source_error = ""
@@ -174,10 +200,10 @@ class AudioEngine:
                 self._wakeup.clear()
                 continue
             try:
-                block = self._q.get(timeout=0.1)
+                block, t = self._q.get(timeout=0.1)
             except queue.Empty:
                 continue
-            self._process(block)
+            self._process(block, t)
         self._close_source()
 
     def _handle_requests(self) -> None:
@@ -200,9 +226,16 @@ class AudioEngine:
                 if t.accepted and self._capture is None:
                     self._begin_capture("barge_in", preroll=True)
 
+    def _playing(self, t: Optional[float] = None) -> bool:
+        return self.reference is not None and self.reference.active(self._clock() if t is None else t)
+
     def _want_open(self) -> bool:
+        if GATE.private:
+            return False
         phase = self.pipeline.phase
-        return not GATE.private and phase in S.MIC_OPEN
+        if phase in S.MIC_OPEN:
+            return True
+        return phase == S.OFF and self._barge_enabled() and self._playing()
 
     def _reconcile(self) -> None:
         if self._capture is not None and self.pipeline.phase not in (S.WAKE, S.CAPTURING):
@@ -212,6 +245,11 @@ class AudioEngine:
             self._open_source()
         elif not want and self._source is not None:
             self._close_source()
+        if want and self._vad is None and self.pipeline.phase == S.OFF and self._barge_enabled():
+            try:
+                self._ensure_vad()                  # open for a reply: ready to record the moment barge-in fires
+            except Exception as e:
+                self.pipeline.send("failed", f"The voice-activity model could not be loaded ({type(e).__name__}).")
         if self.pipeline.phase == S.MONITORING and self._wake is None and self._wake_factory is not None:
             try:
                 self._wake = self._wake_factory()
@@ -242,27 +280,70 @@ class AudioEngine:
                 break
         self._preroll.clear()
 
-    def _enqueue(self, block: np.ndarray) -> None:   # PortAudio's thread
+    def _enqueue(self, block: np.ndarray, t: Optional[float] = None) -> None:   # PortAudio's thread
+        item = (block, time.monotonic() - len(block) / SAMPLE_RATE if t is None else t)
         try:
-            self._q.put_nowait(block)
+            self._q.put_nowait(item)
         except queue.Full:
             try:
                 self._q.get_nowait()
                 self.dropped += 1
-                self._q.put_nowait(block)
+                self._q.put_nowait(item)
             except (queue.Empty, queue.Full):
                 self.dropped += 1
 
     def _source_failed(self, message: str) -> None:
         self.pipeline.send("failed", message)
 
-    def _process(self, block: np.ndarray) -> None:
+    def _cancel_echo(self, block: np.ndarray, t: float) -> np.ndarray:
+        """Remove the speaker's sound from `block` (captured from time `t`); runs barge-in detection on the way."""
+        ref = self.reference.read(t + REF_SLACK_S, len(block))
+        out = np.empty_like(block)
+        listen = self._barge_enabled() and self.pipeline.phase not in S.RECORDING and self._barge.fired_at is None
+        for i in range(0, len(block) - AEC_BLOCK + 1, AEC_BLOCK):
+            e, ey, _ee = self.aec.process(ref[i:i + AEC_BLOCK], block[i:i + AEC_BLOCK])
+            out[i:i + AEC_BLOCK] = e
+            if listen and self.aec.adapted >= AEC_WARM_BLOCKS and self.aec.erle >= AEC_MIN_ERLE \
+                    and self._barge.feed_energy(self.aec.band[1], self.aec.band[0], self.aec.erle_band, AEC_BLOCK / SAMPLE_RATE):
+                self._fire_barge_in()
+                listen = False
+        rest = len(block) % AEC_BLOCK
+        if rest:
+            out[-rest:] = block[-rest:]
+        return out
+
+    def _fire_barge_in(self) -> None:
         t0 = time.perf_counter()
+        self.barge_ins += 1
+        if self._on_barge_in is not None:
+            try:
+                self._on_barge_in()                   # stops the speech now (thread-safe)
+            except Exception:
+                pass
+        self.timing.record("barge_in_stop_ms", (time.perf_counter() - t0) * 1000.0)
+        t = self.pipeline.send("barge_in", "talked over the reply")
+        if t.accepted and self._capture is None:
+            self._begin_capture("barge_in", preroll=True)
+
+    def _process(self, block: np.ndarray, t: Optional[float] = None) -> None:
+        t0 = time.perf_counter()
+        t = time.monotonic() - len(block) / SAMPLE_RATE if t is None else t
         self.blocks += 1
+        playing = self._playing(t)
+        if playing:
+            if not self._was_playing:
+                self.aec.flush()
+            block = self._cancel_echo(block, t)
+            self._was_playing = True
+        elif self._was_playing:                      # the reply ended: ready for the next one (the room is kept)
+            self._was_playing = False
+            self._barge.reset()
         if self._on_level is not None:
             self._on_level(float(np.sqrt(np.mean(np.square(block, dtype=np.float64)))) if len(block) else 0.0)
         phase = self.pipeline.phase
-        if phase == S.MONITORING and self._wake is not None:
+        if phase == S.MONITORING and self._wake is not None and playing:
+            self._preroll.append(block)               # never wake on Prometheus's own voice
+        elif phase == S.MONITORING and self._wake is not None:
             det = self._wake.accept(block)
             if det is not None and not det.ignored:
                 t = self.pipeline.send("wake_detected", det.keyword)
@@ -354,7 +435,7 @@ class ArraySource:
             for i in range(0, len(self.pcm), BLOCK):
                 if self._stop.is_set():
                     return
-                on_block(self.pcm[i:i + BLOCK].copy())
+                on_block(self.pcm[i:i + BLOCK].copy(), self.started_at + i / SAMPLE_RATE / self.speed)
                 due = self.started_at + (i + BLOCK) / SAMPLE_RATE / self.speed
                 delay = due - time.monotonic()
                 if delay > 0:

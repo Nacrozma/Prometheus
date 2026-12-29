@@ -1,6 +1,6 @@
 # Presence privacy
 
-What Presence listens to, keeps, sends and shows. Status: covers what is implemented (Phases A–D). Later phases
+What Presence listens to, keeps, sends and shows. Status: covers what is implemented (Phases A–E). Later phases
 (premium voice, Anthropic, desktop awareness) will add their own sections before they ship.
 
 ## The microphone
@@ -9,18 +9,21 @@ What Presence listens to, keeps, sends and shows. Status: covers what is impleme
 |---|---|---|
 | Wake word off (default), nothing pressed | **Closed** | Nothing is captured. |
 | Talk shortcut or Talk button pressed | Open until you stop speaking (or press again) | Recorded in memory, transcribed on this computer by whisper.cpp, then zeroed. Temporary WAV files are deleted. |
-| Wake word on, waiting | **Open**, listening for "Prometheus" | 100 ms blocks are passed to the local keyword spotter and dropped. At most 0.3 s is held in memory (so the first syllable of a shortcut request is not lost), and up to 5 s can wait in the analysis queue if the computer is busy. Nothing is written to disk or sent. |
+| Wake word on, waiting | **Open**, listening for "Prometheus" | 60 ms blocks are passed to the local keyword spotter and dropped. At most 0.3 s is held in memory (so the first syllable of a shortcut request is not lost), and up to 5 s can wait in the analysis queue if the computer is busy. Nothing is written to disk or sent. |
 | Wake word heard | Open until you stop speaking | Your request is recorded and transcribed as above. |
+| "Interrupt by talking" on (default **off**), Prometheus speaking | **Open while it speaks** (and 0.6 s after) | Each block has Prometheus's own voice cancelled out and is checked for someone talking over it, then dropped. Nothing is kept unless you do talk over it: then your words (with its voice removed) are recorded and transcribed as above. The wake word is not checked while it speaks. |
 | Private mode on | **Closed for everything** | Every recorder (wake word, shortcut, Talk, ORBIT) refuses to open the device. Remembered across restarts. |
 
 You can always see it: the tray tooltip says "listening for “Prometheus”", "listening" or "Private mode:
 microphone off"; Settings → Presence says what the wake word is doing; the Companion's sun shows Listening while
-your request is recorded.
+your request is recorded, and "Stopped speaking. Listening" when you talked over a reply.
 
 ## What is sent where
 
-* Wake-word detection, voice-activity detection and speech recognition run **on this computer**. No audio
-  leaves it.
+* Wake-word detection, voice-activity detection, echo cancellation and speech recognition run **on this
+  computer**. No audio leaves it.
+* To cancel its own voice, Presence keeps a copy of what the speaker played in the last 4 seconds, in memory only
+  (overwritten continuously, never written to disk). It contains Prometheus's synthesised voice, not yours.
 * A transcribed request is a normal message: when it is sent (hands-free or by you), it goes to the model
   provider you chose in Settings → Providers, like anything you type. Review mode keeps it in the box until you
   send it.

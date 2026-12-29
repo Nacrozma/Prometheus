@@ -1,7 +1,7 @@
 """Settings → Presence (docs/redesign/prototypes/presence/source/Settings-Presence.dc.html).
 
-Rows: Private mode, the talk shortcut, the wake word (with its sensitivity and model download) and what happens
-after you speak. Each row writes one desktop setting and says what it does; status lines show what the system
+Rows: Private mode, the talk shortcut, the wake word (with its sensitivity and model download), what happens
+after you speak, and interrupting a reply by talking (barge-in). Each row writes one desktop setting and says what it does; status lines show what the system
 really answered (shortcut registered or taken; models present; listening or why not).
 """
 
@@ -80,6 +80,12 @@ class PresenceSettings(QWidget):
 
         self.submit = self._combo(self.SUBMIT, "presence_submit", "After you speak")
         v.addWidget(SettingRow("After you speak", "Hands-free sends a complete request by itself; anything that sounds cut off or like noise goes into the box instead.", self.submit))
+
+        self.barge = Switch()
+        self.barge.setAccessibleName("Interrupt by talking")
+        self.barge.setChecked(bool(settings.get("presence_barge_in")))
+        self.barge.toggled.connect(lambda on: self._set("presence_barge_in", on))
+        v.addWidget(SettingRow("Interrupt by talking", "While Prometheus speaks, the microphone stays open and its own voice is cancelled out, so talking over it stops the reply and starts listening. It learns your room during the first few seconds it speaks. Try it on your speakers first: loud speakers or an echoing room can stop it by mistake. Headphones work best.", self.barge))
 
         row = QWidget()
         rh = QHBoxLayout(row)
