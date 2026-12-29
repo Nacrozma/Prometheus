@@ -37,6 +37,12 @@ class LocalVoiceThread(QThread):
         self.audio_data: list = []
 
     def start_recording(self) -> bool:
+        from ..services.presence.privacy import GATE
+
+        allowed, reason = GATE.check()
+        if not allowed:
+            self.status_signal.emit(reason)
+            return False
         if self.isRunning():
             self.status_signal.emit("STILL TRANSCRIBING - TRY AGAIN IN A MOMENT")
             return False

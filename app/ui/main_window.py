@@ -432,7 +432,7 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+,"), self, activated=lambda: self.go("Settings"))
         QShortcut(QKeySequence("Ctrl+Q"), self, activated=self.quit)
         QShortcut(QKeySequence("Ctrl+Shift+O"), self, activated=lambda: self.go("ORBIT"))
-        QShortcut(QKeySequence("Ctrl+Shift+Space"), self, activated=self._orbit_talk)
+        QShortcut(QKeySequence("Ctrl+Shift+Space"), self, activated=self._presence_talk)
         self.orbit.immersive_changed.connect(self._immersive)
         QShortcut(QKeySequence("Ctrl+B"), self, activated=lambda: self.nav.set_collapsed(not self.nav.collapsed, notify=True))
         for i, name in enumerate(list(self.pages)[:9]):
@@ -440,6 +440,7 @@ class MainWindow(QMainWindow):
 
         # tray
         self.tray = None
+        self.private_action: Optional[QAction] = None
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray = QSystemTrayIcon(icon, self)
             self.tray.setToolTip(APP_NAME)
@@ -448,6 +449,10 @@ class MainWindow(QMainWindow):
                 a = QAction(text, menu)
                 a.triggered.connect(fn)
                 menu.addAction(a)
+            self.private_action = QAction("Private mode (microphone off)", menu)
+            self.private_action.setCheckable(True)
+            self.private_action.toggled.connect(lambda on: self.presence.set_private(on))
+            menu.addAction(self.private_action)
             menu.addSeparator()
             q = QAction("Quit Prometheus", menu)
             q.triggered.connect(self.quit)
@@ -462,6 +467,7 @@ class MainWindow(QMainWindow):
         self.reminder_timer.timeout.connect(self.check_reminders)
         self.reminder_timer.start(REMINDER_POLL_MS)
 
+        self._setup_presence()
         self._apply_behaviour()
         geo = settings.get("window_geometry")
         if isinstance(geo, list) and len(geo) == 4 and all(isinstance(v, int) for v in geo) and geo[2] >= 800 and geo[3] >= 500:
@@ -669,6 +675,59 @@ class MainWindow(QMainWindow):
                 page.reveal(r["target"])
         elif kind == "activity":
             self.go("Trust & safety")
+
+    # ----- Presence -----
+    def _setup_presence(self) -> None:
+        from .presence_bridge import PresenceBridge
+
+        self.presence = PresenceBridge(self.settings, self)
+        self.presence.talk.connect(self._presence_talk)
+        self.presence.private_changed.connect(self._private_changed)
+        ps = self.settings_page.presence
+        ps.shortcut_requested.connect(lambda combo: self.presence.set_combo(combo))
+        ps.changed.connect(self._presence_setting)
+        self.presence.shortcut_changed.connect(ps.show_status)
+        self._private_changed(self.presence.private())
+        st = self.presence.start_shortcut()
+        if st.conflict:
+            self.notify("Talk shortcut not registered", "warn", st.sentence() + " Settings → Presence.", "Settings")
+
+    def _presence_setting(self, key: str) -> None:
+        if key == "presence_private":
+            self.presence.set_private(bool(self.settings.get("presence_private")))
+        elif key == "presence_hotkey_global":
+            self.presence.start_shortcut()
+
+    def _private_changed(self, on: bool) -> None:
+        if on:                                          # close every microphone that is open right now
+            self.companion.set_listening(False)
+            if getattr(self.orbit, "listening", False):
+                self.orbit._stop_listening()
+        if getattr(self, "private_action", None) is not None and self.private_action.isChecked() != on:
+            self.private_action.blockSignals(True)
+            self.private_action.setChecked(on)
+            self.private_action.blockSignals(False)
+        self.settings_page.presence.show_private(on)
+        self.statusBar().showMessage("Private mode on: the microphone is off." if on else "Private mode off.", 5000)
+
+    def _presence_talk(self) -> None:
+        """The talk shortcut, from any app (system-wide) or in the window: one path. Talks where you are (the
+        Cockpit or ORBIT); elsewhere the Companion's Talk, whose words go into the box for you to check."""
+        if self.presence.private():
+            self.notify("Private mode is on", "info", "The microphone stays off. Turn Private mode off in the tray menu or Settings → Presence.", "Settings")
+            return
+        if not self.isActiveWindow():
+            self.show_and_raise()
+        section = self.current_section()
+        if section in ("Cockpit", "ORBIT"):
+            self._orbit_talk()
+            return
+        if not self.companion.mic_available():
+            self.notify("Voice input is not set up", "warn", "Settings → Voice → Set up voice input. You can type meanwhile.", "Settings")
+            return
+        if section != "Companion":
+            self.go("Companion")
+        self.companion.set_listening(not self.companion.listening())
 
     # ----- ORBIT -----
     def _orbit_talk(self) -> None:
@@ -909,6 +968,8 @@ class MainWindow(QMainWindow):
     def _shutdown(self) -> None:
         self.reminder_timer.stop()
         self._quitting = True
+        if getattr(self, "presence", None) is not None:
+            self.presence.shutdown()                    # releases the system-wide shortcut first
         if getattr(self, "_gesture_cam", None) is not None:
             self._gesture_cam.stop()
             self._gesture_cam = None

@@ -1,0 +1,507 @@
+"""Presence: the voice-pipeline phase machine, the display state and the system-wide shortcut."""
+
+from __future__ import annotations
+
+import ctypes
+import json
+import ctypes.util
+import os
+import shutil
+import subprocess
+import sys
+import textwrap
+import threading
+import time
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from app.services.presence import hotkey as H  # noqa: E402
+from app.services.presence import state as S  # noqa: E402
+
+
+class Clock:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+# ------------------------------------------------------------------------------------------------ phases
+def test_starts_off_or_monitoring():
+    assert S.VoicePipeline().phase == S.OFF
+    assert S.VoicePipeline(wake_enabled=True).phase == S.MONITORING
+
+
+def test_wake_flow_to_transcript_returns_to_monitoring():
+    p = S.VoicePipeline(wake_enabled=True)
+    for ev, after in [("wake_detected", S.WAKE), ("capture_started", S.CAPTURING), ("speech_ended", S.TRANSCRIBING),
+                      ("transcript_ready", S.MONITORING)]:
+        t = p.send(ev)
+        assert t.accepted and t.after == after, ev
+
+
+def test_without_wake_word_the_pipeline_rests_off():
+    p = S.VoicePipeline(wake_enabled=False)
+    assert not p.send("wake_detected").accepted          # no wake word: a detection cannot move it
+    assert p.send("talk_pressed").after == S.CAPTURING
+    assert p.send("talk_pressed").after == S.TRANSCRIBING  # second press ends the turn now
+    assert p.send("transcript_ready").after == S.OFF
+
+
+def test_private_mode_blocks_everything_until_turned_off():
+    p = S.VoicePipeline(wake_enabled=True)
+    p.send("capture_started")
+    assert p.send("private_on").after == S.PRIVATE
+    snap = p.snapshot()
+    assert not snap.mic_open and not snap.recording
+    for ev in ("wake_detected", "talk_pressed", "capture_started", "barge_in", "speech_ended", "wake_enabled", "cancel"):
+        t = p.send(ev)
+        assert not t.accepted and p.phase == S.PRIVATE, ev
+        assert "Private mode" in t.reason
+    assert p.send("private_off").after == S.MONITORING
+
+
+def test_private_off_respects_wake_preference_changed_meanwhile():
+    p = S.VoicePipeline(wake_enabled=True)
+    p.send("private_on")
+    p.set_wake(False)                      # stored while private, not applied
+    assert p.phase == S.PRIVATE
+    assert p.send("private_off").after == S.OFF
+
+
+def test_refused_events_change_nothing_and_are_recorded():
+    p = S.VoicePipeline()
+    t = p.send("speech_ended")
+    assert not t.accepted and t.before == t.after == S.OFF
+    assert p.snapshot(history=5).history[-1].reason
+
+
+def test_unknown_event_is_a_programming_error():
+    with pytest.raises(ValueError):
+        S.VoicePipeline().send("open_the_pod_bay_doors")
+
+
+def test_barge_in_marks_interrupted_until_the_turn_ends():
+    p = S.VoicePipeline(wake_enabled=True)
+    p.send("barge_in")
+    snap = p.snapshot()
+    assert snap.phase == S.CAPTURING and snap.interrupted
+    assert S.display_state("speaking", snap.phase, snap.interrupted) == "interrupted"
+    p.send("speech_ended")
+    assert not p.snapshot().interrupted
+
+
+def test_failure_records_error_and_cancel_recovers():
+    p = S.VoicePipeline(wake_enabled=True)
+    p.send("failed", "Microphone unplugged")
+    snap = p.snapshot()
+    assert snap.phase == S.ERROR and snap.error == "Microphone unplugged"
+    assert p.send("cancel").after == S.MONITORING
+    assert p.snapshot().error == ""
+
+
+def test_timeouts_only_when_overdue():
+    clock = Clock()
+    p = S.VoicePipeline(wake_enabled=True, clock=clock)
+    p.send("wake_detected")
+    clock.t += S.TIMEOUTS[S.WAKE] - 0.1
+    assert p.expire() is None
+    clock.t += 0.2
+    t = p.expire()
+    assert t is not None and t.after == S.MONITORING and t.detail == "timed out"
+    assert p.expire() is None              # monitoring has no time-out
+
+
+def test_latency_is_measured_from_real_events():
+    clock = Clock()
+    p = S.VoicePipeline(wake_enabled=True, clock=clock)
+    for ms in (120, 180, 150):
+        p.send("wake_detected")
+        clock.t += ms / 1000
+        p.send("capture_started")
+        p.send("speech_ended")
+        clock.t += 0.9
+        p.send("transcript_ready")
+    s = p.latency.summary()
+    assert s["wake_to_listening"]["n"] == 3
+    assert s["wake_to_listening"]["median"] == pytest.approx(150, abs=0.01)
+    assert s["speech_end_to_text"]["median"] == pytest.approx(900, abs=0.01)
+
+
+def test_percentile_and_bad_samples():
+    assert S.percentile([], 50) == 0
+    assert S.percentile([1, 2, 3, 4], 50) == 2.5
+    assert S.percentile(list(range(101)), 95) == 95
+    log = S.LatencyLog()
+    log.record("x", -1)
+    log.record("x", float("nan"))
+    assert log.summary() == {}
+
+
+def test_listeners_get_transitions_and_a_broken_one_is_contained():
+    p = S.VoicePipeline(wake_enabled=True)
+    got = []
+    p.subscribe(lambda t: 1 / 0)
+    unsub = p.subscribe(got.append)
+    p.send("wake_detected")
+    unsub()
+    p.send("capture_started")
+    assert [t.event for t in got] == ["wake_detected"]
+
+
+def test_thread_safety_under_concurrent_events():
+    p = S.VoicePipeline(wake_enabled=True)
+    events = ["wake_detected", "capture_started", "speech_ended", "transcript_ready", "barge_in", "cancel",
+              "talk_pressed"]
+
+    def hammer(seed):
+        for i in range(400):
+            p.send(events[(i * seed) % len(events)])
+
+    threads = [threading.Thread(target=hammer, args=(k,)) for k in (1, 3, 5, 7)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert p.phase in S.PHASES
+    # every accepted transition chains from the previous one's end state
+    hist = [t for t in p.snapshot(history=200).history if t.accepted]
+    for a, b in zip(hist, hist[1:]):
+        assert b.before == a.after
+
+
+def test_every_transition_target_is_a_phase():
+    for ev, table in S.TRANSITIONS.items():
+        for src, dst in table.items():
+            assert src in S.PHASES or src == "*", (ev, src)
+            assert dst in S.PHASES or dst == S._IDLE, (ev, dst)
+
+
+# ------------------------------------------------------------------------------------------------ display
+@pytest.mark.parametrize("cockpit, phase, interrupted, approval, expected", [
+    ("idle", S.MONITORING, False, False, "dormant"),
+    ("success", S.OFF, False, False, "dormant"),
+    ("idle", S.WAKE, False, False, "wake"),
+    ("idle", S.CAPTURING, False, False, "listening"),
+    ("speaking", S.CAPTURING, True, False, "interrupted"),
+    ("idle", S.TRANSCRIBING, False, False, "transcribing"),
+    ("thinking", S.MONITORING, False, False, "thinking"),
+    ("working", S.MONITORING, False, False, "working"),
+    ("speaking", S.MONITORING, False, False, "speaking"),
+    ("working", S.CAPTURING, False, True, "approval"),
+    ("approval", S.MONITORING, False, False, "approval"),
+    ("fault", S.MONITORING, False, False, "error"),
+    ("idle", S.ERROR, False, False, "error"),
+    ("thinking", S.ERROR, False, False, "thinking"),      # a voice failure does not hide a running reply
+    ("disconnected", S.OFF, False, False, "offline"),
+    ("thinking", S.PRIVATE, False, True, "private"),      # Private wins: the person asked for it
+])
+def test_display_state(cockpit, phase, interrupted, approval, expected):
+    assert S.display_state(cockpit, phase, interrupted, approval) == expected
+    assert S.describe(expected)["label"]
+
+
+def test_every_cockpit_state_maps():
+    from app.services import cockpit as C
+
+    for key in C.STATES:
+        assert S.display_state(key, S.OFF) in S.DISPLAY
+
+
+def test_microphone_indicator_follows_the_phase_only():
+    assert S.microphone(S.CAPTURING)["dot"] == "recording"
+    assert S.microphone(S.WAKE)["dot"] == "recording"
+    assert S.microphone(S.MONITORING)["dot"] == "monitoring"
+    assert S.microphone(S.PRIVATE)["dot"] == "off"
+    assert S.microphone(S.OFF)["dot"] == "off"
+
+
+# ------------------------------------------------------------------------------------------------ shortcut parsing
+@pytest.mark.parametrize("text, mods, key", [
+    ("Ctrl+Shift+Space", {"ctrl", "shift"}, "Space"),
+    ("control + alt + p", {"ctrl", "alt"}, "P"),
+    ("Win+F13", {"win"}, "F13"),
+    ("Super+Return", {"win"}, "Enter"),
+    ("Ctrl+1", {"ctrl"}, "1"),
+])
+def test_parse(text, mods, key):
+    c = H.parse(text)
+    assert c.modifiers == frozenset(mods) and c.key == key
+
+
+@pytest.mark.parametrize("text", ["", "Space", "Shift+A", "Ctrl+A+B", "Ctrl+F25", "Ctrl+é", "Ctrl+Shift"])
+def test_parse_refuses_with_a_sentence(text):
+    with pytest.raises(ValueError) as e:
+        H.parse(text)
+    assert str(e.value).endswith(".")
+
+
+def test_text_is_canonical():
+    assert H.parse("shift+ctrl+space").text == "Ctrl+Shift+Space"
+
+
+def test_windows_codes():
+    mods, vk = H.windows_codes(H.parse("Ctrl+Shift+Space"))
+    assert mods == 0x0002 | 0x0004 | H.MOD_NOREPEAT and vk == 0x20
+    assert H.windows_codes(H.parse("Alt+F1"))[1] == 0x70
+    assert H.windows_codes(H.parse("Ctrl+K"))[1] == ord("K")
+
+
+def test_x11_codes():
+    assert H.x11_codes(H.parse("Ctrl+Shift+Space")) == ((1 << 2) | 1, "space")
+    assert H.x11_codes(H.parse("Alt+PageUp")) == (1 << 3, "Prior")
+    assert H.x11_codes(H.parse("Win+K")) == (1 << 6, "k")
+
+
+def test_no_backend_reports_honestly():
+    hk = H.GlobalHotkey("Ctrl+Shift+Space", lambda: None, backend="none")
+    st = hk.start()
+    assert not st.active and st.error
+    assert "Prometheus is in front" in H.HotkeyStatus(False, "none", "Ctrl+Shift+Space").sentence()
+
+
+def test_debounce():
+    clock = Clock()
+    hits = []
+    hk = H.GlobalHotkey("Ctrl+Shift+Space", lambda: hits.append(1), backend="none", clock=clock)
+    hk._fire()
+    clock.t += 0.1
+    hk._fire()                         # auto-repeat
+    clock.t += H.DEBOUNCE_S
+    hk._fire()
+    assert len(hits) == 2 and hk.status.presses == 2
+
+
+def test_failing_callback_does_not_break_the_shortcut():
+    hk = H.GlobalHotkey("Ctrl+Shift+Space", lambda: 1 / 0, backend="none")
+    hk._fire()
+    assert hk.status.presses == 1
+
+
+# ------------------------------------------------------------------------------------------------ X11, for real
+_X11_SCRIPT = textwrap.dedent(r"""
+    import ctypes, ctypes.util, sys, threading, time
+    sys.path.insert(0, sys.argv[1])
+    from app.services.presence import hotkey as H
+
+    hits = threading.Event()
+    hk = H.GlobalHotkey("Ctrl+Shift+Space", hits.set)
+    st = hk.start()
+    assert st.backend == "x11" and st.active, st
+
+    # a second client grabbing the same combination is refused: reported as a conflict
+    other = H.GlobalHotkey("Ctrl+Shift+Space", lambda: None)
+    st2 = other.start()
+    assert not st2.active and st2.conflict, st2
+    other.stop()
+
+    # press Ctrl+Shift+Space through XTest, as a keyboard would
+    x = ctypes.CDLL(ctypes.util.find_library("X11"))
+    xt = ctypes.CDLL(ctypes.util.find_library("Xtst"))
+    x.XOpenDisplay.restype = ctypes.c_void_p
+    x.XStringToKeysym.restype = ctypes.c_ulong
+    x.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    xt.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+    x.XFlush.argtypes = [ctypes.c_void_p]
+    d = x.XOpenDisplay(None)
+    codes = [x.XKeysymToKeycode(d, x.XStringToKeysym(s)) for s in (b"Control_L", b"Shift_L", b"space")]
+    t0 = time.perf_counter()
+    for c in codes: xt.XTestFakeKeyEvent(d, c, 1, 0)
+    for c in reversed(codes): xt.XTestFakeKeyEvent(d, c, 0, 0)
+    x.XFlush(d)
+    assert hits.wait(3), "the grabbed shortcut never fired"
+    print("latency_ms", round((time.perf_counter() - t0) * 1000, 2))
+
+    # a plain Space (no modifiers) is not captured
+    hits.clear()
+    xt.XTestFakeKeyEvent(d, codes[2], 1, 0); xt.XTestFakeKeyEvent(d, codes[2], 0, 0); x.XFlush(d)
+    time.sleep(0.6)
+    assert not hits.is_set(), "plain Space was captured"
+    hk.stop()
+    assert not hk.status.active
+
+    # after stop the combination is free again
+    again = H.GlobalHotkey("Ctrl+Shift+Space", lambda: None)
+    assert again.start().active
+    again.stop()
+    print("ok")
+""")
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux") or not shutil.which("xvfb-run")
+                    or not ctypes.util.find_library("Xtst"), reason="needs Linux, xvfb-run and libXtst")
+def test_x11_global_shortcut_grabs_fires_and_detects_conflict(tmp_path):
+    script = tmp_path / "x11_hotkey.py"
+    script.write_text(_X11_SCRIPT)
+    env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY")}
+    out = subprocess.run(["xvfb-run", "-a", sys.executable, "-I", str(script), ROOT], capture_output=True,
+                         text=True, timeout=60, env=env)
+    assert out.returncode == 0 and "ok" in out.stdout, out.stdout + out.stderr
+
+
+# ------------------------------------------------------------------------------------------------ Windows, for real
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows RegisterHotKey")
+def test_windows_global_shortcut_registers_and_detects_conflict():  # pragma: no cover - Windows CI
+    combo = "Ctrl+Alt+Shift+F13"          # unlikely to be owned by anything on a CI machine
+    hits = threading.Event()
+    hk = H.GlobalHotkey(combo, hits.set)
+    st = hk.start()
+    assert st.backend == "windows" and st.active, st
+    other = H.GlobalHotkey(combo, lambda: None)
+    st2 = other.start()
+    assert not st2.active and st2.conflict, st2
+    other.stop()
+    hk.stop()
+    assert not hk.status.active
+    again = H.GlobalHotkey(combo, lambda: None)
+    assert again.start().active       # unregistered on stop: free again
+    again.stop()
+
+
+# ------------------------------------------------------------------------------------------------ the real window
+_WINDOW_SCRIPT = textwrap.dedent(r"""
+    import ctypes, ctypes.util, json, os, sys, time
+    sys.path.insert(0, sys.argv[1])
+    from PyQt6.QtCore import QTimer
+    from PyQt6.QtWidgets import QApplication
+    import app.application as A
+    from app.services.presence.privacy import GATE
+    out = {}
+
+    def check():
+        app = QApplication.instance()
+        win = [w for w in app.topLevelWidgets() if w.__class__.__name__ == "MainWindow"][0]
+        st = win.presence.shortcut
+        out["backend"], out["active"] = st.backend, st.active
+        out["status_text"] = win.settings_page.presence.status.text()
+        comp = win.companion
+        titles = lambda: [n["title"] for n in win.notifications.items]
+
+        # no voice input set up: the shortcut says so instead of failing silently
+        comp.mic.setEnabled(False)
+        win._presence_talk()
+        out["no_voice_told"] = "Voice input is not set up" in titles()
+
+        # a working recorder (stand-in: no microphone in CI): the shortcut opens Talk in the Companion
+        class Rec:
+            started = 0
+            def start_recording(self):
+                self.started += 1
+                return True
+            def stop_recording(self): pass
+            def isRunning(self): return False
+            def wait(self, *_a): return True
+        comp.voice = Rec()
+        comp.mic.setEnabled(True)
+        win.go("Home")
+        win._presence_talk()
+        app.processEvents()
+        out["talk_opened"] = win.current_section() == "Companion" and comp.listening() and comp.voice.started == 1
+        win._presence_talk()
+        out["talk_closed"] = not comp.listening()
+
+        # the system-wide shortcut, pressed through XTest, reaches the same path (X11 only)
+        if st.active and st.backend == "x11":
+            x = ctypes.CDLL(ctypes.util.find_library("X11")); xt = ctypes.CDLL(ctypes.util.find_library("Xtst"))
+            x.XOpenDisplay.restype = ctypes.c_void_p
+            x.XStringToKeysym.restype = ctypes.c_ulong
+            x.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+            xt.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+            x.XFlush.argtypes = [ctypes.c_void_p]
+            d = x.XOpenDisplay(None)
+            codes = [x.XKeysymToKeycode(d, x.XStringToKeysym(s)) for s in (b"Control_L", b"Shift_L", b"space")]
+            before = comp.voice.started
+            for c in codes: xt.XTestFakeKeyEvent(d, c, 1, 0)
+            for c in reversed(codes): xt.XTestFakeKeyEvent(d, c, 0, 0)
+            x.XFlush(d)
+            end = time.monotonic() + 3
+            while time.monotonic() < end and comp.voice.started == before:
+                app.processEvents(); time.sleep(0.02)
+            out["global_press"] = comp.voice.started == before + 1 and comp.listening()
+            comp.set_listening(False)
+
+        # Private mode: every recorder refuses, the shortcut says why, and it is remembered
+        if win.private_action is not None:
+            win.private_action.setChecked(True)
+        else:
+            win.presence.set_private(True)
+        out["gate_private"] = GATE.private and win.settings.get("presence_private")
+        from app.ui.voice_setup import LocalVoiceThread
+        real = LocalVoiceThread(win.core.paths()["data"])
+        out["recorder_refused"] = real.start_recording() is False and not real.isRunning()
+        win._presence_talk()
+        out["private_told"] = "Private mode is on" in titles() and not comp.listening()
+        out["settings_synced"] = win.settings_page.presence.private.isChecked()
+        win.presence.set_private(False)
+        out["gate_open"] = not GATE.private
+
+        # a bad shortcut is refused with a sentence; a good one is stored in canonical form
+        ps = win.settings_page.presence
+        ps.combo.setText("Shift+A"); ps._apply()
+        out["bad_refused"] = "typing" in ps.status.text() and win.settings.get("presence_hotkey") == "Ctrl+Shift+Space"
+        ps.combo.setText("alt+ctrl+p"); ps._apply()
+        out["good_stored"] = win.settings.get("presence_hotkey") == "Ctrl+Alt+P"
+        print("RESULT" + json.dumps(out), flush=True)
+        comp.voice = None
+        win.quit()
+
+    def guarded():
+        try:
+            check()
+        except BaseException:
+            import traceback
+            traceback.print_exc()
+            sys.stdout.flush(); sys.stderr.flush()
+            os._exit(3)
+
+    _orig = QApplication.exec
+    QApplication.exec = lambda self: (QTimer.singleShot(1500, guarded), _orig())[1]
+    sys.exit(A.main(["prometheus"]))
+""")
+
+
+def _run_window(tmp_path, xvfb: bool):
+    script = tmp_path / "window.py"
+    script.write_text(_WINDOW_SCRIPT)
+    env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY", "QT_QPA_PLATFORM")}
+    env.update(PROMETHEUS_HOME=str(tmp_path / "home"), PROMETHEUS_WORKSPACE=str(tmp_path / "ws"))
+    from app.credentials import KNOWN_KEYS
+
+    for k in KNOWN_KEYS:
+        env.pop(k, None)
+    if xvfb:
+        cmd = ["xvfb-run", "-a", "-s", "-screen 0 1440x900x24", sys.executable, str(script), ROOT]
+        env["QT_QPA_PLATFORM"] = "xcb"
+    else:
+        cmd = [sys.executable, str(script), ROOT]
+        env["QT_QPA_PLATFORM"] = "offscreen"
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=240, env=env, cwd=str(tmp_path))
+    line = next((l for l in r.stdout.splitlines() if l.startswith("RESULT")), None)
+    assert line, f"exit {r.returncode}\n{r.stdout[-2000:]}\n{r.stderr[-3000:]}"
+    return json.loads(line[6:])
+
+
+_COMMON = ("no_voice_told", "talk_opened", "talk_closed", "gate_private", "recorder_refused", "private_told",
+           "settings_synced", "gate_open", "bad_refused", "good_stored")
+
+
+def test_window_talk_shortcut_private_mode_and_settings(tmp_path):
+    out = _run_window(tmp_path, xvfb=False)
+    for k in _COMMON:
+        assert out[k], k
+    if sys.platform.startswith("linux"):
+        assert out["backend"] == "none" and not out["active"]      # offscreen: no display to register with
+        assert "Prometheus is in front" in out["status_text"] or "X11" in out["status_text"]
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux") or not shutil.which("xvfb-run")
+                    or not ctypes.util.find_library("Xtst"), reason="needs Linux, xvfb-run and libXtst")
+def test_window_system_wide_shortcut_on_x11(tmp_path):
+    out = _run_window(tmp_path, xvfb=True)
+    assert out["backend"] == "x11" and out["active"], out
+    assert "works from any app" in out["status_text"]
+    assert out["global_press"]
+    for k in _COMMON:
+        assert out[k], k

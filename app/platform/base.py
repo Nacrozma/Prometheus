@@ -38,7 +38,11 @@ class Platform(ABC):
 
     def capabilities(self) -> Dict[str, bool]:
         """What this platform's adapter supports, for honest settings pages."""
-        return {"tray": True, "notifications": True, "launch_at_login": True, "global_shortcut": False}
+        from ..services.presence.hotkey import backend_name
+
+        # the talk shortcut is registered system-wide where a backend exists (Windows, Linux on X11)
+        return {"tray": True, "notifications": True, "launch_at_login": True,
+                "global_shortcut": backend_name()[0] != "none"}
 
     def notes(self) -> list[str]:
         """Plain-language limits of this platform's support."""

@@ -198,6 +198,14 @@ class SettingsPage(Page):
         add('Cockpit', 'cockpit', 'The Cockpit screen, the floating orb, what Interrupt does, and experimental hand gestures.', ck)
         add('Privacy & autonomy', 'shield', 'How much Prometheus may do without asking you.', au)
 
+        # ---- presence ----
+        from ..presence_settings import PresenceSettings
+
+        pr = Card("")
+        self.presence = PresenceSettings(settings)
+        pr.body.addWidget(self.presence)
+        add('Presence', 'mic', 'Talking to Prometheus from anywhere: the talk shortcut and Private mode.', pr)
+
         # ---- voice ----
         vc = Card("")
         import gui_orb as g

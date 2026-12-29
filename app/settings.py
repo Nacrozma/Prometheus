@@ -74,6 +74,11 @@ DEFAULTS: Dict[str, Any] = {
     "cockpit_interrupt_estop": True,
     "cockpit_gestures": False,      # experimental; needs opencv-python and mediapipe, and consent
     "cockpit_gesture_consent": False,
+    #: Presence (docs/PRESENCE_ARCHITECTURE_AUDIT.md): the talk shortcut, registered system-wide when the
+    #: system allows it, and Private mode (microphone closed for every recorder until turned off).
+    "presence_hotkey": "Ctrl+Shift+Space",
+    "presence_hotkey_global": True,
+    "presence_private": False,
 }
 
 TYPES = {k: type(v) for k, v in DEFAULTS.items()}

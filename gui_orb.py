@@ -751,6 +751,14 @@ class WhisperVoiceThread(QThread):
     def start_recording(self) -> bool:
         """False if the previous recording is still being transcribed: start() on a
         running QThread does nothing, so the UI would show REC while recording nothing."""
+        try:   # Private mode (desktop app): the microphone stays off
+            from app.services.presence.privacy import GATE
+            allowed, reason = GATE.check()
+        except ImportError:   # the HUD and terminal run without the desktop package
+            allowed, reason = True, ""
+        if not allowed:
+            self.status_signal.emit(reason)
+            return False
         if not VOICE_INPUT_AVAILABLE:
             self.status_signal.emit("VOICE INPUT UNAVAILABLE - SEE SETTINGS")
             return False
