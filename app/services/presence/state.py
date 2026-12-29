@@ -265,6 +265,7 @@ DISPLAY: Dict[str, Tuple[str, str, str]] = {
     "error": ("SOMETHING FAILED", "Something went wrong", "err"),
     "offline": ("NO PROVIDER", "No model provider is set up", "neutral"),
     "private": ("PRIVATE", "Microphone off", "neutral"),
+    "looking": ("LOOKING", "About to look at your screen (click the caption to cancel)", "warn"),
 }
 #: Cockpit state (app/services/cockpit.py STATES) -> display key
 _FROM_COCKPIT = {"idle": "dormant", "success": "dormant", "listening": "listening", "thinking": "thinking",

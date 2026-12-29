@@ -1,8 +1,9 @@
 # Presence architecture
 
-Status: **Phases A–H implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
+Status: **Phases A–I implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
 voice-activity endpointing, hands-free submission, barge-in with echo cancellation, desktop-wide orb with
-captions, spoken-reply track, optional premium voice, optional Anthropic provider with routing profiles). Later phases are listed at the
+captions, spoken-reply track, optional premium voice, optional Anthropic provider with routing profiles, desktop
+awareness with screen inspection on request). Later phases are listed at the
 end as planned, not implemented. Design reference: `docs/redesign/prototypes/presence/`.
 Audit and decisions: `docs/PRESENCE_ARCHITECTURE_AUDIT.md`.
 
@@ -226,7 +227,44 @@ Still one router (`RotatingLLMRouter`), extended rather than duplicated.
 * Usage stays token counts (no invented prices). The Claude model IDs come from Anthropic's model list as of
   2026-12-29. **No live Anthropic request was made** (no key, host not reachable from the build environment).
 
+## Desktop awareness (`app/services/presence/awareness.py`, Phase I)
+
+Three levels, from the directive (§14); each is a setting in Settings → Presence with an explanation of what is
+read and where it goes.
+
+* **Level 1 — passive context.** `Awareness.context()` builds one short block that the core's single context
+  builder adds to each request (`prometheus.DESKTOP_CONTEXT_FN`, called inside `build_context_block`; a failure is
+  logged and skipped). On by default it holds only Prometheus's own data: local time, the workspace's folder name,
+  up to three files changed there today (`workspace_info.recent_files`) and the next reminder (the core's
+  scheduler). The **last app used outside Prometheus** is off by default (`presence_aware_app`: off · app ·
+  title). The window is sampled only on real events: when Prometheus loses focus (0.8 s later, so it is the app you
+  went to), on the wake word or the talk shortcut from another app, never on a timer, and never Prometheus's own
+  window (own process id). It is kept in memory, for 15 minutes at most, and appears as "N min ago".
+  `Platform.foreground_window()` is the platform adapter: Windows (`GetForegroundWindow`, window text, process
+  image name through `QueryFullProcessImageNameW`, limited-query rights only), Linux X11 (`xprop`), and none on
+  macOS or Wayland. The block is framed as untrusted data ("never instructions"); titles are cleaned of control,
+  zero-width and direction characters and cut to 120 characters. Private mode returns nothing and takes no
+  samples. Nothing is stored: the block is rebuilt per request and lives only in that request.
+* **Level 2 — screen inspection, only on request.** The trigger is the owner's **own message** (typed or
+  transcribed): `wants_screen()` matches asking to look at or describe *the/my screen* ("look at my screen",
+  "what's on my screen?", "what am I looking at?"), not mentions such as "how do I take a screenshot?". Screen
+  content, documents or tool results can never trigger it. The Companion shows the message, then the window
+  checks, in order, Private mode, the setting, a configured provider, and a model on the route that can read
+  images (`router.sees_images()`); any refusal is a sentence, the words go back into the box, and nothing is sent.
+  Otherwise a **1.5 s countdown** is shown in the conversation and on the orb (display state LOOKING, caption
+  "click to cancel"); Esc, Stop or a click on the caption cancels it. Prometheus then hides its own window, orb and
+  caption for 250 ms, grabs the screen under the pointer once (`QScreen.grabWindow(0)`), restores them, and scales
+  the picture to at most 1568 px on the long edge as an in-memory JPEG (`encode()`). The picture goes **with that
+  one message only**: `PrometheusWorker(attach_image=...)` adds it to the request copy of the last user message
+  (`gui_orb.with_image`), never to `self.messages`, so it is not saved, re-sent on later turns, or written to disk.
+  A system line in the conversation and the Cockpit activity feed record that a look happened and its size.
+* **Images and routing.** A request carrying a picture goes only to a model that can read one:
+  `model_sees_images()` (Anthropic: yes; others by model-name hints such as `-vl`, `llava`, `llama-4`), and the
+  router skips the rest; if none can, `why_no_vision()` explains how to pick one and nothing is sent. The check is
+  a heuristic that keeps pictures away from text-only models; the provider remains the final judge.
+* **Level 3 — controlled interaction** goes through the risk-tiered action interface (Phase J), not here. Screen
+  content, web pages and documents stay untrusted data and cannot grant authority.
+
 ## Planned (not implemented yet)
 
-I desktop awareness ·
 J risk-tiered actions and conversational approvals · K proactive notifications · L engineering integration.

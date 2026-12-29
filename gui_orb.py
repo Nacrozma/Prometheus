@@ -1058,6 +1058,20 @@ class BackgroundSpeakerThread(QThread):
 # ==============================================================================
 # PROMETHEUS AGENTIC WORKER — STREAMING + TOOL LOOP + CONFIRMATION GATE
 # ==============================================================================
+def with_image(messages, data_url):
+    """A request copy of `messages` whose last user message also carries `data_url` as an image part."""
+    if not data_url:
+        return messages
+    out = list(messages)
+    for i in range(len(out) - 1, -1, -1):
+        if out[i].get("role") == "user":
+            text = out[i].get("content")
+            parts = text if isinstance(text, list) else [{"type": "text", "text": str(text or "")}]
+            out[i] = {**out[i], "content": list(parts) + [{"type": "image_url", "image_url": {"url": data_url}}]}
+            break
+    return out
+
+
 class PrometheusWorker(QThread):
     state_changed = pyqtSignal(str)
     response_received = pyqtSignal(str)                 # final, conscience-checked full text
@@ -1069,10 +1083,13 @@ class PrometheusWorker(QThread):
 
     _SENTENCE_END_RE = re.compile(r'[.!?]["\')\]]?(?:\s|$)')
 
-    def __init__(self, router, messages, auto_approve: bool = False, fallback_models=None):
+    def __init__(self, router, messages, auto_approve: bool = False, fallback_models=None, attach_image=None):
         super().__init__()
         self.router = router
         self.messages = messages
+        # a picture for this turn only (Presence "look at my screen"): added to the request's copy of the last
+        # user message, never to self.messages, so it is not saved or re-sent later
+        self.attach_image = attach_image
         self.auto_approve = auto_approve
         self.fallback_models = fallback_models if fallback_models is not None else FALLBACK_MODELS
         self._stop_requested = False
@@ -1250,7 +1267,7 @@ class PrometheusWorker(QThread):
                 self._finish_stopped()
                 return
 
-            full_messages = [{"role": "system", "content": active_sys_prompt}] + self.messages
+            full_messages = [{"role": "system", "content": active_sys_prompt}] + with_image(self.messages, self.attach_image)
 
             try:
                 content, tool_calls, finish_reason = self._stream_completion(full_messages, fallbacks)

@@ -262,6 +262,8 @@ class CompanionPage(Page):
     transcribed = pyqtSignal(str)            # a voice transcript was put in the box
     audio_level = pyqtSignal(float)          # the real microphone or playback level, 0..1
     spoken_line = pyqtSignal(str)            # a line queued for speaking (the orb's caption shows it)
+    screen_look_requested = pyqtSignal(str)  # the message asks to look at the screen (the window captures it)
+    stop_requested = pyqtSignal()            # Stop / Esc (also cancels a pending screen look)
 
     def __init__(self, core, settings, conversations=None, parent=None, speech=None):
         super().__init__(core, parent)
@@ -797,13 +799,23 @@ class CompanionPage(Page):
     def busy(self) -> bool:
         return self.worker is not None and self.worker.isRunning()
 
-    def send(self, text: Optional[str] = None) -> None:
+    def send(self, text: Optional[str] = None, image=None, shown: bool = False) -> None:
+        """Send a message. `image` (an awareness.ScreenShot) goes with this request only and is never saved;
+        `shown`: the message is already on screen (it was shown when the look began)."""
         text = (text if isinstance(text, str) else self.input.text()).strip()
         if not text:
             return
         if self.busy():
             self.add("System", "Still working on the previous request. Press Stop (Esc) to cancel it.", T.WARN)
             return
+        if image is None and not text.startswith("/") and self.receivers(self.screen_look_requested) > 0:
+            from ...services.presence.awareness import wants_screen
+
+            if wants_screen(text):
+                self.input.clear()
+                self.add("You", text)
+                self.screen_look_requested.emit(text)    # the window counts down, captures and calls send(text, image)
+                return
         if text.startswith("/"):
             self.input.clear()
             self.add("You", text)
@@ -814,12 +826,21 @@ class CompanionPage(Page):
             self.set_state("OFFLINE")
             return
         self.input.clear()
-        self.add("You", text)
+        if not shown:
+            self.add("You", text)
+        if image is not None:
+            self.add("System", f"Looked at your screen ({image.width}×{image.height}). The picture goes with this message only; it is not saved.", T.TEXT_SECONDARY)
         self.messages.append({"role": "user", "content": text})
         self._save()
-        self.activity.emit("you", f"You asked: {text}")
+        self.activity.emit("you", f"You asked: {text}" + (" (with a picture of the screen)" if image is not None else ""))
         self._by_voice, self._next_by_voice = self._next_by_voice, False
-        self._start()
+        self._start(image.data_url if image is not None else None)
+
+    def look_not_taken(self, text: str, why: str) -> None:
+        """The screen was not looked at (cancelled, blocked or failed): say why and give the words back."""
+        self.add("System", why, T.WARN)
+        if not self.input.text().strip():
+            self.input.setText(text)
 
     def regenerate(self) -> None:
         """Answer the last message again: the reply (and its tool steps) after it are replaced."""
@@ -833,7 +854,7 @@ class CompanionPage(Page):
         self._render_history()
         self._start()
 
-    def _start(self) -> None:
+    def _start(self, attach_image: Optional[str] = None) -> None:
         from ...services.presence import spoken as SP
 
         self.spoke = False
@@ -844,7 +865,8 @@ class CompanionPage(Page):
         self._by_voice = False
         self.last_error = ""
         auto = bool(self.settings.get("auto_approve")) and not self.conv.get("mission")  # never inside a Forge mission
-        w = self.g.PrometheusWorker(self.core.router, self.messages, auto_approve=auto, fallback_models=self.config.get("fallback_models"))
+        w = self.g.PrometheusWorker(self.core.router, self.messages, auto_approve=auto, fallback_models=self.config.get("fallback_models"),
+                                    attach_image=attach_image)
         w.state_changed.connect(self._worker_state)
         w.status_updated.connect(self._status)
         w.tool_executed.connect(self._tool_done)
@@ -1010,6 +1032,7 @@ class CompanionPage(Page):
             self.card = None
 
     def stop(self) -> None:
+        self.stop_requested.emit()
         if self._speech_mine:
             self.tts.stop()
             self._speech_mine = False

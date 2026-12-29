@@ -468,6 +468,7 @@ class MainWindow(QMainWindow):
         self.reminder_timer.start(REMINDER_POLL_MS)
 
         self._setup_presence()
+        self._setup_awareness()
         self._apply_behaviour()
         geo = settings.get("window_geometry")
         if isinstance(geo, list) and len(geo) == 4 and all(isinstance(v, int) for v in geo) and geo[2] >= 800 and geo[3] >= 500:
@@ -705,13 +706,141 @@ class MainWindow(QMainWindow):
         self.presence.mic_changed.connect(self._orb_microphone)
         self.presence.level.connect(lambda lv: self.orb.set_level(lv) if self.presence.pipeline.phase in ("wake", "capturing") else None)
         self.companion.spoken_line.connect(lambda line: self._caption("PROMETHEUS", line, "accent", max(3.0, 0.42 * len(line.split()) + 1.5)))
-        self.orb.caption.clicked.connect(lambda: (self.show_and_raise(), self.go("Companion")))
+        self.orb.caption.clicked.connect(self._caption_clicked)
         self._orb_microphone(self.presence.microphone())
         self._private_changed(self.presence.private(), announce=False)
         st = self.presence.start_shortcut()
         if st.conflict:
             self.notify("Talk shortcut not registered", "warn", st.sentence() + " Settings → Presence.", "Settings")
         self.presence.start_voice()
+
+    # ----- desktop awareness (Presence Phase I) -----
+    def _setup_awareness(self) -> None:
+        from ..services import workspace_info
+        from ..services.presence import privacy
+        from ..services.presence.awareness import Awareness
+
+        def reminders():
+            return list(self.core.p.scheduler_engine.list_jobs() or [])
+
+        def recent(root):
+            return [f["rel"] for f in workspace_info.recent_files(root, days=1, limit=3)]
+
+        self.awareness = Awareness(self.settings, self.platform, privacy.GATE,
+                                   workspace_fn=lambda: self.core.paths().get("workspace", ""), reminders_fn=reminders, recent_fn=recent)
+        self.core.p.DESKTOP_CONTEXT_FN = self.awareness.context     # read by the core's one context builder, per request
+        self._look: Optional[dict] = None
+        self._look_timer = QTimer(self)
+        self._look_timer.setSingleShot(True)
+        self._look_timer.timeout.connect(self._look_capture)
+        self.companion.screen_look_requested.connect(self._look_at_screen)
+        self.companion.stop_requested.connect(lambda: self._look_cancel("Cancelled: Prometheus did not look at your screen."))
+        try:  # the window you switch to is noted a moment after Prometheus loses focus (only if allowed)
+            from PyQt6.QtWidgets import QApplication
+
+            QApplication.instance().applicationStateChanged.connect(
+                lambda st: QTimer.singleShot(800, self.awareness.sample) if st != Qt.ApplicationState.ApplicationActive else None)
+        except Exception:
+            pass
+
+    def _screen_grab(self):
+        """One picture of the screen under the pointer (the primary screen otherwise). Replaced in tests."""
+        from PyQt6.QtGui import QCursor, QGuiApplication
+
+        scr = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        return scr.grabWindow(0)
+
+    def _look_at_screen(self, text: str) -> None:
+        from ..services.presence import privacy
+        from ..services.presence.awareness import LOOK_DELAY_MS
+
+        if self._look is not None:
+            self.companion.look_not_taken(text, "Already about to look at your screen.")
+            return
+        if privacy.GATE.private:
+            self.companion.look_not_taken(text, "Private mode is on, so Prometheus did not look at your screen. Nothing was sent.")
+            return
+        if self.settings.get("presence_screen_look") is False:
+            self.companion.look_not_taken(text, "Looking at your screen is off (Settings → Presence). Nothing was sent.")
+            return
+        router = self.core.router
+        if not getattr(router, "configured", False):
+            self.companion.look_not_taken(text, "No model provider is configured, so nothing was sent.")
+            return
+        if not router.sees_images():
+            self.companion.look_not_taken(text, router.why_no_vision() + " Nothing was sent.")
+            return
+        secs = LOOK_DELAY_MS / 1000
+        self._look = {"text": text, "hid": []}
+        self.companion.add("System", f"Looking at your screen in {secs:g} s. Press Esc or Stop, or click the orb's caption, to cancel.", T.WARN)
+        self._orb_badge_look(True)
+        self._caption("LOOKING", f"Looking at your screen in {secs:g} s — click to cancel.", "warn", 0)
+        self.activity_log_note("presence", "Asked to look at the screen (countdown started)")
+        self._look_timer.start(LOOK_DELAY_MS)
+
+    def activity_log_note(self, kind: str, text: str) -> None:
+        try:
+            self.cockpit.feed.add("system", text)
+        except Exception:
+            pass
+
+    def _orb_badge_look(self, on: bool) -> None:
+        orb = getattr(self, "orb", None)
+        if orb is None:
+            return
+        if on:
+            orb.set_state(self.cockpit.cstate, 0, "looking")
+        else:
+            self._orb_state(self.cockpit.cstate)
+
+    def _look_cancel(self, why: str) -> None:
+        if self._look is None:
+            return
+        self._look_timer.stop()
+        look, self._look = self._look, None
+        self._orb_badge_look(False)
+        if getattr(self, "orb", None) is not None and self.orb.caption.label == "LOOKING":
+            self.orb.caption.clear()
+        self.companion.look_not_taken(look["text"], why)
+
+    def _look_capture(self) -> None:
+        """Hide Prometheus's own windows for a moment so the picture shows your screen, then take it."""
+        if self._look is None:
+            return
+        hid = []
+        for w in (self, getattr(self, "orb", None), getattr(getattr(self, "orb", None), "caption", None)):
+            if w is not None and w.isVisible():
+                w.hide()
+                hid.append(w)
+        self._look["hid"] = hid
+        QTimer.singleShot(250 if hid else 0, self._look_take)
+
+    def _look_take(self) -> None:
+        from ..services.presence.awareness import encode
+
+        look = self._look
+        if look is None:
+            return
+        shot, err = None, ""
+        try:
+            shot = encode(self._screen_grab())
+        except Exception as e:
+            err = f"The screen could not be captured ({type(e).__name__}). Nothing was sent."
+        for w in look["hid"]:
+            w.show()
+        if self in look["hid"]:
+            self.show_and_raise()
+        self._look = None
+        self._orb_badge_look(False)
+        if getattr(self, "orb", None) is not None and self.orb.caption.label == "LOOKING":
+            self.orb.caption.clear()
+        if shot is None:
+            self.companion.look_not_taken(look["text"], err)
+            return
+        self.activity_log_note("presence", f"Looked at the screen ({shot.width}×{shot.height}, sent with one message, not kept)")
+        if self.current_section() != "Companion":
+            self.go("Companion")
+        self.companion.send(look["text"], image=shot, shown=True)
 
     def _presence_setting(self, key: str) -> None:
         if key in ("cockpit_orb", "presence_orb_mode", "presence_orb_size"):
@@ -734,6 +863,8 @@ class MainWindow(QMainWindow):
         """Real pipeline events: the Companion's sun and state line, the tray tooltip, and bringing the window up
         when the wake word is heard from another app."""
         self._presence_phase = t.after                  # the event being handled, not the live phase (it may be ahead)
+        if t.event == "wake_detected" and getattr(self, "awareness", None) is not None and not self.isActiveWindow():
+            self.awareness.sample()                     # the app you were in when you said its name (if allowed)
         self._presence_interrupted = (t.event == "barge_in" and t.accepted) or (self._presence_interrupted and t.after == "capturing")
         self.companion.presence_phase(t.after, interrupted=self._presence_interrupted)
         self._orb_state(self.cockpit.cstate)
@@ -820,6 +951,8 @@ class MainWindow(QMainWindow):
             self.notify("Private mode is on", "info", "The microphone stays off. Turn Private mode off in the tray menu or Settings → Presence.", "Settings")
             return
         if not self.isActiveWindow():
+            if getattr(self, "awareness", None) is not None:
+                self.awareness.sample()                 # the app you pressed the shortcut in (if allowed)
             self.show_and_raise()
         section = self.current_section()
         if section in ("Cockpit", "ORBIT"):
@@ -1106,8 +1239,18 @@ class MainWindow(QMainWindow):
         self._quitting = True
         self.close()
 
+    def _caption_clicked(self) -> None:
+        if getattr(self, "_look", None) is not None:
+            self._look_cancel("Cancelled: Prometheus did not look at your screen.")
+            return
+        self.show_and_raise()
+        self.go("Companion")
+
     def _shutdown(self) -> None:
         self.reminder_timer.stop()
+        aw = getattr(self, "awareness", None)
+        if aw is not None and getattr(self.core.p, "DESKTOP_CONTEXT_FN", None) == aw.context:   # bound methods: ==, not is
+            self.core.p.DESKTOP_CONTEXT_FN = None
         self._quitting = True
         if getattr(self, "presence", None) is not None:
             self.presence.shutdown()                    # releases the system-wide shortcut first

@@ -568,6 +568,50 @@ _WINDOW_SCRIPT = textwrap.dedent(r"""
         out["call_me_clean"] = win.settings.get("presence_call_me") == "Samb"
         ps.orb.setCurrentIndex(ps.orb.findData("off")); app.processEvents()
         out["orb_off"] = not win.orb.isVisible() and not win.settings.get("cockpit_orb") and not win.orb_btn.isChecked()
+
+        # Phase I: desktop awareness and "look at my screen"
+        from PyQt6.QtGui import QColor, QImage
+        ctx = win.core.p.DESKTOP_CONTEXT_FN
+        block = (ctx() or "") if ctx else ""
+        out["aware_context"] = "DESKTOP CONTEXT" in block and "Time here" in block and "untrusted" in block and "Last app" not in block
+        class SeeingRouter:
+            configured = True
+            def sees_images(self): return True
+            def why_no_vision(self, c=None): return "No model on this route can read images."
+        class BlindRouter(SeeingRouter):
+            def sees_images(self): return False
+        real_router = win.core.p.llm_router
+        intercept = lambda t: type(comp).send(comp, t)          # the real Companion.send (comp.send is a stand-in here)
+        shots = []
+        comp.send = lambda text=None, image=None, shown=False: shots.append((text, image))
+        win.core.p.llm_router = BlindRouter()
+        comp.input.clear(); intercept("Prometheus, look at my screen")
+        out["look_blind_refused"] = win._look is None and comp.input.text() == "Prometheus, look at my screen" and not shots
+        win.core.p.llm_router = SeeingRouter()
+        img = QImage(2400, 1200, QImage.Format.Format_RGB32); img.fill(QColor("#336699"))
+        win._screen_grab = lambda: img
+        comp.input.clear(); intercept("what's on my screen?")
+        out["look_countdown"] = win._look is not None and not shots
+        out["look_sent"] = (wait(lambda: bool(shots), 6) and shots[0][0] == "what's on my screen?" and shots[0][1].width == 1568
+                            and shots[0][1].height == 784 and shots[0][1].data_url.startswith("data:image/jpeg;base64,"))
+        out["look_window_back"] = win.isVisible() and win._look is None
+        intercept("look at my screen")
+        comp.stop()
+        wait(lambda: False, 2.2)                                   # past the countdown: nothing may be taken
+        out["look_cancelled"] = win._look is None and comp.input.text() == "look at my screen" and len(shots) == 1
+        comp.input.clear()
+        win.presence.set_private(True); app.processEvents()
+        intercept("look at my screen")
+        out["look_private"] = win._look is None and comp.input.text() == "look at my screen" and len(shots) == 1
+        out["aware_private_none"] = ctx() is None
+        win.presence.set_private(False); app.processEvents(); comp.input.clear()
+        started = []
+        comp._start = lambda attach_image=None: started.append(attach_image)   # no model call
+        intercept("how do I take a screenshot?")
+        out["look_only_when_asked"] = (win._look is None and started == [None] and len(shots) == 1
+                                       and comp.messages[-1] == {"role": "user", "content": "how do I take a screenshot?"})
+        win.core.p.llm_router = real_router
+        out["aware_rows"] = ps.aware_prom.isChecked() and ps.aware_app.currentData() == "off" and ps.screen_look.isChecked()
         print("RESULT" + json.dumps(out), flush=True)
         comp.voice = None
         win.quit()
@@ -612,7 +656,9 @@ _COMMON = ("no_voice_told", "talk_opened", "talk_closed", "gate_private", "recor
            "settings_synced", "gate_open", "bad_refused", "good_stored", "hands_free_sent", "listening_shown",
            "mic_closed_after", "review_box", "noise_dropped", "tap_wired", "barge_in_shown",
            "spoken_brief", "online_not_forced", "hush_after_barge_in", "orb_always", "orb_large", "orb_heard_caption",
-           "orb_listening", "orb_mic_closed", "orb_spoken_caption", "orb_private", "spoken_rows", "call_me_clean", "orb_off")
+           "orb_listening", "orb_mic_closed", "orb_spoken_caption", "orb_private", "spoken_rows", "call_me_clean", "orb_off",
+           "aware_context", "look_blind_refused", "look_countdown", "look_sent", "look_window_back", "look_cancelled",
+           "look_private", "aware_private_none", "look_only_when_asked", "aware_rows")
 
 
 def test_window_talk_shortcut_private_mode_and_settings(tmp_path):

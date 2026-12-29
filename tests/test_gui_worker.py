@@ -101,6 +101,17 @@ class WorkerTests(unittest.TestCase):
         self.assertTrue(rec.spoken)  # sentences were handed to TTS as they streamed
         self.assertEqual(router.calls[0]["fallback_models"], ["x/y"])
 
+    def test_a_screen_picture_goes_with_this_turn_only(self):
+        router = FakeRouter([[chunk(tool_calls=[tc(0, "c1", "get_system_telemetry", "{}")])], [chunk("I see a chart.")]])
+        messages = [{"role": "user", "content": "what's on my screen?"}]
+        w = g.PrometheusWorker(router, messages, auto_approve=True, fallback_models=["x/y"], attach_image="data:image/jpeg;base64,AAAA")
+        w.run()
+        for call in router.calls:                      # every request of the turn carries it (tool loop included)
+            last_user = [m for m in call["messages"] if m.get("role") == "user"][-1]
+            self.assertEqual(last_user["content"][-1], {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAAA"}})
+        self.assertEqual(messages[0], {"role": "user", "content": "what's on my screen?"})   # the saved history never holds it
+        self.assertNotIn("image_url", json.dumps(messages))
+
     def test_tool_round_trip_with_fragmented_arguments(self):
         w, router, msgs, rec = self.make([
             [chunk(tool_calls=[tc(0, "c1", "get_system_telemetry", "{")]),

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 from abc import ABC, abstractmethod
-from typing import Dict
+from typing import Dict, Optional
 
 
 class Platform(ABC):
@@ -43,6 +43,11 @@ class Platform(ABC):
         # the talk shortcut is registered system-wide where a backend exists (Windows, Linux on X11)
         return {"tray": True, "notifications": True, "launch_at_login": True,
                 "global_shortcut": backend_name()[0] != "none"}
+
+    def foreground_window(self) -> Optional[Dict[str, str]]:
+        """The window the person is using now: {"app": program name, "title": window title, "pid": str}, or
+        None where this platform cannot tell (or not without a permission prompt). Read only when asked."""
+        return None
 
     def notes(self) -> list[str]:
         """Plain-language limits of this platform's support."""

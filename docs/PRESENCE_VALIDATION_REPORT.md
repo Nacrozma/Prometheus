@@ -80,6 +80,27 @@ Not measured: how long a real output device keeps playing after the stop (`Sound
 it on real hardware; CI has no speakers), real rooms and loudspeakers, a person's voice, laptop microphones with
 automatic gain or the system's own echo cancellation, headphones.
 
+## Phase I — desktop awareness, screen inspection on request
+
+`tests/test_presence_awareness.py` (25 tests, pass): what counts as asking to look (7 phrasings) and what does not
+(6, including "how do I take a screenshot?"); cleaning of control and direction characters; the default context
+holds only Prometheus data and does not even ask the OS for the window; app and title levels; the 15-minute
+freshness; Prometheus's own window is never sampled; Private mode returns nothing and stops sampling; a hostile
+window title stays inside the framed data block, cleaned and cut; the core's context builder includes the block
+and survives its failure; a picture skips text-only models, is refused with an explanation when none can read it,
+and goes to Claude's tier model with paid on; `encode()` scales to 1568 px and writes nothing to disk; the platform
+adapter answers or says none. `tests/test_gui_worker.py`: the picture rides on every request of that turn (tool
+loop included) and never enters the saved history. Real-window test (`tests/test_presence.py`, offscreen and
+under Xvfb, pass): the context block in the running app; refusal with no seeing model (words back in the box,
+nothing sent); countdown, then the look with Prometheus's window hidden and restored (2400×1200 stand-in grab →
+1568×784 JPEG sent with the message); cancel with Stop (nothing taken after the countdown); Private mode refusal;
+an ordinary message about screenshots is sent normally without a look; the Settings rows. Screenshots:
+`docs/screenshots/presence/settings_awareness.png`, `companion_look_sent.png`.
+
+Not verified: the Windows foreground-window adapter on a real desktop (its ctypes calls run only on Windows CI's
+headless session, where the foreground window may be none), a real screen grab on Windows or multi-monitor
+setups, and any real vision model answering about a picture (no provider reachable from this environment).
+
 ## Phase H — optional Anthropic provider, routing profiles
 
 `tests/test_anthropic_provider.py` (18 tests, pass) with a stand-in SDK client: message/tool translation (tool
@@ -91,6 +112,9 @@ paid→free fallback reported, Manual only where listed, explanations when nothi
 Settings → Models & providers screenshot (`docs/screenshots/presence/settings_routing.png`). **No real Anthropic
 request was made** (no key; host not reachable here); the beta extras and model IDs follow the SDK docs and are
 unverified live.
+
+Windows run 52515494587 (commit 84eab4a, Phase H): build, install, packaged self-test and the Windows test job
+all green.
 
 Windows run 52513045471 (commit ad6f8d9, Phase G): build, install, packaged self-test green; the test job failed
 once — `test_presence` wrote its window script in the system code page (cp1252), and an em dash added in Phase F

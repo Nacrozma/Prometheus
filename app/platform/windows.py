@@ -10,6 +10,44 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_VALUE = "Prometheus"
 
 
+def _foreground_window():
+    """GetForegroundWindow + its title and program (user32/kernel32 via ctypes; no extra permission)."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32, kernel32 = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True)
+    # explicit types: window and process handles are pointer-sized on 64-bit Windows (the int default truncates them)
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+    kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return None
+    n = user32.GetWindowTextLengthW(hwnd)
+    buf = ctypes.create_unicode_buffer(min(n, 1024) + 1)
+    user32.GetWindowTextW(hwnd, buf, len(buf))
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    app = ""
+    h = kernel32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if h:
+        try:
+            size = wintypes.DWORD(1024)
+            path = ctypes.create_unicode_buffer(size.value)
+            if kernel32.QueryFullProcessImageNameW(h, 0, path, ctypes.byref(size)):
+                app = os.path.basename(path.value)
+        finally:
+            kernel32.CloseHandle(h)
+    return {"app": app, "title": buf.value, "pid": str(pid.value)}
+
+
 class WindowsPlatform(Platform):
     name = "windows"
 
@@ -44,3 +82,9 @@ class WindowsPlatform(Platform):
                     winreg.DeleteValue(key, RUN_VALUE)
                 except FileNotFoundError:
                     pass
+
+    def foreground_window(self):
+        try:
+            return _foreground_window()
+        except Exception:
+            return None

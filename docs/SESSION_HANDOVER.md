@@ -502,14 +502,14 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * Next action: the owner's review of
   the Cockpit on a real Windows desktop. No release or version bump without the owner.
 
-## Presence (2026-12-29) — Phases A–H implemented, no version bump, nothing published
+## Presence (2026-12-29) — Phases A–I implemented, no version bump, nothing published
 * The owner's latest message was two pasted master directives (Prometheus and ATLAS "PRESENCE EVOLUTION"),
   approving everything; phases A→L for each, Prometheus first. `PRESENCE_DIRECTION.md` keeps the original direction.
 * Commits: 866c58e (A: audit + prototype), b02fa02 (B: state engine, system-wide shortcut, Private mode; Windows run
   52496253818 green), f23d52f (C–D: wake word, VAD, audio engine, hands-free; Windows run 52502388442 green), a2a6f66 (E:
   barge-in with echo cancellation), ea838b4 (F: orb + captions + spoken-reply track), ad6f8d9 (G: premium voice; Windows
-  run 52513045471: build/install green, one test failed on a cp1252-written script, fixed in H), then H (this
-  commit: Anthropic provider + routing profiles).
+  run 52513045471: build/install green, one test failed on a cp1252-written script, fixed in H), 84eab4a (H: Anthropic
+  provider + routing profiles; Windows run 52515494587 green), then I (this commit: desktop awareness).
 * Key files: `app/services/presence/` (state, hotkey, privacy, models, wake, vad, audio, echo, spoken, transcript,
   diagnostics), `app/ui/orb_window.py` (FloatingOrb + OrbCaption), `MainWindow._orb_state/_caption`,
   `app/ui/presence_bridge.py`, `app/ui/presence_settings.py`, `MainWindow._setup_presence/_presence_talk/_presence_heard`,
@@ -541,8 +541,17 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   because the core edits its system prompt; paid gate `ROUTING["allow_paid"]` (off by default); profiles saved in
   the HUD config (`routing_profile`, `allow_paid_providers`); `anthropic` added to requirements, CI installs and the
   spec. Fixed on the way: `apply_router_settings` KeyError for a provider whose key was added after start-up.
-* Next action: check the Windows run for H. Then Phase I, desktop awareness (directive §14): L1 passive context
-  (active app, window title where permitted, time, current project, reminders, recent work; no continuous
-  screenshots); L2 explicit inspection only on "Prometheus, look at my screen" with a clear indicator, cancel, no
-  retention by default; L3 controlled interaction through the action interface (Phase J). Screen content is
-  untrusted data; privacy settings explain what is read. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.
+* Phase I decisions: one context builder (the core's `build_context_block` calls `DESKTOP_CONTEXT_FN`), framed as
+  untrusted data; Prometheus data on by default, other apps off by default (`presence_aware_app` off/app/title);
+  window sampled only on focus loss / wake / shortcut, never on a timer, never our own pid; the look is triggered
+  only by the owner's own message (`wants_screen`), 1.5 s cancellable countdown, own windows hidden for the grab,
+  picture attached to the request copy only (`gui_orb.with_image`, worker `attach_image`), never in history; the
+  router sends pictures only to image-capable models (`model_sees_images`, heuristic) and explains otherwise.
+  Files: `app/services/presence/awareness.py`, `app/platform/{base,windows,linux}.py` `foreground_window`,
+  `MainWindow._setup_awareness/_look_*`, `Companion.send(image=, shown=)/look_not_taken`, tests
+  `tests/test_presence_awareness.py` + additions in `test_gui_worker.py` and `test_presence.py`.
+* Next action: check the Windows run for I. Then Phase J, risk-tiered actions (directive §15): extend the existing
+  approval gate (no second approval store): LOW/MODERATE/HIGH/CRITICAL tiers, conversational approvals bound to the
+  exact action, expiring, rejecting ambiguous or stale answers, no replay, audited, never blanket authority; P5 arm
+  interlocks stay unbypassable; desktop actions (Level 3) go through it. Then K (proactive), L (engineering), the
+  PRESENCE_SECURITY and PRESENCE_USER_GUIDE docs. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.

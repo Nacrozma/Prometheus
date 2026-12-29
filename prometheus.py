@@ -2347,6 +2347,11 @@ def generate_session_digest(session: Dict[str, Any], overflow: List[Dict[str, st
     return summary if summary else existing_digest
 
 
+# Presence desktop awareness (Phase I): the desktop app sets this to a function returning a short, already-framed
+# block about what the owner is doing (or None). Called once per request; nothing it returns is stored.
+DESKTOP_CONTEXT_FN: Optional[Any] = None
+
+
 def build_context_block(user_input: str, rag_top_k: int = 3) -> str:
     """
     MAJOR UPGRADE: the vector RAG store used to be manual-query-only (via the
@@ -2358,6 +2363,15 @@ def build_context_block(user_input: str, rag_top_k: int = 3) -> str:
     get_memory_context() alone.
     """
     parts = [get_memory_context()]
+
+    if DESKTOP_CONTEXT_FN is not None:
+        try:
+            desk = DESKTOP_CONTEXT_FN()
+        except Exception as e:
+            logger.warning(f"Desktop context failed: {type(e).__name__}")
+            desk = None
+        if desk:
+            parts.append(str(desk)[:2000])
 
     task_state = load_task_state()
     if task_state.get("goal"):
@@ -2994,6 +3008,21 @@ ANTHROPIC_TIERS = {"fast": ("claude-haiku-5-5", "low"), "standard": ("claude-son
 ROUTING: Dict[str, Any] = {"profile": "standard", "allow_paid": False}
 
 
+# Model names that indicate image input. A heuristic used only to keep a picture away from a model that cannot
+# read it; the provider remains the final judge. Anthropic's current models all read images.
+_VISION_HINTS = ("vision", "llava", "-vl", "vl-", "llama-4", "llama4", "gpt-4o", "gpt-4.1", "gpt-5", "gemini", "claude",
+                 "pixtral", "qwen2.5vl", "qwen-vl", "gemma3", "gemma-3", "minicpm-v", "moondream", "mistral-small-3")
+
+
+def model_sees_images(provider: str, model: Optional[str]) -> bool:
+    return provider == "anthropic" or any(h in str(model or "").lower() for h in _VISION_HINTS)
+
+
+def _has_images(messages: List[Dict[str, Any]]) -> bool:
+    return any(isinstance(m.get("content"), list) and any(isinstance(p, dict) and p.get("type") == "image_url" for p in m["content"])
+               for m in messages)
+
+
 def set_routing(profile: str, allow_paid: bool) -> List[str]:
     """Apply a routing profile. Returns notes about anything ignored."""
     notes = []
@@ -3115,6 +3144,19 @@ class RotatingLLMRouter:
             return "Manual routing uses only the providers in your provider priority; add 'anthropic' there to use it."
         return "No LLM provider is currently available."
 
+    def why_no_vision(self, candidates: Optional[List[str]] = None) -> str:
+        cands = candidates if candidates is not None else self._ranked_candidates()
+        now = ", ".join(f"{p} · {self._clients[p].default_model}" for p in cands[:3]) or "none"
+        return ("Looking at the screen needs a model that can read images, and none on the current route can (" + now + "). "
+                "Choose a vision model for a provider in Settings → Models & providers (for example a Llama 4 or Qwen-VL model "
+                "on Groq or OpenRouter, llava on Ollama), or Claude with paid providers on.")
+
+    def sees_images(self) -> bool:
+        """Whether the current route has at least one model that can read a picture."""
+        tier = ANTHROPIC_TIERS.get(ROUTING["profile"]) if ROUTING["allow_paid"] else None
+        return any(model_sees_images(p, tier[0] if p == "anthropic" and tier else self._clients[p].default_model)
+                   for p in self._ranked_candidates())
+
     def routing_status(self) -> Dict[str, Any]:
         profile = ROUTING["profile"]
         tier = ANTHROPIC_TIERS.get(profile) if ROUTING["allow_paid"] else None
@@ -3167,6 +3209,19 @@ class RotatingLLMRouter:
         candidates = self._ranked_candidates()
         if not candidates:
             raise RuntimeError(self.why_no_candidate())
+        tier_now = ANTHROPIC_TIERS.get(ROUTING["profile"]) if ROUTING["allow_paid"] else None
+        if _has_images(messages):
+            # a picture goes only to a model that can read it, never to one that would reject or ignore it
+            def model_for(p: str) -> Optional[str]:
+                if p == candidates[0] and model:
+                    return model
+                return tier_now[0] if p == "anthropic" and tier_now else self._clients[p].default_model
+            seeing = [p for p in candidates if model_sees_images(p, model_for(p))]
+            if not seeing:
+                raise RuntimeError(self.why_no_vision(candidates))
+            if seeing[0] != candidates[0]:
+                model = None
+            candidates = seeing
 
         last_err: Optional[Exception] = None
         first_reason = ""
@@ -3251,6 +3306,9 @@ class _UnconfiguredRouter:
         return {}
 
     last_fallback: Optional[Dict[str, str]] = None
+
+    def sees_images(self) -> bool:
+        return False
 
     def routing_status(self) -> Dict[str, Any]:
         return {"profile": ROUTING["profile"], "allow_paid": ROUTING["allow_paid"], "plan": [], "text": ROUTING_PROFILE_TEXT[ROUTING["profile"]],

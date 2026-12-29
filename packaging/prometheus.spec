@@ -31,7 +31,7 @@ CORE_MODULES = [
     # below); the models themselves are downloaded on demand into the data folder, never bundled
     "app.services.presence", "app.services.presence.state", "app.services.presence.hotkey", "app.services.presence.privacy",
     "app.services.presence.models", "app.services.presence.wake", "app.services.presence.vad", "app.services.presence.audio",
-    "app.services.presence.transcript", "app.services.presence.echo", "app.services.presence.spoken", "app.services.presence.diagnostics", "app.ui.presence_bridge", "app.ui.presence_settings", "sherpa_onnx",
+    "app.services.presence.transcript", "app.services.presence.echo", "app.services.presence.spoken", "app.services.presence.diagnostics", "app.services.presence.awareness", "app.ui.presence_bridge", "app.ui.presence_settings", "sherpa_onnx",
 ]
 
 a = Analysis(  # noqa: F821

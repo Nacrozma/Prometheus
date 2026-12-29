@@ -34,7 +34,7 @@ SIZES = {"small": 72, "default": SIZE, "large": 128}
 DRAG_SLOP = 4
 #: what the orb draws for a Presence display key (presence/state.py DISPLAY): the Cockpit state it looks like
 _LOOKS_LIKE = {"wake": "listening", "listening": "listening", "interrupted": "listening", "transcribing": "thinking",
-               "private": "idle", "dormant": "idle", "error": "fault", "offline": "disconnected"}
+               "private": "idle", "dormant": "idle", "error": "fault", "offline": "disconnected", "looking": "listening"}
 
 
 def orb_size(name: object) -> int:

@@ -29,6 +29,7 @@ class PresenceSettings(QWidget):
     SENSITIVITY = (("low", "Low: fewer false starts"), ("balanced", "Balanced"), ("high", "High: hears you from further away"))
     SUBMIT = (("hands_free", "Send it by itself when it sounds complete"), ("review", "Put it in the box for me to check"))
     SPOKEN = (("voice", "For voice requests"), ("always", "Always"), ("never", "Never: read everything"))
+    AWARE_APP = (("off", "Off"), ("app", "The app's name"), ("title", "The app and its window title"))
     ORB = (("off", "Off"), ("away", "When Prometheus is not in front"), ("always", "Always, over every app"))
     ORB_SIZE = (("small", "Small"), ("default", "Default"), ("large", "Large"))
 
@@ -118,6 +119,20 @@ class PresenceSettings(QWidget):
 
         self.orb_size = self._combo(self.ORB_SIZE, "presence_orb_size", "Orb size")
         v.addWidget(SettingRow("Orb size", "How big the floating orb is on every screen.", self.orb_size))
+
+        # desktop awareness (Phase I)
+        self.aware_prom = Switch()
+        self.aware_prom.setAccessibleName("Know what you are doing in Prometheus")
+        self.aware_prom.setChecked(self.settings.get("presence_aware_prometheus") is not False)
+        self.aware_prom.toggled.connect(lambda on: self._set("presence_aware_prometheus", on))
+        v.addWidget(SettingRow("What you're doing in Prometheus", "Each request includes the time, your workspace's name, up to three files changed there today and your next reminder, so “what was I working on?” has an answer. Read when you ask; sent with the request to your model provider; not stored.", self.aware_prom))
+        self.aware_app = self._combo(self.AWARE_APP, "presence_aware_app", "The app you were using")
+        v.addWidget(SettingRow("The app you were using", "Includes the last app you used outside Prometheus (and, if you choose, its window title, which can contain document names or email subjects). Read only when you switch away, wake Prometheus or send a message — never on a timer. Windows and Linux (X11); not available on macOS or Wayland.", self.aware_app))
+        self.screen_look = Switch()
+        self.screen_look.setAccessibleName("Look at my screen when asked")
+        self.screen_look.setChecked(self.settings.get("presence_screen_look") is not False)
+        self.screen_look.toggled.connect(lambda on: self._set("presence_screen_look", on))
+        v.addWidget(SettingRow("Look at my screen when asked", "Only when your own message says so (“look at my screen”, “what's on my screen?”): a short countdown you can cancel, then one picture of the screen, sent with that message only and not kept. Needs a model that can read images. Private mode blocks it.", self.screen_look))
 
         row = QWidget()
         rh = QHBoxLayout(row)

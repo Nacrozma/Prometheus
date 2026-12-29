@@ -91,6 +91,10 @@ DEFAULTS: Dict[str, Any] = {
     "presence_call_me": "",                 # optional name used in the first spoken acknowledgement of a session
     "presence_orb_mode": "away",            # floating orb: away (only when Prometheus is not in front) | always
     "presence_orb_size": "default",         # small | default | large
+    #: desktop awareness (Phase I): context added to each request, never stored
+    "presence_aware_prometheus": True,      # time, workspace, files changed today, next reminder (Prometheus's own data)
+    "presence_aware_app": "off",            # the last app used outside Prometheus: off | app | title (app + window title)
+    "presence_screen_look": True,           # "look at my screen": one capture, only when your message asks, cancellable
 }
 
 TYPES = {k: type(v) for k, v in DEFAULTS.items()}

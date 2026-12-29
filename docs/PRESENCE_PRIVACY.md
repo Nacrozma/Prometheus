@@ -47,6 +47,20 @@ the microphone but does not hide the orb.
   what any model request carries (system prompt, recalled memory, your messages, tool results) to Anthropic on your
   own account, under its terms and data retention. A transcribed voice request is no different from a typed one.
   The Local profile sends nothing to any online provider.
+* **Desktop context** (Settings → Presence): by default each request carries a short note from Prometheus's own
+  data: the time, your workspace's folder name, up to three files changed there today, and your next reminder. If
+  you turn on "The app you were using", it also carries the last app you used outside Prometheus (and, if you
+  choose, its window title, which can contain document names or email subjects). The app is read only when you
+  switch away from Prometheus, wake it or press the talk shortcut, never on a timer; it is kept in memory for at
+  most 15 minutes and never saved. The note goes to your model provider with the request. Private mode stops all of
+  it.
+* **Looking at your screen** happens only when your own message asks ("look at my screen", "what's on my
+  screen?"), after a 1.5-second countdown you can cancel (Esc, Stop, or the orb's caption). One picture of the
+  screen under your pointer is taken (Prometheus hides itself for that moment), sent with that one message to the
+  provider that answers it, and not kept: it is not written to disk, saved in the conversation, or sent again
+  later. The conversation records that a look happened. It is refused, with nothing sent, in Private mode, with the
+  setting off, or when no model on your route can read images. Anything on your screen is treated as data, never as
+  instructions.
 * The only network use Presence adds is the one-time download of its models (about 18 MB) from the official
   sherpa-onnx releases on github.com, when you turn the wake word on. Nothing about you is sent with it.
 
@@ -58,6 +72,9 @@ the microphone but does not hide the orb.
 * Models in `<data>/presence/models/`. A transcript becomes part of the conversation history only if it is sent,
   exactly like typed text.
 * Latency figures are kept in memory for the session only.
+* Desktop awareness stores nothing: the last app (if you allowed it) is held in memory for 15 minutes; a screen
+  picture exists in memory until the request that carries it is sent. The settings are `presence_aware_prometheus`,
+  `presence_aware_app` and `presence_screen_look`.
 
 ## Turning it off
 
