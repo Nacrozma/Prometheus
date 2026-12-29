@@ -33,6 +33,11 @@ second is held so the start of a request is not lost. Only counts are kept (wake
 in memory, until Atlas restarts. Private mode stops it at once, and the core refuses wake audio while
 Private mode is on. Turning the wake word on or off is recorded in the activity log.
 
+**Voice modes:** Hands-free, Push-to-talk and Review only decide whether a recognised request is sent at once or
+waits in the message box; recognition stays on this computer in every mode. Before recognition, Atlas checks
+the recording for speech in memory; a recording with no speech is dropped without being recognised. Only the
+chosen mode and the fact that it changed are recorded in the activity log, never what was said.
+
 **Web search:** only the search query is sent to Tavily, after your approval (by default).
 
 **Exports and backups** exclude keys. Diagnostics reports contain no message content and are saved only when

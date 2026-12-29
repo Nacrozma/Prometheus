@@ -274,8 +274,16 @@ export function CompanionPage() {
   useEffect(() => {
     if (!voiceDraft || voiceDraft.nonce === handledDraft.current) return;
     handledDraft.current = voiceDraft.nonce;
-    if (useVoice.getState().settings?.auto_send && !running) void onSend(voiceDraft.text);
-    else setComposerDraft(voiceDraft);
+    const v = useVoice.getState();
+    if (voiceDraft.send && !running) {
+      // Hands-free: the reply to what was said is read aloud (when a voice is installed).
+      if (v.mode === "hands_free" && v.status?.tts_ready) v.setAwaitingReply(true);
+      void onSend(voiceDraft.text);
+    } else {
+      setComposerDraft(voiceDraft);
+      if (voiceDraft.doubt) toast.message("Your request waits in the box", { description: `Not sent: ${voiceDraft.doubt}. Check it and press Send.` });
+      else if (voiceDraft.send) toast.message("Your request waits in the box", { description: "Atlas is still answering. Send it when the reply is done." });
+    }
     // Taken: opening this page (or ORBIT) again later must not place or send it a second time.
     useVoice.getState().consumeDraft(voiceDraft.nonce);
     // eslint-disable-next-line react-hooks/exhaustive-deps

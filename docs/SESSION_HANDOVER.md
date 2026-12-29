@@ -578,6 +578,30 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   hardware. Then ATLAS Presence A (audit + prototype) in `atlas/`. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.
   (Done: handover given in chat on 2026-12-29.)
 
+## ATLAS Presence (2026-12-29) — Phase D done (voice modes, automatic sending), no version bump
+
+* Core: `presence::ConversationMode {HandsFree, PushToTalk, Review(default)}` + `acknowledge_wake` in
+  `PresenceSettings`; `Settings::migrate_conversation_mode` (no saved mode: `voice.auto_send` → PushToTalk, else
+  Review); `update_settings` keeps `voice.auto_send = mode.sends_automatically()`, audits `presence.mode_changed`,
+  releases the spotter in PushToTalk; `wake_feed` refuses in PushToTalk, `wake_status.mode/blocked`.
+  `core/src/voice/speech.rs`: `analyse` (20 ms frames, floor = 10th percentile, threshold ×3 clamped 0.008–0.03,
+  runs ≥100 ms, trailing 60 ms) and `doubt`; `voice_transcribe(pcm, rate, after_wake)` skips the recogniser for
+  silence, strips "Atlas" after a wake (`stt::strip_wake_word`, moved from the window), sets `speech_ms`,
+  `doubt`, `wake_word_only` on `Transcript`. Shell: `x-after-wake: 1` header; tray "Voice mode" submenu.
+* Window: `src/features/presence/ConversationModes.tsx` (`MODES`, `chooseMode` one save, `ModePicker`,
+  `ModeMenu` beside the mic); voice store `mode`, `draft {send, doubt}`, `Endpointer` (adaptive, learnMs 300,
+  0.02–0.06); Companion sends `draft.send` (waits + toast when doubtful or a reply is running); Hands-free sets
+  `awaitingReply` and VoiceProvider speaks it; `audio.chime()` on wake; Settings → Voice auto-send switch
+  replaced by a pointer to the modes. Test hooks `__atlasVoice.chimes()/quiet()` (test builds).
+* Verified locally: core lib 172 + voice/presence/wake integration tests; vitest 28 files / 182; typecheck; lint;
+  e2e 31/31 + restart 1/1 (new test #22). Screenshots `17g-voice-modes.png`, `17e` retaken.
+* Phase C CI (674ce58): atlas build ×3 + e2e ×2 green; atlas-voice-engines Windows + Ubuntu green; Windows
+  real wake 8/10, 0 false, p95 8.2 ms (`atlas/docs/presence/wake_real_engine_windows_2026-12-29.json`).
+* Not verified: real voices/rooms for doubt rules and end-of-speech values; tray Voice mode on Windows; whether
+  the tone leaks into recordings through speakers.
+* Next action: ATLAS Presence E — barge-in under 250 ms with echo cancellation (wake/voice activity while
+  speaking → stop playback; measure AEC during playback per audit §8), then F (orb + personality).
+
 ## ATLAS Presence (2026-12-29) — Phase C done (local wake word “ATLAS”), no version bump
 
 * Core: `atlas/core/src/voice/kws.rs` (sherpa-onnx 1.12.40 C API via `libloading` 0.8 from the installed TTS engine's

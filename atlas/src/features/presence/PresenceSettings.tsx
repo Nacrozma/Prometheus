@@ -7,6 +7,7 @@ import { useAtlasQuery } from "@/lib/query";
 import type { PresenceState, Settings } from "@/lib/schemas";
 import { usePresence } from "./PresenceBridge";
 import { WakeSettings } from "./WakeSettings";
+import { chooseMode, currentChoice, ModePicker } from "./ConversationModes";
 
 /** Plain words for each state the core can report. */
 export const PRESENCE_LABEL: Record<PresenceState, string> = {
@@ -67,10 +68,27 @@ export function PresenceSettingsSection({ s, save }: { s: Settings; save: (n: Se
 
   return (
     <div className="mt-6 flex flex-col gap-6" data-presence-settings>
+      <Panel className="px-5 py-4">
+        <p className="text-sm font-medium text-text-1">How you talk to ATLAS</p>
+        <p className="mt-0.5 text-xs text-text-3">
+          Switches at once; also beside the microphone in a conversation and in the tray menu. Whatever the mode, a request
+          that sounds incomplete or garbled is not sent: it waits in the message box and ATLAS says why.
+        </p>
+        <div className="mt-3">
+          <ModePicker value={currentChoice(p)} onChange={(c) => void chooseMode(c)} />
+        </div>
+        {p.mode === "hands_free" && !p.private && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line-1 pt-3">
+            <p className="text-xs text-text-3">Answer “ATLAS” with a short, quiet tone so you know it is listening.</p>
+            <Switch checked={p.acknowledge_wake} label="Acknowledgement tone" onChange={(acknowledge_wake) => void set({ acknowledge_wake })} />
+          </div>
+        )}
+      </Panel>
+
       <Panel className="px-5">
         <Row
           title="Private mode"
-          desc="The microphone is off everywhere — talk button, shortcuts and, later, the wake word — until you turn this off. Typed requests still work. Also in the tray menu. Hiding the orb does not turn the microphone off; this does."
+          desc="The microphone is off everywhere — talk button, shortcuts and the wake word — until you turn this off. Typed requests still work. Also in the tray menu. Hiding the orb does not turn the microphone off; this does."
         >
           <Switch checked={p.private} label="Private mode" onChange={(on) => void setPrivate(on)} />
         </Row>
@@ -148,9 +166,8 @@ export function PresenceSettingsSection({ s, save }: { s: Settings; save: (n: Se
           <Mic className="size-4 text-accent" aria-hidden /> Coming next
         </p>
         <p className="mt-1 text-xs text-text-3">
-          Sending a spoken request without pressing Send (hands-free and review-first modes), talking over ATLAS to
-          interrupt it, and the voice’s style are added in the next Presence phases. Today a spoken request, including one
-          after “ATLAS”, waits in the message box for you to send.
+          Talking over ATLAS to interrupt it, and the voice’s style, are added in the next Presence phases. Speech
+          recognition runs on this computer; it shows the request when you finish speaking, not word by word.
         </p>
       </Panel>
     </div>

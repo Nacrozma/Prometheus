@@ -152,10 +152,13 @@ export const api = {
   },
   voiceStopSpeech: () => call("voice_stop_speech", {}, Void),
   /** Send a 16-bit PCM recording as raw bytes; it is transcribed in memory and discarded. */
-  voiceTranscribe: async (pcm: Int16Array, sampleRate: number) => {
+  /** `afterWake`: the recording followed the wake word, so the core removes a leading "Atlas". */
+  voiceTranscribe: async (pcm: Int16Array, sampleRate: number, afterWake = false) => {
     let raw: unknown;
     try {
-      raw = await invoke("voice_transcribe", new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength), { headers: { "x-sample-rate": String(sampleRate) } });
+      const headers: Record<string, string> = { "x-sample-rate": String(sampleRate) };
+      if (afterWake) headers["x-after-wake"] = "1";
+      raw = await invoke("voice_transcribe", new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength), { headers });
     } catch (e) {
       throw toAtlasError(e);
     }

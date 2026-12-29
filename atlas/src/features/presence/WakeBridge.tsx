@@ -9,6 +9,7 @@ import type { WakeStatus } from "@/lib/schemas";
 import { cn } from "@/lib/format";
 import { useUi } from "@/state/ui";
 import { useVoice } from "@/state/voice";
+import { audio } from "@/features/voice/audioEngine";
 import { wakeMonitor, type MonitorPhase } from "./wakeMonitor";
 
 /** The core's wake-word status, as last read (settings, readiness, counts). */
@@ -68,6 +69,7 @@ export function WakeBridge() {
       // The owner called ATLAS: show the conversation, where the recording and the request appear.
       const ui = useUi.getState();
       if (ui.route !== "companion" && ui.route !== "orbit") ui.navigate("companion");
+      if (useVoice.getState().acknowledgeWake) audio.chime();
       void useVoice.getState().startListening("wake", { preroll: handoff });
       reload();
     };

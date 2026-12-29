@@ -1015,7 +1015,7 @@ test("Presence: Private mode is enforced by the core everywhere, the talk shortc
   const s0 = await invoke("settings_get");
   assert.deepEqual(
     s0.presence,
-    { private: false, talk_shortcut_enabled: false, talk_shortcut: "Ctrl+Shift+Space", wake_word: false, wake_sensitivity: "balanced", wake_cooldown_ms: 2000 },
+    { private: false, talk_shortcut_enabled: false, talk_shortcut: "Ctrl+Shift+Space", wake_word: false, wake_sensitivity: "balanced", wake_cooldown_ms: 2000, mode: "review", acknowledge_wake: true },
     "off by default",
   );
   const p0 = await invoke("presence_status");
@@ -1179,6 +1179,103 @@ test("Presence: the wake word is off until turned on, needs its verified model, 
   const s1 = await invoke("settings_get");
   await invoke("settings_update", { settings: { ...s1, presence: s0.presence } });
   assert.deepEqual((await invoke("settings_get")).presence, s0.presence);
+});
+
+test("Presence: voice modes switch at once; push-to-talk sends when you stop, hands-free sends when you pause and answers aloud, and a doubtful request is never sent unread", async () => {
+  const s0 = await invoke("settings_get");
+  assert.equal(s0.presence.mode, "review", "reviewing before sending is the default");
+  // Replies are not read aloud for typed or reviewed requests in this test, so hearing one proves Hands-free.
+  await invoke("settings_update", { settings: { ...s0, voice: { ...s0.voice, speak_responses: false } } });
+  const chooseFromComposer = async (mode) => {
+    await driver.executeScript("arguments[0].click()", await find(By.css("[data-mode-menu] button[aria-haspopup=menu]")));
+    await driver.executeScript("arguments[0].click()", await find(By.css(`[data-mode-option="${mode}"]`)));
+    await driver.wait(async () => (await invoke("settings_get")).presence.mode === mode, 5000, `mode ${mode} saved`);
+    await find(By.css(`[data-mode-menu="${mode}"]`), 5000);
+  };
+  const mic = async () => driver.executeScript("arguments[0].click()", await find(By.css("[data-mic]")));
+
+  // Push-to-talk, chosen beside the microphone: stopping sends the request at once.
+  await go("2");
+  await driver.actions().keyDown(Key.CONTROL).sendKeys("n").keyUp(Key.CONTROL).perform();
+  await driver.sleep(300);
+  await chooseFromComposer("push_to_talk");
+  assert.equal((await invoke("settings_get")).voice.auto_send, true, "the old flag follows the mode");
+  const echoes = await countText("Echo: What is 6 times 7?");
+  await mic();
+  await find(By.css('[data-mic][data-capture="listening"]'));
+  await driver.sleep(1200);
+  await voice("quiet()"); // the stand-in speaker finishes
+  await driver.sleep(400);
+  await mic();
+  await waitForMore("Echo: What is 6 times 7?", echoes);
+  assert.equal(await composerValue(), "", "sent, not left in the box");
+  await waitIdle();
+
+  // Stopped while the stand-in is still speaking: the core says the recording was cut off, so the
+  // request waits in the box with the reason, even in push-to-talk.
+  const echoes2 = await countText("Echo: What is 6 times 7?");
+  await mic();
+  await find(By.css('[data-mic][data-capture="listening"]'));
+  await driver.sleep(1000);
+  await mic();
+  await driver.wait(async () => (await composerValue()) === "What is 6 times 7?", 15000, "held back for review");
+  await waitText("still speaking");
+  assert.equal(await countText("Echo: What is 6 times 7?"), echoes2, "a doubtful request is not sent");
+  await (await find(By.id("composer"))).sendKeys(Key.chord(Key.CONTROL, "a"), Key.BACK_SPACE);
+  // Push-to-talk keeps the wake word from listening (the core refuses its audio).
+  const st = await invoke("settings_get");
+  await invoke("settings_update", { settings: { ...st, presence: { ...st.presence, wake_word: true } } });
+  const w = await invoke("wake_status");
+  assert.equal(w.active, false);
+  assert.ok(w.blocked.includes("Push-to-talk"), w.blocked);
+
+  // Hands-free, chosen in Settings → Presence: it turns the wake word on.
+  await go(",");
+  await (await find(exactButton("Presence"))).click();
+  await driver.executeScript("arguments[0].click()", await find(By.css('[data-mode-picker] [data-mode="hands_free"]')));
+  await driver.wait(async () => (await invoke("settings_get")).presence.mode === "hands_free", 5000);
+  assert.equal((await invoke("settings_get")).presence.wake_word, true);
+  await find(By.css('[data-mode-picker] [data-mode="hands_free"][aria-checked="true"]'));
+  await driver.wait(() => gone("[data-sonner-toast]"), 12000).catch(() => {});
+  await shot("17g-voice-modes");
+
+  // "ATLAS" and a request: a tone answers, the recording ends by itself, the request is sent, and the
+  // reply is read aloud although "Read replies aloud" is off.
+  await go("2");
+  await driver.actions().keyDown(Key.CONTROL).sendKeys("n").keyUp(Key.CONTROL).perform();
+  await find(By.css('[data-wake-indicator="listening"]'), 10000);
+  const chimes = await voice("chimes()");
+  const echoes3 = await countText("Echo: What is 6 times 7?");
+  await driver.executeScript("window.__atlasWakeTone(true)");
+  await driver.sleep(700);
+  await driver.executeScript("window.__atlasWakeTone(false)");
+  await find(By.css('[data-mic][data-capture="listening"]'), 5000);
+  assert.equal(await voice("chimes()"), chimes + 1, "the wake was acknowledged");
+  await waitForMore("Echo: What is 6 times 7?", echoes3);
+  await driver.wait(async () => (await voice("playback()")) === "speaking", 15000, "the reply is read aloud");
+  assert.equal(await composerValue(), "");
+  await driver.actions().sendKeys(Key.ESCAPE).perform();
+  await driver.wait(async () => (await voice("playback()")) !== "speaking", 5000);
+
+  // Private from the composer's menu, then back to Review: each takes effect at once.
+  await waitIdle();
+  // Private keeps the chosen mode underneath, so leaving it later returns to that mode.
+  await driver.executeScript("arguments[0].click()", await find(By.css("[data-mode-menu] button[aria-haspopup=menu]")));
+  await driver.executeScript("arguments[0].click()", await find(By.css('[data-mode-option="private"]')));
+  await driver.wait(async () => (await invoke("settings_get")).presence.private === true, 5000, "Private on");
+  assert.equal((await invoke("settings_get")).presence.mode, "hands_free");
+  await find(By.css('[data-mode-menu="private"]'), 5000);
+  await find(By.css('[data-mic][data-private="true"]'), 5000);
+  await find(By.css('[data-wake-indicator="waiting"]'), 5000);
+  await driver.executeScript("arguments[0].click()", await find(By.css("[data-mode-menu] button[aria-haspopup=menu]")));
+  await driver.executeScript("arguments[0].click()", await find(By.css('[data-mode-option="review"]')));
+  await driver.wait(async () => {
+    const p = (await invoke("settings_get")).presence;
+    return !p.private && p.mode === "review";
+  }, 5000, "Review, Private off");
+
+  const s1 = await invoke("settings_get");
+  await invoke("settings_update", { settings: { ...s1, presence: s0.presence, voice: s0.voice } });
 });
 
 test("Atlas Forge: explorer, approved edit with revertible snapshot, terminal", async () => {

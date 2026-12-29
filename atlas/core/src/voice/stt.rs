@@ -27,6 +27,31 @@ pub struct Transcript {
     pub audio_ms: u64,
     pub elapsed_ms: u64,
     pub engine: String,
+    /// Time in the recording that sounded like speech (see `speech::analyse`).
+    pub speech_ms: u64,
+    /// Why the text should not be sent unread, when it looks incomplete or wrong.
+    pub doubt: Option<String>,
+    /// After a wake, the recording held only the wake word.
+    pub wake_word_only: bool,
+}
+
+impl Transcript {
+    pub fn new(text: String, audio_ms: u64, elapsed_ms: u64, engine: String) -> Self {
+        Self { text, audio_ms, elapsed_ms, engine, speech_ms: 0, doubt: None, wake_word_only: false }
+    }
+}
+
+/// Remove a leading "Atlas" (and the punctuation after it) from a request that followed a wake.
+pub fn strip_wake_word(text: &str) -> String {
+    let t = text.trim_start();
+    let head: String = t.chars().take(5).collect();
+    if head.eq_ignore_ascii_case("atlas") {
+        let rest = &t[head.len()..];
+        if rest.chars().next().is_none_or(|c| !c.is_alphanumeric()) {
+            return rest.trim_start_matches(|c: char| c.is_whitespace() || ",.!?:;-".contains(c)).trim().to_string();
+        }
+    }
+    t.trim().to_string()
 }
 
 #[async_trait]
@@ -130,12 +155,12 @@ impl SpeechToText for WhisperCli {
         match out.status.as_str() {
             "cancelled" => Err(AtlasError::Cancelled),
             "timed_out" => Err(AtlasError::Timeout("speech recognition took too long and was stopped; a smaller model may help".into())),
-            "succeeded" => Ok(Transcript {
-                text: clean_transcript(&transcript_lines(&out.output)),
-                audio_ms: pcm.duration_ms(),
-                elapsed_ms: started.elapsed().as_millis() as u64,
-                engine: self.model_name.clone(),
-            }),
+            "succeeded" => Ok(Transcript::new(
+                clean_transcript(&transcript_lines(&out.output)),
+                pcm.duration_ms(),
+                started.elapsed().as_millis() as u64,
+                self.model_name.clone(),
+            )),
             _ => Err(AtlasError::Tool(format!("speech recognition failed (exit {:?})", out.exit_code))),
         }
     }
@@ -174,7 +199,7 @@ impl SpeechToText for FixtureStt {
             _ = cancel.cancelled() => return Err(AtlasError::Cancelled),
         }
         let text = if pcm.rms() > 0.005 { self.phrase.clone() } else { String::new() };
-        Ok(Transcript { text, audio_ms: pcm.duration_ms(), elapsed_ms: started.elapsed().as_millis() as u64, engine: self.name().into() })
+        Ok(Transcript::new(text, pcm.duration_ms(), started.elapsed().as_millis() as u64, self.name().into()))
     }
 }
 
@@ -191,6 +216,15 @@ mod tests {
         assert_eq!(whisper_language("--rm"), "auto", "option-like text never becomes a language");
         assert_eq!(whisper_language("x"), "auto");
         assert_eq!(clean_transcript(" [BLANK_AUDIO]  Hello   there (music) "), "Hello there");
+    }
+
+    #[test]
+    fn only_a_leading_wake_word_is_removed() {
+        assert_eq!(strip_wake_word("Atlas, what is 6 times 7?"), "what is 6 times 7?");
+        assert_eq!(strip_wake_word("  ATLAS. Remind me"), "Remind me");
+        assert_eq!(strip_wake_word("Atlas"), "");
+        assert_eq!(strip_wake_word("Atlases are heavy"), "Atlases are heavy");
+        assert_eq!(strip_wake_word("Show me an atlas"), "Show me an atlas");
         assert_eq!(transcript_lines("whisper_init: loading\n What is the time?\nggml_x: y\n"), "What is the time?");
     }
 

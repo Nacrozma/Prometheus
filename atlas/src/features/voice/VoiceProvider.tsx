@@ -17,7 +17,10 @@ export function VoiceProvider() {
   const status = useAtlasQuery("voice-status", api.voiceStatus, ["settings"]);
 
   useEffect(() => {
-    if (settings.data) useVoice.getState().setSettings(settings.data.voice);
+    if (settings.data) {
+      useVoice.getState().setSettings(settings.data.voice);
+      useVoice.getState().setPresence(settings.data.presence);
+    }
   }, [settings.data]);
   useEffect(() => {
     if (status.data) useVoice.getState().setStatus(status.data);
@@ -28,7 +31,9 @@ export function VoiceProvider() {
     const streams = new Map<string, SentenceStream>();
     return onTurnEvent((cid, e) => {
       const v = useVoice.getState();
-      const on = Boolean(v.settings?.enabled && v.settings.speak_responses && v.status?.tts_ready);
+      // Replies are read aloud when the owner asked for it, and in Hands-free for a spoken request.
+      const spoken = v.mode === "hands_free" && v.awaitingReply;
+      const on = Boolean(v.settings?.enabled && (v.settings.speak_responses || spoken) && v.status?.tts_ready);
       if (e.type === "finished") {
         const s = streams.get(cid);
         streams.delete(cid);
@@ -97,6 +102,9 @@ export function VoiceProvider() {
       capturing: () => audio.capturing,
       backend: () => audio.captureBackend,
       micLost: (reason: string) => audio.onCaptureLost?.(reason),
+      chimes: () => audio.chimes,
+      /** The stand-in speaker stops talking (test builds only). */
+      quiet: () => audio.fixtureQuiet(),
     };
   }, [status.data?.fixtures]);
 

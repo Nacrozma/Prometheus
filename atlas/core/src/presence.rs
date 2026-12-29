@@ -28,6 +28,34 @@ const HISTORY: usize = 64;
 /// A wake that was not followed by listening within this time is stale.
 const STALE_WAKE: std::time::Duration = std::time::Duration::from_secs(5);
 
+/// How a spoken request reaches the conversation. Private mode is the fourth choice the owner sees;
+/// it is kept separately (`private`) so leaving it returns to the mode chosen before.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ConversationMode {
+    /// Say "ATLAS" and speak: the recording ends by itself, the request is sent, and the reply is
+    /// read aloud when a voice is installed. Needs the wake word.
+    HandsFree,
+    /// Talk while the microphone is on (button or talk shortcut); stopping it sends the request.
+    /// The wake word does not listen in this mode.
+    PushToTalk,
+    /// The recognised request waits in the message box to be edited and sent. The default, and
+    /// the workflow ATLAS had before modes existed.
+    #[default]
+    Review,
+}
+
+impl ConversationMode {
+    /// Whether a recognised request is sent without pressing Send (when it is not in doubt).
+    pub fn sends_automatically(self) -> bool {
+        self != ConversationMode::Review
+    }
+    /// Whether the wake word may listen in this mode.
+    pub fn allows_wake_word(self) -> bool {
+        self != ConversationMode::PushToTalk
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct PresenceSettings {
@@ -43,6 +71,11 @@ pub struct PresenceSettings {
     pub wake_sensitivity: crate::voice::kws::Sensitivity,
     /// After a wake, further detections within this time are ignored (and counted).
     pub wake_cooldown_ms: u32,
+    /// How spoken requests are sent. Settings written before modes existed are migrated from
+    /// `voice.auto_send` when loaded (see `Settings::load`).
+    pub mode: ConversationMode,
+    /// Answer a wake with a short, quiet tone so the owner knows ATLAS is listening.
+    pub acknowledge_wake: bool,
 }
 
 pub const WAKE_COOLDOWN_RANGE: std::ops::RangeInclusive<u32> = 500..=10_000;
@@ -56,6 +89,8 @@ impl Default for PresenceSettings {
             wake_word: false,
             wake_sensitivity: Default::default(),
             wake_cooldown_ms: 2_000,
+            mode: ConversationMode::Review,
+            acknowledge_wake: true,
         }
     }
 }

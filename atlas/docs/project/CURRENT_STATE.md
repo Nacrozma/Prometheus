@@ -23,8 +23,15 @@ cooldown, ignored-while-speaking, counts and timings; sensitivity presets from a
 ear indicator that turns it off in one click; a tray item; a wake starts a recording that ends by itself and leaves
 the request in the message box. Real engine on Linux: 9/10 synthesised requests, 0 false wakes on 14 other
 sentences, 95th percentile under 10 ms per 100 ms block. Not verified: a real voice and microphone, the Windows
-runtime inside the app, monitoring while the window is hidden, the end-to-end wake latency. Next: Phase D
-(speech-to-text with auto-submit and the conversation modes).
+runtime inside the app, monitoring while the window is hidden, the end-to-end wake latency. Windows CI (real
+engine): 8/10, 0 false wakes, 95th percentile 8.2 ms. **Phase D done:** voice modes Hands-free / Push-to-talk /
+Review before sending (default) / Private, owned by the core (`presence.mode`, audited, migrated from
+`voice.auto_send`), switchable in Settings → Presence, beside the microphone and in the tray; a core speech
+check (`core/src/voice/speech.rs`) skips recognition of silent recordings and marks doubtful transcripts
+(cut off, too little speech, noise phrases, repetition, too many words, garbled), which are never sent unread;
+adaptive end of speech for Hands-free; Hands-free replies read aloud; a quiet tone answers a wake. Not
+verified: real voices and rooms for the doubt rules and end-of-speech values; tray items on Windows. Next:
+Phase E (barge-in under 250 ms, with echo cancellation).
 
 **Next generation (2026-12-13):** baseline audit `docs/NEXT_GENERATION_AUDIT.md`. The owner's transformation programme
 assigned A0 and A1 first. **A0 done:** README status table corrected (PDF and DOCX supported, Excel not; Windows-only

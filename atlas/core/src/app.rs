@@ -243,6 +243,7 @@ impl Atlas {
         }
         new.desktop.shortcut = crate::desktop::parse_summon_shortcut(&new.desktop.shortcut)?;
         new.presence.talk_shortcut = crate::presence::parse_talk_shortcut(&new.presence.talk_shortcut)?;
+        new.voice.auto_send = new.presence.mode.sends_automatically();
         self.schedule_dirty.store(true, std::sync::atomic::Ordering::SeqCst);
         new.save(&self.db)?;
         audit::record(&self.db, "settings.updated", "info", None, None, json!({}));
@@ -261,10 +262,17 @@ impl Atlas {
             }
         }
         // The spotter is released when it may not run, and rebuilt when its sensitivity changes.
-        if !new.presence.wake_word || new.presence.private || current.presence.wake_sensitivity != new.presence.wake_sensitivity {
+        if !new.presence.wake_word
+            || new.presence.private
+            || !new.presence.mode.allows_wake_word()
+            || current.presence.wake_sensitivity != new.presence.wake_sensitivity
+        {
             self.wake.unload();
         }
-        if current.presence.wake_word != new.presence.wake_word {
+        if current.presence.mode != new.presence.mode {
+            audit::record(&self.db, "presence.mode_changed", "info", None, None, json!({ "mode": new.presence.mode }));
+        }
+        if current.presence.wake_word != new.presence.wake_word || current.presence.mode != new.presence.mode {
             notify(&self.bus, Topic::Presence, None);
         }
         if current.presence.private != new.presence.private {

@@ -45,7 +45,7 @@ fn private_mode_is_saved_enforced_audited_and_survives_a_restart() {
     // The recording that was in flight can neither be finished nor recognised.
     assert!(matches!(a.presence_event(&E::ListenEnd), Err(AtlasError::Conflict(_))));
     let rt = tokio::runtime::Runtime::new().unwrap();
-    let r = rt.block_on(a.voice_transcribe(&[0u8; 3200], 16_000));
+    let r = rt.block_on(a.voice_transcribe(&[0u8; 3200], 16_000, false));
     assert!(matches!(r, Err(AtlasError::PermissionDenied(_))), "recognition is refused in Private mode: {r:?}");
 
     let kinds: Vec<String> = audit::recent(&a.db, 50, None).unwrap().into_iter().map(|e| e.kind).collect();

@@ -53,6 +53,13 @@ export class AudioEngine {
   private sinkId = "";
   private wantSink = "";
   private fixtureNodes: AudioScheduledSourceNode[] = [];
+  private fixtureEnv: GainNode[] = [];
+
+  /** Test builds: the stand-in microphone's speaker stops talking now. */
+  fixtureQuiet(): void {
+    const t = this.ctx?.currentTime ?? 0;
+    for (const g of this.fixtureEnv) g.gain.setValueAtTime(0, t);
+  }
   private chunks: Float32Array[] = [];
   private captureTimer: ReturnType<typeof setTimeout> | null = null;
   capturing = false;
@@ -83,6 +90,37 @@ export class AudioEngine {
     }
     if (this.ctx.state === "suspended" && this.state !== "paused") void this.ctx.resume().catch(() => {});
     return this.ctx;
+  }
+
+  /** How many acknowledgement tones were played (diagnostics and tests). */
+  chimes = 0;
+
+  /**
+   * A short, quiet two-note tone: ATLAS heard its name and is listening. Played through the chosen
+   * speakers at the set volume; generated here, no sound file.
+   */
+  chime(): void {
+    try {
+      const ctx = this.context();
+      if (!this.gain) return;
+      const t0 = ctx.currentTime + 0.01;
+      [660, 880].forEach((hz, i) => {
+        const at = t0 + i * 0.09;
+        const osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.value = hz;
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0, at);
+        env.gain.linearRampToValueAtTime(0.08, at + 0.01);
+        env.gain.linearRampToValueAtTime(0, at + 0.08);
+        osc.connect(env).connect(this.gain!);
+        osc.start(at);
+        osc.stop(at + 0.09);
+      });
+      this.chimes++;
+    } catch {
+      // A tone that cannot play changes nothing: the ring and the indicator still show listening.
+    }
   }
 
   /** Whether this web view lets Atlas choose the output device. */
@@ -327,6 +365,7 @@ export class AudioEngine {
         depth.gain.setValueAtTime(0, end);
       }
       this.fixtureNodes = [osc, lfo];
+      this.fixtureEnv = [env, depth];
       this.source = env;
     } else {
       if (!navigator.mediaDevices?.getUserMedia) throw new AtlasError("unavailable", "This window has no microphone access.");
@@ -417,6 +456,7 @@ export class AudioEngine {
       }
     }
     this.fixtureNodes = [];
+    this.fixtureEnv = [];
     for (const t of this.stream?.getTracks() ?? []) {
       t.onended = null;
       t.stop();

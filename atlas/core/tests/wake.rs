@@ -206,3 +206,62 @@ fn wake_settings_are_validated_and_old_settings_files_get_the_defaults() {
     let p: atlas_core::presence::PresenceSettings = serde_json::from_str(r#"{"private":false,"talk_shortcut_enabled":true,"talk_shortcut":"Ctrl+Shift+Space"}"#).unwrap();
     assert!(!p.wake_word && p.wake_cooldown_ms == 2_000 && p.wake_sensitivity == Sensitivity::Balanced);
 }
+
+#[tokio::test]
+async fn push_to_talk_keeps_the_wake_word_from_listening_and_mode_changes_are_recorded() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = atlas(dir.path());
+    a.voice.use_fixtures(true);
+    let server = MockServer::start().await;
+    install(&a, &server, catalog::WAKE_MODEL_ID, tar_bz2(&[("kws/tokens.txt", b"x 0")])).await;
+    if let Some(engine) = catalog::engine(catalog::ArtifactKind::TtsEngine) {
+        install(&a, &server, engine.id, tar_bz2(&[("pkg/lib/blob", b"stand-in engine")])).await;
+    }
+    use atlas_core::presence::ConversationMode;
+    assert_eq!(a.settings().unwrap().presence.mode, ConversationMode::Review, "reviewing is the default");
+    set(&a, |p| {
+        p.wake_word = true;
+        p.mode = ConversationMode::HandsFree;
+    });
+    assert!(a.wake_status().unwrap().active);
+    assert!(a.settings().unwrap().voice.auto_send, "kept in step for older readers");
+    assert_eq!(feed(&a, &tone(880.0, 600)).0, 1);
+    assert!(a.wake_status().unwrap().loaded);
+
+    // Push-to-talk: the wake word is still on, but does not listen, and the core refuses its audio.
+    set(&a, |p| p.mode = ConversationMode::PushToTalk);
+    let st = a.wake_status().unwrap();
+    assert!(st.enabled && !st.active && !st.loaded, "{st:?}");
+    assert!(st.blocked.unwrap().contains("Push-to-talk"));
+    assert!(matches!(a.wake_feed(&tone(880.0, 100), 16_000), Err(AtlasError::PermissionDenied(_))));
+
+    // Review: it listens again; review does not send automatically.
+    set(&a, |p| p.mode = ConversationMode::Review);
+    assert!(a.wake_status().unwrap().active);
+    assert!(!a.settings().unwrap().voice.auto_send);
+    let modes: Vec<String> = atlas_core::audit::recent(&a.db, 100, None)
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.kind == "presence.mode_changed")
+        .map(|e| e.detail["mode"].as_str().unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(modes, ["review", "push_to_talk", "hands_free"], "newest first");
+}
+
+#[test]
+fn settings_from_before_modes_keep_what_they_did() {
+    use atlas_core::presence::ConversationMode;
+    use atlas_core::settings::Settings;
+    let mut sent: Settings = serde_json::from_str(r#"{"voice":{"enabled":true,"auto_send":true}}"#).unwrap();
+    sent.migrate_conversation_mode(r#"{"voice":{"enabled":true,"auto_send":true}}"#);
+    assert_eq!(sent.presence.mode, ConversationMode::PushToTalk, "sending automatically was push-to-talk");
+    let mut reviewed: Settings = serde_json::from_str(r#"{"voice":{"enabled":true}}"#).unwrap();
+    reviewed.migrate_conversation_mode(r#"{"voice":{"enabled":true}}"#);
+    assert_eq!(reviewed.presence.mode, ConversationMode::Review);
+    // A saved mode is never overwritten by the old flag.
+    let raw = r#"{"voice":{"auto_send":true},"presence":{"mode":"hands_free"}}"#;
+    let mut chosen: Settings = serde_json::from_str(raw).unwrap();
+    chosen.migrate_conversation_mode(raw);
+    assert_eq!(chosen.presence.mode, ConversationMode::HandsFree);
+    assert!(chosen.presence.acknowledge_wake, "the acknowledgement tone is on by default");
+}

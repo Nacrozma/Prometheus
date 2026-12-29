@@ -7,6 +7,7 @@ import { modKey } from "./conversation";
 import { audio } from "@/features/voice/audioEngine";
 import { useVoice } from "@/state/voice";
 import { usePresence } from "@/features/presence/PresenceBridge";
+import { chooseMode, ModeMenu } from "@/features/presence/ConversationModes";
 
 export function Composer({
   running,
@@ -44,6 +45,7 @@ export function Composer({
   const capture = useVoice((s) => s.capture);
   const toggleListening = useVoice((s) => s.toggleListening);
   const privateMode = usePresence((p) => Boolean(p.snap?.private));
+  const mode = useVoice((s) => s.mode);
   useEffect(() => {
     if (!draft) return;
     setText((t) => (t.trim() ? `${t.trimEnd()} ${draft.text}` : draft.text));
@@ -104,7 +106,11 @@ export function Composer({
                     ? "Finish speaking (Esc cancels)"
                     : capture === "transcribing"
                       ? "Understanding what you said"
-                      : `Talk to Atlas (${modKey()}+Shift+Space)`
+                      : mode === "hands_free"
+                        ? `Talk to Atlas: it sends when you pause (${modKey()}+Shift+Space)`
+                        : mode === "push_to_talk"
+                          ? `Talk to Atlas: press again to send (${modKey()}+Shift+Space)`
+                          : `Talk to Atlas (${modKey()}+Shift+Space)`
               }
               size="sm"
               variant={capture === "listening" ? "danger" : "ghost"}
@@ -122,6 +128,7 @@ export function Composer({
               {capture === "transcribing" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : privateMode ? <MicOff className="size-4" aria-hidden /> : <Mic className="size-4" aria-hidden />}
             </IconButton>
           )}
+          {voiceOn && <ModeMenu value={privateMode ? "private" : mode} onChange={(c) => void chooseMode(c)} />}
           {capture === "listening" && (
             <span className="ml-1 inline-flex items-center gap-1.5 text-[0.6875rem] text-err" role="status">
               <span className="size-2 rounded-full bg-err anim-pulse" aria-hidden /> Microphone on

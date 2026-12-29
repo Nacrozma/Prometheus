@@ -349,10 +349,10 @@ export function VoiceSettingsSection({ s, save }: { s: Settings; save: (n: Setti
               {testing && <VoiceRing phase="listening" size={40} />}
             </div>
             <p className="text-[0.6875rem] text-text-3">The microphone test shows the level only; nothing is recorded or transcribed.</p>
-            <div className="flex items-center justify-between gap-4">
-              <p className="text-xs text-text-2">Send recognised requests immediately (otherwise they wait in the box so you can edit them)</p>
-              <Switch checked={v.auto_send} label="Send automatically" onChange={(auto_send) => void set({ auto_send })} />
-            </div>
+            <p className="text-xs text-text-2" data-voice-mode-note>
+              Whether a recognised request is sent at once or waits in the box is the voice mode: Settings → Presence, or the
+              menu beside the microphone.
+            </p>
           </div>
         )}
       </Section>

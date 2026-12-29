@@ -97,6 +97,8 @@ pub struct WakeStatus {
     /// The owner turned the wake word on.
     pub enabled: bool,
     pub private: bool,
+    /// The conversation mode; push-to-talk keeps the wake word from listening.
+    pub mode: crate::presence::ConversationMode,
     pub sensitivity: Sensitivity,
     pub cooldown_ms: u32,
     pub model: ArtifactStatus,
@@ -137,6 +139,8 @@ impl Atlas {
             None
         } else if p.private {
             Some("Private mode is on, so the microphone is off.".to_string())
+        } else if !p.mode.allows_wake_word() {
+            Some("Push-to-talk mode: the wake word waits until you choose Hands-free or Review.".to_string())
         } else if !self.voice.wake_supported() {
             Some("The wake word is not available on this platform yet.".to_string())
         } else if !model_ok {
@@ -153,12 +157,13 @@ impl Atlas {
         Ok(WakeStatus {
             enabled: p.wake_word,
             private: p.private,
+            mode: p.mode,
             sensitivity: p.wake_sensitivity,
             cooldown_ms: p.wake_cooldown_ms,
             model,
             engine_ready,
             ready,
-            active: p.wake_word && ready && !p.private,
+            active: p.wake_word && ready && !p.private && p.mode.allows_wake_word(),
             blocked,
             loaded,
             engine,
@@ -180,6 +185,10 @@ impl Atlas {
         if !p.wake_word {
             self.wake.unload();
             return Err(AtlasError::PermissionDenied("the wake word is off".into()));
+        }
+        if !p.mode.allows_wake_word() {
+            self.wake.unload();
+            return Err(AtlasError::PermissionDenied("push-to-talk mode: the wake word does not listen".into()));
         }
         if sample_rate != SAMPLE_RATE {
             return Err(AtlasError::Validation(format!("wake-word audio must be {SAMPLE_RATE} Hz")));

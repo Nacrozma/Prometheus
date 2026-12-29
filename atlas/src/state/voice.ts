@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { audio, type PlaybackState } from "@/features/voice/audioEngine";
 import { splitSentences, toSpeech } from "@/features/voice/speechText";
 import { api, AtlasError } from "@/lib/bridge";
-import type { Settings, TalkSource, VoiceStatus } from "@/lib/schemas";
+import type { ConversationMode, Settings, TalkSource, VoiceStatus } from "@/lib/schemas";
 
 export type VoicePhase = "idle" | "listening" | "transcribing" | "processing" | "speaking" | "paused" | "interrupted" | "error" | "offline";
 
@@ -13,8 +13,17 @@ interface VoiceStore {
   playback: PlaybackState;
   caption: string;
   error: string | null;
-  /** A recognised request for the composer (nonce changes each time). */
-  draft: { text: string; nonce: number } | null;
+  /**
+   * A recognised request (nonce changes each time). `send`: the mode sends it without the owner
+   * pressing Send. `doubt`: the mode would have sent it, but it looked incomplete or wrong, so it
+   * waits in the box, and this says why.
+   */
+  draft: { text: string; nonce: number; send: boolean; doubt: string | null } | null;
+  /** How spoken requests are sent (Settings → Presence). */
+  mode: ConversationMode;
+  /** Answer a wake with a short tone. */
+  acknowledgeWake: boolean;
+  setPresence: (p: Pick<Settings["presence"], "mode" | "acknowledge_wake">) => void;
   /** Atlas is answering a request that was spoken. */
   awaitingReply: boolean;
   interruptedAt: number;
@@ -47,21 +56,50 @@ const refusal = (e: unknown, fallback: string) => (e instanceof AtlasError ? e.m
 const told = (e: Parameters<typeof api.presenceEvent>[0]) => void api.presenceEvent(e).catch(() => undefined);
 
 /**
- * End of speech for a recording started by the wake word (there is no button to release): it stops
- * after a second of quiet once speech was heard, and is cancelled if nothing is said within four
- * seconds (reported to the core as a likely false wake). Loudness is the recording's own RMS level.
+ * End of speech when there is no button to release (after the wake word, and in Hands-free): the
+ * recording stops after a second of quiet once speech was heard, and is cancelled if nothing is said
+ * within four seconds. Loudness is the recording's own RMS level, compared with a threshold learned
+ * from the first 300 ms (three times that background level, between 0.02 and 0.06), so a noisy room
+ * needs louder speech and a quiet one does not. That first moment also covers the acknowledgement tone.
  */
-export const WAKE_ENDPOINT = { speechLevel: 0.02, silenceMs: 1_000, noSpeechMs: 4_000, tickMs: 100 };
+export const WAKE_ENDPOINT = { speechLevel: 0.02, maxSpeechLevel: 0.06, floorFactor: 3, learnMs: 300, silenceMs: 1_000, noSpeechMs: 4_000, tickMs: 100 };
+
+export type EndpointResult = "listening" | "ended" | "no_speech";
+
+/** The end-of-speech decision, fed one loudness reading at a time (pure, so it can be tested). */
+export class Endpointer {
+  private learned: number[] = [];
+  private spoke = 0;
+  private lastLoud = 0;
+  level: number = WAKE_ENDPOINT.speechLevel;
+  constructor(
+    private readonly started: number,
+    private readonly cfg = WAKE_ENDPOINT,
+  ) {}
+  step(rms: number, now: number): EndpointResult {
+    const c = this.cfg;
+    if (now - this.started < c.learnMs) {
+      this.learned.push(rms);
+      const sorted = [...this.learned].sort((a, b) => a - b);
+      const floor = sorted[Math.floor(sorted.length / 2)] ?? 0;
+      this.level = Math.min(c.maxSpeechLevel, Math.max(c.speechLevel, floor * c.floorFactor));
+      return "listening";
+    }
+    if (rms > this.level) {
+      this.spoke ||= now;
+      this.lastLoud = now;
+    }
+    if (!this.spoke && now - this.started > c.noSpeechMs) return "no_speech";
+    if (this.spoke && now - this.lastLoud > c.silenceMs) return "ended";
+    return "listening";
+  }
+}
 let endpointTimer: ReturnType<typeof setInterval> | null = null;
 function stopEndpointing() {
   if (endpointTimer) clearInterval(endpointTimer);
   endpointTimer = null;
 }
 
-/** A request that starts with the wake word itself ("Atlas, …") keeps only the request. */
-export function stripWakeWord(text: string): string {
-  return text.replace(/^\s*atlas\b[\s,.!?:;-]*/i, "").trim();
-}
 
 export const useVoice = create<VoiceStore>((set, get) => {
   audio.subscribe(() => set({ playback: audio.state, caption: audio.caption, interruptedAt: audio.interruptedAt, ...(audio.error ? { error: audio.error } : {}) }));
@@ -81,6 +119,9 @@ export const useVoice = create<VoiceStore>((set, get) => {
     error: null,
     source: null,
     draft: null,
+    mode: "review",
+    acknowledgeWake: true,
+    setPresence: (p) => set({ mode: p.mode, acknowledgeWake: p.acknowledge_wake }),
     awaitingReply: false,
     interruptedAt: 0,
     setStatus: (status) => set({ status }),
@@ -104,27 +145,24 @@ export const useVoice = create<VoiceStore>((set, get) => {
       }
       try {
         const wake = source === "wake";
-        await audio.startCapture({ deviceId: settings.input_device, fixture: status.fixtures, fixtureSpeechMs: wake && status.fixtures ? 1_200 : undefined, preroll: extra.preroll });
+        // No button to release after a wake, nor in Hands-free: the recording ends by itself.
+        const endsItself = wake || get().mode === "hands_free";
+        await audio.startCapture({ deviceId: settings.input_device, fixture: status.fixtures, fixtureSpeechMs: endsItself && status.fixtures ? 1_200 : undefined, preroll: extra.preroll });
         set({ capture: "listening", source });
-        if (wake) {
-          const started = performance.now();
-          let spoke = 0;
-          let lastLoud = 0;
+        if (endsItself) {
+          const ep = new Endpointer(performance.now());
           stopEndpointing();
           endpointTimer = setInterval(() => {
-            if (get().capture !== "listening" || get().source !== "wake") return stopEndpointing();
-            const now = performance.now();
-            if (audio.level() > WAKE_ENDPOINT.speechLevel) {
-              spoke ||= now;
-              lastLoud = now;
-            }
-            if (!spoke && now - started > WAKE_ENDPOINT.noSpeechMs) {
+            if (get().capture !== "listening" || get().source !== source) return stopEndpointing();
+            const r = ep.step(audio.level(), performance.now());
+            if (r === "no_speech") {
               stopEndpointing();
-              void api.wakeOutcome(false).catch(() => undefined);
+              if (wake) void api.wakeOutcome(false).catch(() => undefined);
               get().cancelListening();
-            } else if (spoke && now - lastLoud > WAKE_ENDPOINT.silenceMs) {
+              if (!wake) set({ error: "I didn't hear anything, so I stopped listening." });
+            } else if (r === "ended") {
               stopEndpointing();
-              void api.wakeOutcome(true).catch(() => undefined);
+              if (wake) void api.wakeOutcome(true).catch(() => undefined);
               void get().stopListening();
             }
           }, WAKE_ENDPOINT.tickMs);
@@ -148,7 +186,7 @@ export const useVoice = create<VoiceStore>((set, get) => {
       }
       set({ capture: "transcribing" });
       try {
-        const t = await api.voiceTranscribe(pcm, 16_000);
+        const t = await api.voiceTranscribe(pcm, 16_000, wake);
         pcm.fill(0);
         if (get().capture !== "transcribing") return; // cancelled meanwhile
         // A stale result (cancelled, or Private mode turned on) is refused by the core and never used.
@@ -157,11 +195,13 @@ export const useVoice = create<VoiceStore>((set, get) => {
         } catch {
           return set({ capture: "off" });
         }
-        if (!t.text.trim()) set({ capture: "off", error: "I didn't catch anything. Try again a little closer to the microphone." });
+        // The core removed a leading "Atlas" after a wake and judged whether the text looks complete.
+        const text = t.text.trim();
+        if (t.wake_word_only) set({ capture: "off", error: "I heard “ATLAS” but no request after it." });
+        else if (!text) set({ capture: "off", error: "I didn't catch anything. Try again a little closer to the microphone." });
         else {
-          const text = wake ? stripWakeWord(t.text) : t.text.trim();
-          if (!text) set({ capture: "off", error: "I heard “ATLAS” but no request after it." });
-          else set({ capture: "off", draft: { text, nonce: ++nonce } });
+          const auto = get().mode !== "review";
+          set({ capture: "off", draft: { text, nonce: ++nonce, send: auto && !t.doubt, doubt: auto ? t.doubt : null } });
         }
       } catch (e) {
         pcm.fill(0);

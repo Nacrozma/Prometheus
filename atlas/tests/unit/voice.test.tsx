@@ -78,7 +78,7 @@ class FakeCtx {
 
 const { AudioEngine, resample, toInt16, concat } = await import("@/features/voice/audioEngine");
 const { computeBands, BANDS, STATE_INDEX } = await import("@/features/voice/ringShader");
-const { voicePhase, useVoice, WAKE_ENDPOINT, stripWakeWord } = await import("@/state/voice");
+const { voicePhase, useVoice, WAKE_ENDPOINT, Endpointer } = await import("@/state/voice");
 const { audio } = await import("@/features/voice/audioEngine");
 const { VoiceRing } = await import("@/features/voice/VoiceRing");
 
@@ -210,7 +210,7 @@ describe("push-to-talk store", () => {
   beforeEach(() => {
     transcribe.mockReset();
     presenceEvent.mockReset().mockResolvedValue({});
-    useVoice.setState({ capture: "off", error: null, draft: null });
+    useVoice.setState({ capture: "off", error: null, draft: null, mode: "review" });
   });
 
   it("refuses clearly when voice is off or recognition isn't set up", async () => {
@@ -276,12 +276,13 @@ describe("push-to-talk store", () => {
   });
 
   it("a recording started by the wake word ends itself after a pause and keeps only the request", async () => {
-    Object.assign(WAKE_ENDPOINT, { tickMs: 5, silenceMs: 40, noSpeechMs: 80 });
+    Object.assign(WAKE_ENDPOINT, { tickMs: 5, learnMs: 10, silenceMs: 40, noSpeechMs: 80 });
     wakeOutcome.mockClear();
     useVoice.setState({ settings: { enabled: true, input_device: null, volume: 90, speed: 1 } as never, status: { stt_ready: true, fixtures: true } as never, draft: null });
     let loud = true;
     const level = vi.spyOn(audio, "level").mockImplementation(() => (loud ? 0.2 : 0.001));
-    transcribe.mockResolvedValueOnce({ text: "Atlas, what is on my list today?", audio_ms: 1500, elapsed_ms: 60, engine: "fixture" });
+    // The core removes the leading "Atlas" (told by the after-wake flag) and judges the text.
+    transcribe.mockResolvedValueOnce({ text: "what is on my list today?", audio_ms: 1500, elapsed_ms: 60, engine: "fixture", speech_ms: 1200, doubt: null, wake_word_only: false });
     const preroll = vi.fn(() => [new Float32Array(480)]);
     await useVoice.getState().startListening("wake", { preroll });
     expect(preroll).toHaveBeenCalledOnce(); // the words right after "ATLAS" are part of the recording
@@ -292,7 +293,8 @@ describe("push-to-talk store", () => {
     loud = false;
     await new Promise((r) => setTimeout(r, 120));
     expect(useVoice.getState().capture).toBe("off");
-    expect(useVoice.getState().draft?.text).toBe("what is on my list today?"); // into the composer, not sent
+    expect(useVoice.getState().draft).toMatchObject({ text: "what is on my list today?", send: false }); // Review: into the box
+    expect(transcribe.mock.calls.at(-1)![2]).toBe(true);
     expect(wakeOutcome).toHaveBeenCalledWith(true);
 
     // Nothing said after "ATLAS": the recording is cancelled and reported as a likely false wake.
@@ -314,18 +316,70 @@ describe("push-to-talk store", () => {
   });
 
   it("a draft is taken once: the page that placed it consumes it, a stale nonce changes nothing", () => {
-    useVoice.setState({ draft: { text: "What is 6 times 7?", nonce: 41 } });
+    useVoice.setState({ draft: { text: "What is 6 times 7?", nonce: 41, send: false, doubt: null } });
     useVoice.getState().consumeDraft(40); // an older draft's nonce
     expect(useVoice.getState().draft?.nonce).toBe(41);
     useVoice.getState().consumeDraft(41);
     expect(useVoice.getState().draft).toBeNull();
   });
 
-  it("strips only a leading wake word from a request", () => {
-    expect(stripWakeWord("Atlas, read me the last message.")).toBe("read me the last message.");
-    expect(stripWakeWord("ATLAS what time is it")).toBe("what time is it");
-    expect(stripWakeWord("Show the atlas of Europe")).toBe("Show the atlas of Europe");
-    expect(stripWakeWord("Atlas.")).toBe("");
+  it("the mode decides whether a request is sent, and a doubtful one is never sent unread", async () => {
+    useVoice.setState({ settings: { enabled: true, input_device: null, volume: 90, speed: 1 } as never, status: { stt_ready: true, fixtures: true } as never, draft: null });
+    const ok = { text: "What is 6 times 7?", audio_ms: 1500, elapsed_ms: 60, engine: "fixture", speech_ms: 1200, doubt: null, wake_word_only: false };
+    for (const [mode, send] of [["review", false], ["push_to_talk", true]] as const) {
+      useVoice.setState({ mode });
+      transcribe.mockResolvedValueOnce(ok);
+      await useVoice.getState().startListening("window");
+      await useVoice.getState().stopListening();
+      expect(useVoice.getState().draft).toMatchObject({ text: ok.text, send, doubt: null });
+    }
+    // Push-to-talk, but the core doubts the text: it waits in the box, with the reason.
+    transcribe.mockResolvedValueOnce({ ...ok, text: "Thank you.", doubt: "noise" });
+    await useVoice.getState().startListening("window");
+    await useVoice.getState().stopListening();
+    expect(useVoice.getState().draft).toMatchObject({ text: "Thank you.", send: false, doubt: "noise" });
+    // Only the wake word was heard.
+    transcribe.mockResolvedValueOnce({ ...ok, text: "", wake_word_only: true });
+    await useVoice.getState().startListening("window");
+    await useVoice.getState().stopListening();
+    expect(useVoice.getState().error).toContain("no request after it");
+  });
+
+  it("Hands-free recordings end by themselves even without the wake word", async () => {
+    Object.assign(WAKE_ENDPOINT, { tickMs: 5, learnMs: 10, silenceMs: 40, noSpeechMs: 80 });
+    useVoice.setState({ settings: { enabled: true, input_device: null, volume: 90, speed: 1 } as never, status: { stt_ready: true, fixtures: true } as never, draft: null, mode: "hands_free" });
+    const level = vi.spyOn(audio, "level").mockImplementation(() => 0.001);
+    wakeOutcome.mockClear();
+    await useVoice.getState().startListening("window");
+    await new Promise((r) => setTimeout(r, 160));
+    expect(useVoice.getState().capture).toBe("off");
+    expect(useVoice.getState().error).toContain("didn't hear anything");
+    expect(wakeOutcome).not.toHaveBeenCalled(); // not a wake, so not counted as a false one
+    level.mockRestore();
+  });
+
+  it("the end-of-speech threshold follows the room: louder background needs louder speech", () => {
+    const cfg = { speechLevel: 0.02, maxSpeechLevel: 0.06, floorFactor: 3, learnMs: 300, silenceMs: 1000, noSpeechMs: 4000, tickMs: 100 };
+    const quiet = new Endpointer(0, cfg);
+    for (let t = 0; t < 300; t += 100) quiet.step(0.002, t);
+    expect(quiet.level).toBe(0.02);
+    const noisy = new Endpointer(0, cfg);
+    for (let t = 0; t < 300; t += 100) noisy.step(0.015, t);
+    expect(noisy.level).toBeCloseTo(0.045);
+    // Background at 0.03 is never taken for speech in the noisy room, and it ends with no speech.
+    let r = "listening";
+    for (let t = 300; t <= 4200 && r === "listening"; t += 100) r = noisy.step(0.03, t);
+    expect(r).toBe("no_speech");
+    // Speech then a second of quiet ends it.
+    const talk = new Endpointer(0, cfg);
+    for (let t = 0; t < 300; t += 100) talk.step(0.003, t);
+    expect(talk.step(0.2, 400)).toBe("listening");
+    expect(talk.step(0.003, 1300)).toBe("listening");
+    expect(talk.step(0.003, 1500)).toBe("ended");
+    // Even very loud speech at the start cannot push the threshold above the cap.
+    const loud = new Endpointer(0, cfg);
+    loud.step(0.4, 0);
+    expect(loud.level).toBe(0.06);
   });
 
   it("one key press never starts and immediately stops listening", async () => {

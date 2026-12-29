@@ -296,3 +296,13 @@ click turns it off. Taken by the end-to-end run in the real app (Linux, WebKitWe
 The real detector and a real voice are not in this picture: the end-to-end run uses the test build's stand-in
 microphone and detector. The real detector was checked separately (see `PRESENCE_ARCHITECTURE.md` → Wake word).
 
+## Presence phase D (in progress, not released): voice modes
+
+Settings → Presence, “How you talk to ATLAS”: Hands-free (chosen here, with the acknowledgement tone),
+Push-to-talk, Review before sending, and Private. The same choice is in a menu beside the microphone and in the
+tray. Taken by the end-to-end run in the real app (Linux, WebKitWebDriver), right after Hands-free was chosen:
+
+![Settings → Presence, voice modes](screenshots/17g-voice-modes.png)
+
+`17e-presence-settings.png` was retaken in the same run: the page now starts with the voice modes.
+

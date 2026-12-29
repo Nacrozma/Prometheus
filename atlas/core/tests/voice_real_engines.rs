@@ -102,7 +102,7 @@ async fn real_engines_speak_and_understand_and_report_benchmarks() {
         // The full round trip through the app's transcription entry point (16 kHz, raw bytes).
         let pcm16 = wav::resample(&normal, 16_000);
         let bytes: Vec<u8> = pcm16.samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-        let t = a.voice_transcribe(&bytes, 16_000).await.unwrap();
+        let t = a.voice_transcribe(&bytes, 16_000, false).await.unwrap();
         assert!(!t.text.is_empty());
         report["transcribe_entry_point"] = serde_json::json!({"text": t.text, "elapsed_ms": t.elapsed_ms});
     } else {

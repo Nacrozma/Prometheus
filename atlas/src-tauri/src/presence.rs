@@ -4,7 +4,7 @@
 //! core's Presence state machine (`atlas_core::presence`).
 
 use atlas_core::desktop::{DesktopSettings, Notifier, SystemNotice};
-use atlas_core::presence::PresenceSettings;
+use atlas_core::presence::{ConversationMode, PresenceSettings};
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
@@ -77,6 +77,7 @@ pub struct Presence {
     talk: Mutex<ShortcutState>,
     private_item: Mutex<Option<tauri::menu::CheckMenuItem<tauri::Wry>>>,
     wake_item: Mutex<Option<tauri::menu::CheckMenuItem<tauri::Wry>>>,
+    mode_items: Mutex<Vec<(ConversationMode, tauri::menu::CheckMenuItem<tauri::Wry>)>>,
     tray_visible: Mutex<bool>,
     tray_supported: Mutex<bool>,
     close_to_tray: Mutex<bool>,
@@ -118,15 +119,27 @@ const TRAY_ID: &str = "atlas";
 impl Presence {
     /// Create the tray icon (hidden until the settings say otherwise).
     pub fn build_tray(&self, app: &AppHandle) {
-        use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+        use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
         use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
         let built = (|| -> tauri::Result<()> {
             let open = MenuItem::with_id(app, "open", "Open Atlas", true, None::<&str>)?;
             let talk_item = MenuItem::with_id(app, "talk", "Talk to Atlas", true, None::<&str>)?;
             let private = CheckMenuItem::with_id(app, "private", "Private mode (microphone off)", true, false, None::<&str>)?;
             let wake = CheckMenuItem::with_id(app, "wake", "Listen for “ATLAS”", true, false, None::<&str>)?;
+            let modes = [
+                (ConversationMode::HandsFree, "mode_hands_free", "Hands-free"),
+                (ConversationMode::PushToTalk, "mode_push_to_talk", "Push-to-talk"),
+                (ConversationMode::Review, "mode_review", "Review before sending"),
+            ]
+            .into_iter()
+            .map(|(m, id, label)| CheckMenuItem::with_id(app, id, label, true, m == ConversationMode::Review, None::<&str>).map(|i| (m, i)))
+            .collect::<tauri::Result<Vec<_>>>()?;
+            let mode_menu = Submenu::with_items(app, "Voice mode", true, &[&modes[0].1, &modes[1].1, &modes[2].1])?;
             let quit = MenuItem::with_id(app, "quit", "Quit Atlas", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &talk_item, &wake, &private, &PredefinedMenuItem::separator(app)?, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &talk_item, &mode_menu, &wake, &private, &PredefinedMenuItem::separator(app)?, &quit])?;
+            if let Ok(mut slot) = self.mode_items.lock() {
+                *slot = modes;
+            }
             if let Ok(mut slot) = self.private_item.lock() {
                 *slot = Some(private.clone());
             }
@@ -142,6 +155,9 @@ impl Presence {
                 "talk" => self::talk(app, true),
                 "private" => toggle_private(app),
                 "wake" => toggle_wake(app),
+                "mode_hands_free" => set_mode(app, ConversationMode::HandsFree),
+                "mode_push_to_talk" => set_mode(app, ConversationMode::PushToTalk),
+                "mode_review" => set_mode(app, ConversationMode::Review),
                 "quit" => quit_app(app),
                 _ => {}
             })
@@ -193,6 +209,12 @@ impl Presence {
             let _ = item.set_checked(p.wake_word);
             // While Private mode is on the wake word cannot run, so it cannot be turned on here.
             let _ = item.set_enabled(!p.private || p.wake_word);
+        }
+        if let Ok(items) = self.mode_items.lock() {
+            for (m, item) in items.iter() {
+                // A check item toggles itself when clicked; the saved mode decides what stays ticked.
+                let _ = item.set_checked(*m == p.mode);
+            }
         }
     }
 
@@ -316,6 +338,31 @@ fn toggle_wake(app: &AppHandle) {
         && let Some(p) = app.try_state::<Presence>()
     {
         p.apply(app, &saved.desktop, &saved.presence);
+    }
+}
+
+/// The tray's voice mode items: the same choice as in the window. Choosing a mode leaves Private
+/// mode, and Hands-free turns the wake word on (that is what it means).
+fn set_mode(app: &AppHandle, mode: ConversationMode) {
+    let Some(state) = app.try_state::<crate::AppState>() else { return };
+    let Ok(mut s) = state.atlas.settings() else { return };
+    s.presence.mode = mode;
+    s.presence.private = false;
+    if mode == ConversationMode::HandsFree {
+        s.presence.wake_word = true;
+    }
+    match state.atlas.update_settings(s) {
+        Ok(saved) => {
+            if let Some(p) = app.try_state::<Presence>() {
+                p.apply(app, &saved.desktop, &saved.presence);
+            }
+        }
+        Err(_) => {
+            // Re-tick what is actually saved.
+            if let (Ok(cur), Some(p)) = (state.atlas.settings(), app.try_state::<Presence>()) {
+                p.apply(app, &cur.desktop, &cur.presence);
+            }
+        }
     }
 }
 

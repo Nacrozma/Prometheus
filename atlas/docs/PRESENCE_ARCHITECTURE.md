@@ -1,7 +1,7 @@
 # ATLAS Presence — architecture
 
-Status: **Phases B and C implemented** (state engine, talk shortcut, Private mode; the local wake word
-“ATLAS”). Phases D–L are not implemented;
+Status: **Phases B–D implemented** (state engine, talk shortcut, Private mode; the local wake word
+“ATLAS”; voice modes and automatic sending). Phases E–L are not implemented;
 their plan is in [`PRESENCE_ARCHITECTURE_AUDIT.md`](PRESENCE_ARCHITECTURE_AUDIT.md) §16. Visual direction:
 [`presence/README.md`](presence/README.md).
 
@@ -84,7 +84,7 @@ It also publishes the `presence` change topic, so every view refreshes from the 
 wake word is on, an ear in the side rail (floating top-right when the rail is hidden) shows whether the
 microphone is open for it; one click turns the wake word off and closes the microphone. The tray has a
 “Listen for “ATLAS”” check item. Saying “ATLAS” and a request starts a recording without a click; it ends
-after a second of quiet, and the request waits in the message box (sending by voice alone is phase D).
+after a second of quiet; what happens to the request then depends on the voice mode (next section).
 
 **Detection.** The sherpa-onnx keyword spotter (`sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01`,
 int8, Apache-2.0), with “ATLAS” written as the model's own BPE tokens (`▁AT LA S`, checked against
@@ -158,6 +158,63 @@ dominates for 300 ms as the keyword; the stand-in microphone is silent until the
 (`window.__atlasWakeTone`, defined only when the core reports stand-in engines). The model must still be
 installed through the verified download path (from a local test server).
 
+## Voice modes and automatic sending (phase D)
+
+**What the owner sees.** Settings → Presence starts with “How you talk to ATLAS”, four choices that apply at
+once; the same choice is in a small menu beside the microphone in every conversation, and under “Voice mode”
+in the tray (Private mode stays its own tray item).
+
+| Mode | Starts | Ends | Then |
+|---|---|---|---|
+| Hands-free | “ATLAS” (or the microphone / talk shortcut) | by itself after a second of quiet | sent; the reply is read aloud when a voice is installed, even if “Read replies aloud” is off |
+| Push-to-talk | the microphone or the talk shortcut; the wake word does not listen | pressing again | sent |
+| Review before sending (default) | the microphone, the talk shortcut, or “ATLAS” if the wake word is on | pressing again (by itself after “ATLAS”) | waits in the message box, as before modes existed |
+| Private | — | — | the microphone is off everywhere (Private mode) |
+
+**Who decides.** The mode is a setting the core owns (`presence.mode`, saved, validated, audited as
+`presence.mode_changed`). Private is kept separately (`presence.private`), so leaving Private returns to the
+mode chosen before it. Choosing Hands-free turns the wake word on (that is what the mode means; the change is
+audited like any wake-word change). In Push-to-talk the core refuses wake-word audio and releases the spotter,
+whatever the window sends. Settings written before modes existed are migrated once when loaded: one that
+sent automatically (`voice.auto_send`) becomes Push-to-talk, which is what it did; every other one keeps
+reviewing. `voice.auto_send` is kept equal to “the mode sends automatically” so an older ATLAS reading the
+same settings behaves alike; Settings → Voice now points to the modes instead of having its own switch.
+
+**Never sending an incomplete or corrupted transcript.** The core checks every recording before and after
+recognition (`core/src/voice/speech.rs`):
+
+* *Before:* a voice-activity check on 20 ms frames. The speech threshold is three times the background
+  level (its 10th percentile), kept between 0.008 and 0.03 RMS so a recording that is speech from start to end
+  still counts. Runs shorter than 100 ms (clicks) are not speech. A recording with no speech is **not given to
+  the recogniser** (Whisper invents “Thank you.” from silence) and the window says it heard nothing.
+* *After:* after a wake, a leading “Atlas” is removed by the core (it was in the window in phase C). Then a
+  request is **in doubt**, with the reason, when: the text has control or replacement characters; the
+  recording ended while speech was still going on (the last 60 ms); there was less than 0.3 s of speech; the
+  whole text is one of the phrases recognisers produce from noise (“Thank you.”, “Thanks for watching!”, “you”…)
+  and there was under 2 s of speech; the same word repeats four times or a 2–4-word phrase three times in a
+  row; or there are more words than about six a second of speech could hold.
+* A request in doubt is **never sent unread** in any mode: it waits in the message box and ATLAS says why
+  (“Not sent: the recording ended while you were still speaking”). In Review the doubt changes nothing, as
+  everything waits anyway. A request recognised while a reply is still running also waits in the box.
+
+**End of speech** (window, `Endpointer` in `src/state/voice.ts`), for recordings without a button to release
+(after a wake, and every Hands-free recording): the threshold is learned from the first 300 ms (three times
+the background level, between 0.02 and 0.06 RMS; the acknowledgement tone plays in that moment); the
+recording ends 1 s after speech falls below it, and is cancelled if there is no speech within 4 s. Push-to-talk
+and Review recordings end only when the owner presses again. These values are first settings, not tuned with
+a Voice check report on the owner's hardware.
+
+**Acknowledgement.** A wake is answered with a quiet two-note tone (660 then 880 Hz, 80 ms each, at the set
+volume, generated in the window; no sound file), on by default, switchable in Settings → Presence while in
+Hands-free. The ring and the ear show listening either way.
+
+**Partial transcription** is not offered: the recogniser (whisper.cpp, run per recording) returns the text
+when the recording ends. The window shows “Understanding what you said” meanwhile. Streaming recognition
+would need a different engine; it is recorded as a possible later change, not claimed.
+
+**Recognition stays separate from model routing**: speech recognition runs on this computer through the
+voice engines; the transcript then goes through the same conversation pipeline as typed text.
+
 ## Verified, and what is not
 
 * Rust: 8 engine unit tests, `core/tests/presence.rs` (Private mode saved, enforced in transcription,
@@ -183,7 +240,10 @@ Wake word (phase C):
   sherpa-onnx 1.12.40 Linux engine and the real model, through `wake_feed`: 9/10 synthesised requests woke
   it (alba, lessac), 0/8 ordinary sentences and 0/6 near-miss decoys did; median 0.15 ms and 95th percentile
   9.6 ms per 100 ms block; about 2.4 % of one core (`docs/presence/wake_real_engine_linux_2026-12-29.json`).
-  The same test runs on Windows and Ubuntu runners in `atlas-voice-engines.yml`.
+  The same test runs on Windows and Ubuntu runners in `atlas-voice-engines.yml`. **Windows runner** (real
+  engine and model, loaded through `LoadLibraryExW` from the engine's folder): 8/10 woke it, 0/8 ordinary and
+  0/6 decoys did; median 0.10 ms and 95th percentile 8.2 ms per 100 ms block; about 2.3 % of one core
+  (`docs/presence/wake_real_engine_windows_2026-12-29.json`, run 52583279076).
 * Frontend: the monitor sends whole 100 ms blocks one request at a time, hands over the audio after a wake
   and stops, stops when the core refuses; when the window should monitor; the honest state line; the
   indicator turns the wake word off; settings (off by default, cannot be turned on while Private, verified
@@ -198,3 +258,27 @@ Wake word (phase C):
   runtime with the real engine inside the app (the Windows CI runner proves the engine loads and detects in
   the core, not WebView2 capture); monitoring while the window is hidden in the tray (WebView2 may throttle a
   hidden page); the end-to-end wake latency; false-wake rates in a real room, with music or a TV.
+
+Voice modes (phase D):
+
+* Rust: `core/src/voice/speech.rs` (silence and room noise have no speech; speech is measured over noise,
+  clicks are not speech, a cut-off ending is seen, all-speech recordings still count; complete requests are
+  not doubted; noise phrases, too little speech, repetition loops, too many words, garbled text and cut-off
+  recordings are, with a reason); `stt::strip_wake_word`; `core/tests/voice.rs` (silence is not given to the
+  recogniser; speech measured, not doubted); `core/tests/wake.rs` (Push-to-talk keeps the wake word from
+  listening and the core refuses its audio; Hands-free and Review let it listen; `auto_send` follows the mode;
+  mode changes audited in order; old settings migrate, a saved mode is never overwritten).
+* Frontend: the mode decides whether a request is sent; a doubtful one never is; “only the wake word” is
+  reported; Hands-free recordings end by themselves and are not counted as false wakes; the end-of-speech
+  threshold follows the room and is capped; choosing a mode is one save (Hands-free turns the wake word on,
+  Private keeps the mode, Push-to-talk keeps the wake word setting); the picker and the menu.
+* End-to-end (Linux, stand-in engines): Push-to-talk chosen beside the microphone sends when stopped; stopped
+  while the stand-in is still speaking, the request waits in the box with the reason and is not sent; Push-to-
+  talk keeps the wake word from listening; Hands-free chosen in Settings turns the wake word on; “ATLAS” is
+  answered with the tone, the recording ends by itself, the request is sent and the reply is read aloud with
+  “Read replies aloud” off; Private and back to Review from the menu.
+* **Not verified**: real speech through a real microphone in Hands-free or Push-to-talk; the doubt rules and
+  the end-of-speech values on real voices and rooms (the rules were tested on synthetic signals); the tray's
+  Voice mode items on Windows hardware; whether the acknowledgement tone leaks into the recording through the
+  speakers on the owner's PC.
+

@@ -16,6 +16,7 @@ pub mod catalog;
 pub mod download;
 pub mod hardware;
 pub mod kws;
+pub mod speech;
 pub mod stt;
 pub mod tts;
 pub mod wav;
@@ -533,7 +534,10 @@ impl crate::app::Atlas {
     }
 
     /// Transcribe a 16 kHz recording given as little-endian 16-bit samples. The audio is not kept.
-    pub async fn voice_transcribe(&self, pcm_le: &[u8], sample_rate: u32) -> Result<Transcript> {
+    /// A recording with no speech is not given to the recogniser. `after_wake`: the recording
+    /// followed the wake word, so a leading "Atlas" is removed. The result says whether the text is
+    /// in doubt (see `speech::doubt`); the window never sends a doubtful request unread.
+    pub async fn voice_transcribe(&self, pcm_le: &[u8], sample_rate: u32, after_wake: bool) -> Result<Transcript> {
         // Private mode: no recording is recognised, whatever the window sends.
         if self.presence.is_private() {
             return Err(AtlasError::PermissionDenied("Private mode is on, so speech is not recognised. Turn Private mode off to talk.".into()));
@@ -544,7 +548,24 @@ impl crate::app::Atlas {
         }
         let samples: Vec<i16> = pcm_le.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
         let pcm = Pcm { sample_rate, samples };
-        self.voice.transcribe(&settings, &pcm).await
+        stt::check_recording(&pcm)?;
+        let heard = speech::analyse(&pcm);
+        let mut t = if heard.has_speech() {
+            self.voice.transcribe(&settings, &pcm).await?
+        } else {
+            // Nothing to recognise: say so instead of letting the recogniser invent words.
+            Transcript::new(String::new(), pcm.duration_ms(), 0, "voice activity check".into())
+        };
+        t.speech_ms = heard.speech_ms;
+        if after_wake {
+            let request = stt::strip_wake_word(&t.text);
+            t.wake_word_only = request.is_empty() && !t.text.trim().is_empty();
+            t.text = request;
+        } else {
+            t.text = t.text.trim().to_string();
+        }
+        t.doubt = speech::doubt(&t.text, &heard);
+        Ok(t)
     }
 
     pub fn voice_cancel_transcription(&self) -> bool {

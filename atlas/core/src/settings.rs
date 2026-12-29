@@ -558,7 +558,8 @@ pub struct VoiceSettings {
     pub speed: f32,
     /// Playback volume, 0–100.
     pub volume: u8,
-    /// Send a recognised request immediately instead of leaving it in the box to review.
+    /// Superseded by `presence.mode`, and kept equal to "the mode sends automatically" so an older
+    /// ATLAS reading the same settings behaves alike. Read only to migrate old settings.
     pub auto_send: bool,
     /// The microphone to use (an id the system gives the app; not a secret). `None` = default.
     pub input_device: Option<String>,
@@ -676,14 +677,34 @@ impl Settings {
             .query_row("SELECT value FROM settings WHERE key = 'app'", [], |r| r.get(0))
             .map(Some)
             .or_else(|e| if matches!(e, rusqlite::Error::QueryReturnedNoRows) { Ok(None) } else { Err(e) })?;
-        let mut s: Settings = match raw {
+        let mut s: Settings = match &raw {
             None => Settings::default(),
-            Some(s) => serde_json::from_str(&s).unwrap_or_default(),
+            Some(s) => serde_json::from_str(s).unwrap_or_default(),
         };
+        if let Some(raw) = &raw {
+            s.migrate_conversation_mode(raw);
+        }
         // Documents written before presets existed carry the default preset; if their tone,
         // length or initiative differ from it, they are shown as Custom.
         s.companion.reconcile();
         Ok(s)
+    }
+
+    /// Documents written before conversation modes existed have no `presence.mode`; one that sent
+    /// recognised requests automatically (`voice.auto_send`) becomes push-to-talk, which is what it
+    /// did, and every other one keeps reviewing before sending.
+    pub fn migrate_conversation_mode(&mut self, raw: &str) {
+        let has_mode = serde_json::from_str::<serde_json::Value>(raw)
+            .ok()
+            .and_then(|v| v.get("presence").and_then(|p| p.get("mode")).cloned())
+            .is_some();
+        if !has_mode {
+            self.presence.mode = if self.voice.auto_send {
+                crate::presence::ConversationMode::PushToTalk
+            } else {
+                crate::presence::ConversationMode::Review
+            };
+        }
     }
 
     pub fn save(&self, db: &Db) -> Result<()> {

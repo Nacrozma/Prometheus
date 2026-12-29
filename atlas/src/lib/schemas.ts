@@ -148,11 +148,23 @@ export const SettingsSchema = z.object({
       wake_word: z.boolean().default(false),
       wake_sensitivity: z.enum(["low", "balanced", "high"]).default("balanced"),
       wake_cooldown_ms: z.number().default(2000),
+      mode: z.enum(["hands_free", "push_to_talk", "review"]).default("review"),
+      acknowledge_wake: z.boolean().default(true),
     })
-    .default({ private: false, talk_shortcut_enabled: false, talk_shortcut: "Ctrl+Shift+Space", wake_word: false, wake_sensitivity: "balanced", wake_cooldown_ms: 2000 }),
+    .default({
+      private: false,
+      talk_shortcut_enabled: false,
+      talk_shortcut: "Ctrl+Shift+Space",
+      wake_word: false,
+      wake_sensitivity: "balanced",
+      wake_cooldown_ms: 2000,
+      mode: "review",
+      acknowledge_wake: true,
+    }),
   first_launch: z.object({ completed_at: z.string().nullable() }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
+export type ConversationMode = Settings["presence"]["mode"];
 export type Personality = Settings["companion"]["personality"];
 
 // ---------- providers ----------
@@ -850,7 +862,16 @@ export const DownloadProgressSchema = z.discriminatedUnion("phase", [
   z.object({ phase: z.literal("done") }),
 ]);
 export type DownloadProgress = z.infer<typeof DownloadProgressSchema>;
-export const TranscriptSchema = z.object({ text: z.string(), audio_ms: z.number(), elapsed_ms: z.number(), engine: z.string() });
+export const TranscriptSchema = z.object({
+  text: z.string(),
+  audio_ms: z.number(),
+  elapsed_ms: z.number(),
+  engine: z.string(),
+  speech_ms: z.number().default(0),
+  /** Why the text should not be sent unread (it waits in the box instead). */
+  doubt: z.string().nullable().default(null),
+  wake_word_only: z.boolean().default(false),
+});
 export type Transcript = z.infer<typeof TranscriptSchema>;
 export const BenchmarkSchema = z.object({
   fixtures: z.boolean(),
@@ -1364,6 +1385,7 @@ export type WakeStats = z.infer<typeof WakeStatsSchema>;
 export const WakeStatusSchema = z.object({
   enabled: z.boolean(),
   private: z.boolean(),
+  mode: z.enum(["hands_free", "push_to_talk", "review"]).default("review"),
   sensitivity: WakeSensitivitySchema,
   cooldown_ms: z.number(),
   model: ArtifactStatusSchema,

@@ -1635,9 +1635,11 @@ async fn voice_transcribe(state: State<'_, AppState>, request: tauri::ipc::Reque
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<u32>().ok())
         .ok_or_else(|| AtlasError::Validation("the recording's sample rate is missing".into()))?;
+    // The recording followed the wake word: a leading "Atlas" is not part of the request.
+    let after_wake = request.headers().get("x-after-wake").and_then(|v| v.to_str().ok()) == Some("1");
     let atlas = state.atlas.clone();
     let bytes = bytes.clone();
-    atlas.voice_transcribe(&bytes, rate).await
+    atlas.voice_transcribe(&bytes, rate, after_wake).await
 }
 
 #[tauri::command]

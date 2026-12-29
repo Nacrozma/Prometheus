@@ -271,12 +271,16 @@ async fn stand_in_engines_for_test_builds_speak_and_transcribe_and_say_so() {
     let pcm = wav::decode(&wav_bytes).unwrap();
     assert!(pcm.duration_ms() > 500 && pcm.rms() > 0.05);
     let pcm16: Vec<u8> = wav::resample(&pcm, 16_000).samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-    let t = a.voice_transcribe(&pcm16, 16_000).await.unwrap();
+    let t = a.voice_transcribe(&pcm16, 16_000, false).await.unwrap();
     assert_eq!(t.text, "What is 6 times 7?");
     assert!(t.engine.contains("fixture"));
-    // Silence is not turned into words.
+    assert!(t.speech_ms > 500 && t.doubt.is_none() && !t.wake_word_only, "{t:?}");
+    // After a wake the same request is unchanged (it does not start with the wake word).
+    assert_eq!(a.voice_transcribe(&pcm16, 16_000, true).await.unwrap().text, "What is 6 times 7?");
+    // Silence is not turned into words, and is not even given to the recogniser.
     let silent = vec![0u8; 16_000 * 2];
-    assert_eq!(a.voice_transcribe(&silent, 16_000).await.unwrap().text, "");
+    let s = a.voice_transcribe(&silent, 16_000, false).await.unwrap();
+    assert_eq!((s.text.as_str(), s.speech_ms, s.engine.as_str()), ("", 0, "voice activity check"));
     let report = a.voice_benchmark().await.unwrap();
     assert!(report.fixtures && report.audio_ms > 0 && report.models.len() == 1);
     assert_eq!(a.voice_status().unwrap().temp_audio_files, 0);
