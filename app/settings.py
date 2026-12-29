@@ -79,6 +79,9 @@ DEFAULTS: Dict[str, Any] = {
     "presence_hotkey": "Ctrl+Shift+Space",
     "presence_hotkey_global": True,
     "presence_private": False,
+    "presence_wake": False,                 # always-listening wake word: opt-in
+    "presence_wake_sensitivity": "balanced",
+    "presence_submit": "hands_free",        # hands_free | review
 }
 
 TYPES = {k: type(v) for k, v in DEFAULTS.items()}

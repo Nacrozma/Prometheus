@@ -1,0 +1,41 @@
+# Presence privacy
+
+What Presence listens to, keeps, sends and shows. Status: covers what is implemented (Phases A–D). Later phases
+(premium voice, Anthropic, desktop awareness) will add their own sections before they ship.
+
+## The microphone
+
+| Situation | Microphone | What happens to the audio |
+|---|---|---|
+| Wake word off (default), nothing pressed | **Closed** | Nothing is captured. |
+| Talk shortcut or Talk button pressed | Open until you stop speaking (or press again) | Recorded in memory, transcribed on this computer by whisper.cpp, then zeroed. Temporary WAV files are deleted. |
+| Wake word on, waiting | **Open**, listening for "Prometheus" | 100 ms blocks are passed to the local keyword spotter and dropped. At most 0.3 s is held in memory (so the first syllable of a shortcut request is not lost), and up to 5 s can wait in the analysis queue if the computer is busy. Nothing is written to disk or sent. |
+| Wake word heard | Open until you stop speaking | Your request is recorded and transcribed as above. |
+| Private mode on | **Closed for everything** | Every recorder (wake word, shortcut, Talk, ORBIT) refuses to open the device. Remembered across restarts. |
+
+You can always see it: the tray tooltip says "listening for “Prometheus”", "listening" or "Private mode:
+microphone off"; Settings → Presence says what the wake word is doing; the Companion's sun shows Listening while
+your request is recorded.
+
+## What is sent where
+
+* Wake-word detection, voice-activity detection and speech recognition run **on this computer**. No audio
+  leaves it.
+* A transcribed request is a normal message: when it is sent (hands-free or by you), it goes to the model
+  provider you chose in Settings → Providers, like anything you type. Review mode keeps it in the box until you
+  send it.
+* The only network use Presence adds is the one-time download of its models (about 18 MB) from the official
+  sherpa-onnx releases on github.com, when you turn the wake word on. Nothing about you is sent with it.
+
+## What is stored
+
+* Settings: `presence_*` keys in the desktop settings file (shortcut, wake word on/off, sensitivity, hands-free,
+  Private mode). No audio, no transcripts.
+* Models in `<data>/presence/models/`. A transcript becomes part of the conversation history only if it is sent,
+  exactly like typed text.
+* Latency figures are kept in memory for the session only.
+
+## Turning it off
+
+Turn the wake word off in Settings → Presence (the stream closes at once), or turn Private mode on from the tray
+menu. Removing the models: delete `<data>/presence/models/`.

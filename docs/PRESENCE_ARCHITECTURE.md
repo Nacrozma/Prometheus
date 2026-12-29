@@ -1,7 +1,7 @@
 # Presence architecture
 
-Status: **Phases A–B implemented** (audit, prototype, state engine, talk shortcut, Private mode). Later phases
-are listed at the end as planned, not implemented. Design reference: `docs/redesign/prototypes/presence/`.
+Status: **Phases A–D implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
+voice-activity endpointing, hands-free submission). Later phases are listed at the end as planned, not implemented. Design reference: `docs/redesign/prototypes/presence/`.
 Audit and decisions: `docs/PRESENCE_ARCHITECTURE_AUDIT.md`.
 
 ## One authority per concern
@@ -22,8 +22,57 @@ capture 30 s, transcription 60 s) are applied by the owner through `expire()`; n
 Latency is measured from these real events (`LatencyLog`: wake→listening, hotkey→listening,
 barge-in→listening, end of speech→text), median and p95.
 
-In Phase B the pipeline is driven by Private mode only: capture still uses the existing Talk recorders. Phases C–E
-connect the wake detector, voice-activity detection and barge-in to it.
+The audio engine (below) drives the pipeline from real audio. Barge-in (Phase E) will send `barge_in`.
+
+## Audio engine — the one microphone owner (`app/services/presence/audio.py`)
+
+* One capture stream (sounddevice/PortAudio, 16 kHz mono, 100 ms blocks) feeds a bounded queue (5 s); if analysis
+  falls behind, the oldest blocks are dropped and counted. PortAudio's callback only copies the block.
+* One analysis thread opens and closes the device **from the phase**: open while monitoring, waking or capturing;
+  closed otherwise and always in Private mode. Closing empties the queue and the pre-roll, so nothing recorded
+  survives it.
+* Monitoring: each block goes to the wake-word spotter. A detection (outside its 2 s cool-down) sends
+  `wake_detected` and starts the request at once (the stream is already running).
+* Shortcut: `talk_pressed` starts a request, with 0.3 s of pre-roll if the stream was already open; pressing again
+  ends it at once.
+* Capturing: blocks are recorded and re-windowed into 32 ms windows for voice-activity detection; the endpointer
+  ends the request after 0.8 s of quiet following at least 0.25 s of speech, gives up after 6 s with no speech
+  (back to monitoring, nothing transcribed), and caps a request at 30 s.
+* The recording is transcribed on its own thread with the existing whisper.cpp engine (`local_stt.transcribe`,
+  temp files deleted), then zeroed. The text goes to the GUI thread as `Heard`.
+* Failures (no PortAudio, no device, model will not load, transcription error) become the pipeline's error phase
+  or `Heard.error` with a sentence; the next action tries again.
+* The engine exists only when voice input (whisper.cpp + model) is set up. With the wake word off it opens the
+  microphone only for a shortcut request.
+
+## Wake word and voice activity (`wake.py`, `vad.py`, `models.py`)
+
+* Spotter: sherpa-onnx keyword spotter (zipformer GigaSpeech 3.3M, int8, Apache-2.0), keyword given as the model's
+  BPE tokens `▁PRO ME TH E US`. Sensitivity presets low / balanced (default) / high map to threshold and boost.
+  Runs in-process (Python package `sherpa-onnx==1.12.40`, bundled in the installer; the models are not).
+* Voice activity: Silero VAD (MIT) through sherpa-onnx; an energy detector with an adaptive noise floor is the
+  fallback when the model is missing.
+* Models: downloaded only when the wake word is turned on (about 18 MB) from the official sherpa-onnx GitHub
+  releases through `local_stt.download` (allowed hosts, size cap, archive SHA-256). From the archive only the four
+  files the spotter needs are extracted by exact name, each size-capped and SHA-256-checked; no archive is kept.
+  Stored in `<data>/presence/models/`.
+
+## Hands-free submission (`transcript.py`, `MainWindow._presence_heard`)
+
+* `assess(text, speech_s, hands_free)` strips a leading "Prometheus", rejects empty text and typical whisper
+  hallucinations on short audio ("Thank you.", "you"), keeps text that sounds cut off (ends on "and", "the" …)
+  or is too short in the box with the reason, and otherwise marks it to send.
+* Settings → Presence → After you speak: **hands-free** (default) sends complete requests by themselves;
+  **review** always puts the words in the box. A request while a reply is still running goes into the box.
+* In the Cockpit or ORBIT, wake-word words go into that page's box (not sent).
+* When the wake word is heard while another app is in front, the window comes forward.
+
+## What shows the voice state (real events only)
+
+The Companion's sun and state line (`presence_phase`: Listening / Turning your words into text), the Cockpit
+(derived from the Companion, as before), the tray tooltip ("listening for “Prometheus”", "Private mode:
+microphone off"), Settings → Presence's status line, and the microphone level from the engine (the sun's audio
+reaction follows real input). The desktop-wide orb (Phase F) will use `display_state`.
 
 ## Talk shortcut
 
@@ -48,16 +97,18 @@ moves the pipeline to `private`, and is remembered across restarts (`presence_pr
 ## Settings
 
 `presence_hotkey` (default `Ctrl+Shift+Space`, stored in canonical form), `presence_hotkey_global` (default on),
-`presence_private` (default off). Settings → Presence shows what the system answered for the shortcut.
+`presence_private` (default off), `presence_wake` (default **off**: always-listening is opt-in),
+`presence_wake_sensitivity` (default balanced), `presence_submit` (default hands_free). Settings → Presence shows
+what the system answered for the shortcut and what the wake word is doing.
 
 ## Shutdown order
 
-The shortcut is released first (`PresenceBridge.shutdown`), then the existing order (reminders, gestures, orb,
+The shortcut is released first, a model download is cancelled and the audio engine stopped
+(`PresenceBridge.shutdown`), then the existing order (reminders, gestures, orb,
 Companion, arm, ORBIT, speech, tray).
 
 ## Planned (not implemented yet)
 
-C wake word (sherpa-onnx keyword spotter, on-demand model with pinned SHA-256) · D voice-activity detection and
-hands-free submission · E barge-in with echo cancellation · F desktop orb overlay and spoken-reply engine ·
+E barge-in with echo cancellation · F desktop orb overlay and spoken-reply engine ·
 G optional premium voice · H optional Anthropic provider and routing profiles · I desktop awareness ·
 J risk-tiered actions and conversational approvals · K proactive notifications · L engineering integration.

@@ -143,6 +143,30 @@ def _self_test_arm() -> dict:
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 
 
+def _self_test_presence() -> dict:
+    """Presence: the voice phase machine refuses the microphone in Private mode, the end-of-request detector works,
+    and the bundled wake-word runtime (sherpa-onnx) loads. Models are downloaded on demand, so not checked here."""
+    try:
+        import numpy as np
+
+        from app.services.presence import hotkey, models, state as S, vad
+
+        p = S.VoicePipeline(wake_enabled=True)
+        p.send("private_on")
+        refused = not p.send("talk_pressed").accepted and p.phase == S.PRIVATE
+        ep = vad.Endpointer()
+        for i in range(60):
+            ep.feed(i < 20)
+        runtime, why = models.runtime_available()
+        e = vad.EnergyVad()
+        quiet = not e.is_speech(np.zeros(vad.WINDOW, dtype=np.float32))
+        return {"ok": bool(refused and ep.result == "ended" and runtime and quiet), "private_refuses_mic": refused,
+                "endpoint": ep.result, "wake_runtime": runtime, "wake_runtime_note": why,
+                "shortcut_backend": hotkey.backend_name()[0]}
+    except Exception as e:  # reported, not hidden
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+
 def _self_test(app, win, core, paths, out_path: str) -> int:
     import json
 
@@ -158,8 +182,9 @@ def _self_test(app, win, core, paths, out_path: str) -> int:
     report["router_configured"] = bool(core.router.configured)
     report["eng_projects"] = _self_test_projects(core)
     report["arm_safety"] = _self_test_arm()
+    report["presence"] = _self_test_presence()
     report["ok"] = (all(v == "ok" for v in report["pages"].values()) and report["dangerous_gated"] and report["eng_projects"].get("ok") is True
-                    and report["arm_safety"].get("ok") is True)
+                    and report["arm_safety"].get("ok") is True and report["presence"].get("ok") is True)
     win.quit()
     core.shutdown()
     with open(out_path, "w", encoding="utf-8") as f:

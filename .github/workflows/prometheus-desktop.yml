@@ -51,15 +51,17 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install dependencies (no Whisper/PyTorch)
-        run: pip install openai python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pyserial pytest
+        run: pip install openai python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pyserial sherpa-onnx==1.12.40 pytest
       - name: Test suite
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest tests -q -p no:cacheprovider
+        run: python -m pytest tests -q -rs -p no:cacheprovider
       - name: Voice input setup, for real (download whisper.cpp + Tiny model, verify SHA-256, transcribe a tone)
         run: python -m app.services.local_stt --ci-check "$env:RUNNER_TEMP\stt"
       - name: Local speech, for real (download sherpa-onnx + Alba voice, verify SHA-256, generate speech, try playback)
         run: python -m app.services.speech --ci-check "$env:RUNNER_TEMP\tts"
+      - name: Presence, for real (download wake-word + voice-activity models, verify SHA-256, wake word to request to text on synthetic speech)
+        run: python -m app.services.presence.diagnostics --ci-check "$env:RUNNER_TEMP\presence" "$env:RUNNER_TEMP\tts" "$env:RUNNER_TEMP\stt"
 
   build-and-verify:
     runs-on: windows-latest
@@ -73,7 +75,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install build dependencies
-        run: pip install openai python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pyserial pyinstaller
+        run: pip install openai python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pyserial sherpa-onnx==1.12.40 pyinstaller
 
       - name: Build the app (PyInstaller, one folder)
         run: |

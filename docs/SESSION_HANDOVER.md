@@ -3,7 +3,7 @@
 ## Run and test
 * Run: `pip install -r requirements.txt` then `python -m app` (set `PROMETHEUS_HOME`/`PROMETHEUS_WORKSPACE`
   to throwaway folders when testing).
-* Tests: `python -m pytest tests -q` (955 pass, 2 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
+* Tests: `python -m pytest tests -q` (about 1050 pass, 4 skipped by design; also run on every push by `prometheus-tests.yml`). Window smoke test is in `tests/test_desktop_app.py`.
 * Screenshots: `xvfb-run -s "-screen 0 1600x1000x24" python tools/renaissance_screens.py docs/screenshots/renaissance [names]`.
   Cockpit: `xvfb-run -a -s "-screen 0 1920x1200x24" python tools/cockpit_screens.py docs/screenshots/prometheus-command`
   (do not run while another Prometheus instance is open: the single-instance lock makes it exit silently).
@@ -502,14 +502,22 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * Next action: the owner's review of
   the Cockpit on a real Windows desktop. No release or version bump without the owner.
 
-## Owner direction: Presence (2026-12-29) — recorded, not started
-* The owner tried Prometheus on a real PC: "very extremely solid but still doesn't give the feel Jarvis does or Ultron
-  does". Wants an always-visible avatar window, and "when asked something like research multiple animations fly out";
-  reference video "a JARVIS that actually works" (Roamies). Everything is in `docs/PRESENCE_DIRECTION.md`: what the
-  reference shows, what Prometheus already has (orb window, voice, web_search, synthetic_council, blind ghost_control
-  gated as dangerous), the eight-part experience, and five OPEN decisions (wake word, premium voice, stronger model,
-  screenshots to a vision model, acting in other apps).
-* Next action: get the owner's answers on the OPEN decisions, then Stage 1 = high-fidelity mockup of every Presence
-  state (avatar sizes, listening, research fly-out, visual explanation, action pointer, voice confirmation), then
-  production matching it. Keep the solar identity; copy nothing from the reference project.
-
+## Presence (2026-12-29) — Phases A–D implemented, no version bump, nothing published
+* The owner's latest message was two pasted master directives (Prometheus and ATLAS "PRESENCE EVOLUTION"),
+  approving everything; phases A→L for each, Prometheus first. `PRESENCE_DIRECTION.md` keeps the original direction.
+* Commits: 866c58e (A: audit + prototype), b02fa02 (B: state engine, system-wide shortcut, Private mode; Windows run
+  52496253818 green), then C–D (this commit: wake word, VAD, audio engine, hands-free).
+* Key files: `app/services/presence/` (state, hotkey, privacy, models, wake, vad, audio, transcript, diagnostics),
+  `app/ui/presence_bridge.py`, `app/ui/presence_settings.py`, `MainWindow._setup_presence/_presence_talk/_presence_heard`,
+  `Companion.presence_phase/voice_heard`; tests `tests/test_presence.py`, `tests/test_presence_voice.py`.
+* Real-model test locally: set `PROMETHEUS_PRESENCE_MODELS` to a data folder holding `presence/models/` and a
+  `vits-piper-en_US-ryan-medium` voice folder. Windows CI runs `python -m app.services.presence.diagnostics --ci-check`
+  (real downloads, Alba voice, whisper.cpp tiny) and the packaged self-test checks the sherpa-onnx runtime loads.
+* Decisions: wake word off by default (always-listening is opt-in); balanced sensitivity; extra keyword spellings
+  did not help (measured) so not used; the talk shortcut uses the engine (auto-stop on silence) once voice input is
+  set up, else the old Companion recorder; hands-free goes to the Companion (Cockpit/ORBIT: into their box).
+* Not verified: real microphone, a person's voice, real rooms, Windows audio devices (CI has none).
+* Next action: check the Windows run for the C–D commit (diagnostics step: count of renditions understood by
+  whisper.cpp, whisper latency; `-rs` now lists skips — the RegisterHotKey test must not be among them). Then Phase E:
+  barge-in with echo cancellation (FDAF/NLMS against the speech service's playback reference), target <250 ms.
+  After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.

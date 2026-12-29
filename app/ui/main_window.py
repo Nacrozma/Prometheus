@@ -680,25 +680,77 @@ class MainWindow(QMainWindow):
     def _setup_presence(self) -> None:
         from .presence_bridge import PresenceBridge
 
-        self.presence = PresenceBridge(self.settings, self)
+        self.presence = PresenceBridge(self.settings, self, data_dir=self.paths.data_dir)
         self.presence.talk.connect(self._presence_talk)
         self.presence.private_changed.connect(self._private_changed)
+        self.presence.heard.connect(self._presence_heard)
+        self.presence.transition.connect(self._presence_transition)
+        self.presence.level.connect(self.companion._audio_level)
         ps = self.settings_page.presence
         ps.shortcut_requested.connect(lambda combo: self.presence.set_combo(combo))
         ps.changed.connect(self._presence_setting)
+        ps.download_requested.connect(self.presence.setup_models)
         self.presence.shortcut_changed.connect(ps.show_status)
-        self._private_changed(self.presence.private())
+        self.presence.voice_changed.connect(ps.show_voice)
+        self.presence.setup_progress.connect(ps.show_progress)
+        self._private_changed(self.presence.private(), announce=False)
         st = self.presence.start_shortcut()
         if st.conflict:
             self.notify("Talk shortcut not registered", "warn", st.sentence() + " Settings → Presence.", "Settings")
+        self.presence.start_voice()
 
     def _presence_setting(self, key: str) -> None:
         if key == "presence_private":
             self.presence.set_private(bool(self.settings.get("presence_private")))
         elif key == "presence_hotkey_global":
             self.presence.start_shortcut()
+        elif key in ("presence_wake", "presence_wake_sensitivity"):
+            st = self.presence.start_voice()
+            if key == "presence_wake" and self.settings.get("presence_wake") and st["stt"] and not st["models"].get("ready") and st["models"].get("runtime", True):
+                self.presence.setup_models()          # turning it on is the request to download its models
 
-    def _private_changed(self, on: bool) -> None:
+    def _presence_transition(self, t) -> None:
+        """Real pipeline events: the Companion's sun and state line, the tray tooltip, and bringing the window up
+        when the wake word is heard from another app."""
+        self.companion.presence_phase(t.after)
+        if t.event == "wake_detected" and not self.isActiveWindow():
+            self.show_and_raise()
+        if self.tray is not None:
+            words = {"monitoring": "listening for “Prometheus”", "wake": "listening", "capturing": "listening",
+                     "transcribing": "turning your words into text", "private": "Private mode: microphone off",
+                     "error": "voice stopped — Settings → Presence"}.get(t.after, "")
+            self.tray.setToolTip(f"{APP_NAME} — {words}" if words else APP_NAME)
+        if t.after == "error" and t.detail:
+            self.statusBar().showMessage(t.detail, 8000)
+
+    def _presence_heard(self, heard) -> None:
+        """A hands-free request was transcribed: assess it, then send it or put it in the box."""
+        from ..services.presence.transcript import assess
+
+        if heard.error:
+            self.companion.voice_heard("", False, f"Speech recognition failed: {heard.error}"[:200])
+            return
+        hands_free = str(self.settings.get("presence_submit") or "hands_free") == "hands_free"
+        v = assess(heard.text, heard.speech_s, hands_free)
+        if self.current_section() in ("Cockpit", "ORBIT") and v.text:
+            self.cockpit_or_orbit_text(v.text)
+            return
+        if self.current_section() != "Companion" and v.text:
+            self.go("Companion")
+        self.companion.voice_heard(v.text, v.submit, v.reason)
+
+    def cockpit_or_orbit_text(self, text: str) -> None:
+        """Hands-free words while the Cockpit or ORBIT is in front go into its box (not sent by themselves)."""
+        page = self.cockpit if self.current_section() == "Cockpit" else self.orbit
+        box = getattr(page, "input", None) or getattr(page, "composer", None)
+        if box is not None and hasattr(box, "setText"):
+            box.setText(text)
+            box.setFocus()
+        else:
+            self.go("Companion")
+            self.companion.voice_heard(text, False, "")
+
+    def _private_changed(self, on: bool, announce: bool = True) -> None:
         if on:                                          # close every microphone that is open right now
             self.companion.set_listening(False)
             if getattr(self.orbit, "listening", False):
@@ -708,7 +760,8 @@ class MainWindow(QMainWindow):
             self.private_action.setChecked(on)
             self.private_action.blockSignals(False)
         self.settings_page.presence.show_private(on)
-        self.statusBar().showMessage("Private mode on: the microphone is off." if on else "Private mode off.", 5000)
+        if announce:
+            self.statusBar().showMessage("Private mode on: the microphone is off." if on else "Private mode off.", 5000)
 
     def _presence_talk(self) -> None:
         """The talk shortcut, from any app (system-wide) or in the window: one path. Talks where you are (the
@@ -721,6 +774,12 @@ class MainWindow(QMainWindow):
         section = self.current_section()
         if section in ("Cockpit", "ORBIT"):
             self._orbit_talk()
+            return
+        if self.presence.can_talk():                    # hands-free: stops by itself when you finish speaking
+            if section != "Companion":
+                self.go("Companion")
+            self.companion.set_listening(False)
+            self.presence.talk_now()
             return
         if not self.companion.mic_available():
             self.notify("Voice input is not set up", "warn", "Settings → Voice → Set up voice input. You can type meanwhile.", "Settings")

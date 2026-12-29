@@ -34,7 +34,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libportaudio2 libsndfile1
       - name: Install dependencies (the Windows job's set; no Whisper/PyTorch)
-        run: pip install openai python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pyserial pytest
+        run: pip install openai python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pyserial sherpa-onnx==1.12.40 pytest
       - name: Test suite
         env:
           QT_QPA_PLATFORM: offscreen

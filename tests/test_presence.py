@@ -443,6 +443,52 @@ _WINDOW_SCRIPT = textwrap.dedent(r"""
         out["bad_refused"] = "typing" in ps.status.text() and win.settings.get("presence_hotkey") == "Ctrl+Shift+Space"
         ps.combo.setText("alt+ctrl+p"); ps._apply()
         out["good_stored"] = win.settings.get("presence_hotkey") == "Ctrl+Alt+P"
+
+        # hands-free: the engine records through a stand-in microphone (none in CI), stops by itself on silence,
+        # and the Companion sends a complete request, puts it in the box in review mode, and drops noise
+        import threading
+        import numpy as np
+        from app.services.presence import audio as AU
+        class Src:
+            opened = 0
+            def start(self, on_block, on_error):
+                Src.opened += 1
+                speech = [(0.3 * np.sin(np.arange(AU.BLOCK) * 0.3)).astype(np.float32)] * 8
+                def run():
+                    for b in speech + [np.zeros(AU.BLOCK, np.float32)] * 25:
+                        on_block(b); time.sleep(0.004)
+                threading.Thread(target=run, daemon=True).start()
+            def stop(self): pass
+        P = win.presence
+        P._source_factory = Src
+        P.stt_ready = lambda: True
+        P._transcriber = lambda pcm: "What is on my calendar today?"
+        P.start_voice()
+        sent = []
+        comp.send = lambda text=None: sent.append(text)          # stand-in for the model call
+        phases = []
+        P.transition.connect(lambda t: phases.append(t.after))
+        def wait(cond, t=6):
+            end = time.monotonic() + t
+            while time.monotonic() < end and not cond():
+                app.processEvents(); time.sleep(0.01)
+            return cond()
+        win.go("Home")
+        win._presence_talk()
+        out["hands_free_sent"] = wait(lambda: sent == ["What is on my calendar today?"]) and win.current_section() == "Companion"
+        out["listening_shown"] = "capturing" in phases and "transcribing" in phases
+        out["mic_closed_after"] = wait(lambda: P.pipeline.phase == "off" and not P.engine.mic_open)
+        win.settings.set("presence_submit", "review")
+        win._presence_talk()
+        out["review_box"] = wait(lambda: comp.input.text() == "What is on my calendar today?") and len(sent) == 1
+        win.settings.set("presence_submit", "hands_free")
+        comp.input.clear()
+        P._transcriber = lambda pcm: "Thank you."
+        P.start_voice()
+        win._presence_talk()
+        wait(lambda: P.pipeline.phase == "transcribing", 3)
+        out["noise_dropped"] = wait(lambda: P.pipeline.phase == "off") and len(sent) == 1 and comp.input.text() == ""
+        out["voice_status"] = P.voice_status()["text"]
         print("RESULT" + json.dumps(out), flush=True)
         comp.voice = None
         win.quit()
@@ -484,7 +530,8 @@ def _run_window(tmp_path, xvfb: bool):
 
 
 _COMMON = ("no_voice_told", "talk_opened", "talk_closed", "gate_private", "recorder_refused", "private_told",
-           "settings_synced", "gate_open", "bad_refused", "good_stored")
+           "settings_synced", "gate_open", "bad_refused", "good_stored", "hands_free_sent", "listening_shown",
+           "mic_closed_after", "review_box", "noise_dropped")
 
 
 def test_window_talk_shortcut_private_mode_and_settings(tmp_path):

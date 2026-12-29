@@ -42,6 +42,7 @@ from ..widgets import Page, icon_button, label
 ORB_STATES = {
     "IDLE": (0, "Idle", T.TEXT_SECONDARY),
     "LISTENING": (2, "Listening", T.HIGHLIGHT),
+    "TRANSCRIBING": (1, "Turning your words into text", T.HIGHLIGHT),
     "THINKING": (1, "Thinking", T.ACCENT),
     "WORKING": (1, "Running a tool", T.SECONDARY_ACCENT),
     "RESEARCHING": (1, "Researching", T.HIGHLIGHT),
@@ -633,10 +634,11 @@ class CompanionPage(Page):
     def set_state(self, state: str) -> None:
         _, text, colour = ORB_STATES.get(state, ORB_STATES["IDLE"])
         self.state = state
+        visual = {"EXECUTING": "WORKING", "TRANSCRIBING": "THINKING"}.get(state, state)
         if self.orb is not None:
-            self.orb.set_semantic("WORKING" if state == "EXECUTING" else state)
+            self.orb.set_semantic(visual)
         if self.glyph is not None:
-            self.glyph.set_state("WORKING" if state == "EXECUTING" else state)
+            self.glyph.set_state(visual)
         self.state_lbl.setText(text)
         self.state_lbl.setStyleSheet(f"color: {colour}; font-weight: 600;")
         self.state_line.setText(f"● {text}")
@@ -1096,6 +1098,43 @@ class CompanionPage(Page):
             self.orb.set_audio_level(level)
         if self.glyph is not None:
             self.glyph.set_audio_level(level)
+
+    # ----- used by Presence (hands-free voice) -----
+    def presence_phase(self, phase: str) -> None:
+        """Show the hands-free pipeline's real phase (wake / capturing / transcribing) on this page's sun and
+        state line. A reply in progress keeps its own state."""
+        if self.busy() or self.mic.isChecked():
+            return
+        if phase in ("wake", "capturing"):
+            self.set_state("LISTENING")
+        elif phase == "transcribing":
+            self.set_state("TRANSCRIBING")
+        elif self.state in ("LISTENING", "TRANSCRIBING"):
+            self.set_state("IDLE")
+
+    def voice_heard(self, text: str, submit: bool, reason: str = "") -> str:
+        """Deliver a hands-free transcript: send it when it is a complete request and nothing is running;
+        otherwise put it in the box with the reason. Returns "sent", "box" or "nothing"."""
+        text = (text or "").strip()
+        if not text:
+            if self.state in ("LISTENING", "TRANSCRIBING"):
+                self.set_state("IDLE")
+            if reason:
+                self.state_line.setText(f"● {reason}")
+            return "nothing"
+        if submit and not self.busy():
+            self.send(text)
+            return "sent"
+        if submit and self.busy():
+            reason = "Still answering the previous request, so your words are in the box."
+        self.input.setText(text)
+        self.input.setFocus()
+        if self.state in ("LISTENING", "TRANSCRIBING"):
+            self.set_state("IDLE")
+        if reason:
+            self.state_line.setText(f"● {reason}")
+        self.transcribed.emit(text)
+        return "box"
 
     # ----- used by the Cockpit -----
     def approval_waiting(self) -> bool:

@@ -5,6 +5,8 @@
 # OS credential store, never in the install folder.
 import os
 
+from PyInstaller.utils.hooks import collect_dynamic_libs
+
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))  # noqa: F821 (SPECPATH is defined by PyInstaller)
 
 CORE_MODULES = [
@@ -23,12 +25,18 @@ CORE_MODULES = [
     # pyserial: the Robot arm → Controller link lists and opens serial ports (P5); pure Python, ~100 KB
     "serial", "serial.tools", "serial.tools.list_ports", "serial.tools.list_ports_windows", "serial.serialwin32",
     "PyQt6.QtSvg", "PyQt6.QtSvgWidgets",
+    # Presence: wake word and voice activity run in-process through sherpa-onnx (its native libraries are collected
+    # below); the models themselves are downloaded on demand into the data folder, never bundled
+    "app.services.presence", "app.services.presence.state", "app.services.presence.hotkey", "app.services.presence.privacy",
+    "app.services.presence.models", "app.services.presence.wake", "app.services.presence.vad", "app.services.presence.audio",
+    "app.services.presence.transcript", "app.ui.presence_bridge", "app.ui.presence_settings", "sherpa_onnx",
 ]
 
 a = Analysis(  # noqa: F821
     [os.path.join(ROOT, "app", "launcher.py")],
     pathex=[ROOT],
     hiddenimports=CORE_MODULES + ["app.application", "keyring.backends.Windows", "win32ctypes.core", "unittest"],
+    binaries=collect_dynamic_libs("sherpa_onnx"),
     datas=[
         (os.path.join(ROOT, "permissions.example.json"), "."),
         (os.path.join(ROOT, "evals", "results.json"), "evals"),

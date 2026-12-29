@@ -204,7 +204,7 @@ class SettingsPage(Page):
         pr = Card("")
         self.presence = PresenceSettings(settings)
         pr.body.addWidget(self.presence)
-        add('Presence', 'mic', 'Talking to Prometheus from anywhere: the talk shortcut and Private mode.', pr)
+        add('Presence', 'mic', 'Talking to Prometheus from anywhere: the talk shortcut, the wake word, hands-free sending and Private mode.', pr)
 
         # ---- voice ----
         vc = Card("")

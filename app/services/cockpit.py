@@ -23,7 +23,7 @@ from state_io import atomic_write_json, read_json_state
 #: key -> (solar state, name, line, hint, ring tone)
 STATES: Dict[str, Tuple[str, str, str, str, str]] = {
     "idle": ("IDLE", "IDLE", "Ready", "Ask, command or talk. Nothing is running.", "accent"),
-    "listening": ("LISTENING", "LISTENING", "Listening on this computer", "The words go into the box for you to check. Nothing is sent by itself.", "highlight"),
+    "listening": ("LISTENING", "LISTENING", "Listening on this computer", "Speak, then pause. Your words go into the box, or are sent by themselves when hands-free is on (Settings → Presence).", "highlight"),
     "thinking": ("THINKING", "THINKING", "Writing a reply", "Interrupt stops the reply and the tool loop.", "accent"),
     "speaking": ("SPEAKING", "SPEAKING", "Speaking the reply", "The ring follows the real playback level. Interrupt stops the speech.", "accent"),
     "working": ("WORKING", "WORKING", "Running a tool", "Interrupt stops the tool loop; a tool that already finished is not undone.", "amber"),
@@ -36,7 +36,7 @@ STATES: Dict[str, Tuple[str, str, str, str, str]] = {
 BUSY = {"thinking", "speaking", "working", "approval"}
 #: Companion states (app/ui/pages/companion.py ORB_STATES) -> Cockpit states
 FROM_COMPANION = {
-    "IDLE": "idle", "LISTENING": "listening", "THINKING": "thinking", "PLANNING": "thinking", "ADAPTING": "working",
+    "IDLE": "idle", "LISTENING": "listening", "TRANSCRIBING": "listening", "THINKING": "thinking", "PLANNING": "thinking", "ADAPTING": "working",
     "WORKING": "working", "RESEARCHING": "working", "BUILDING": "working", "EXECUTING": "working", "RUNNING": "working",
     "SPEAKING": "speaking", "SUCCESS": "success", "WARNING": "approval", "PAUSED": "approval", "ERROR": "fault",
     "OFFLINE": "disconnected",
