@@ -511,7 +511,7 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   run 52513045471: build/install green, one test failed on a cp1252-written script, fixed in H), 84eab4a (H: Anthropic
   provider + routing profiles; Windows run 52515494587 green), 783366a (I: desktop awareness), then J (this
   commit: risk tiers, conversational approvals, desktop actions, PRESENCE_SECURITY.md) as 9232ddf (Windows run 52520900518 green), then K as 9c3b900 (proactive
-  notices), then L (this commit: engineering integration, user guide, measurements); K Windows run 52522368676 green.
+  notices), then L (this commit: engineering integration, user guide, measurements); K Windows run 52522368676 green. L as 9b2e0d5, Windows run 52524723826 green.
 * Key files: `app/services/presence/` (state, hotkey, privacy, models, wake, vad, audio, echo, spoken, transcript,
   diagnostics), `app/ui/orb_window.py` (FloatingOrb + OrbCaption), `MainWindow._orb_state/_caption`,
   `app/ui/presence_bridge.py`, `app/ui/presence_settings.py`, `MainWindow._setup_presence/_presence_talk/_presence_heard`,
@@ -572,7 +572,7 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   `tool_detail(tool, args, result)` signal → `presence/engineering_events.classify` (test runs and builds at command
   position, recorded experiments, all-met milestones, mission steps) → `announce`; per-kind controls
   `presence_notice_off`. `tools/presence_measure.py` (orb, speech, idle). `docs/PRESENCE_USER_GUIDE.md` written.
-* Next action: check the Windows runs for K and L. Then the owner handover report for Prometheus Presence (all
+* Next action: the owner handover report for Prometheus Presence (all
   phases, commits, tests, builds, measurements median/p95, what is not validated: real mic/speakers on Windows, any
   real cloud provider, end-to-end speech latency, false wakes). README only after the owner validates on real
   hardware. Then ATLAS Presence A (audit + prototype) in `atlas/`. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.
