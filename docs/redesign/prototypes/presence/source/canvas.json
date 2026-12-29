@@ -1,0 +1,97 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-29T09:22:10Z"
+ },
+ "title": "Prometheus Presence",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 300,
+   "w": 1440,
+   "h": 900,
+   "title": "Presence on the desktop \u00b7 interactive (choose a state)",
+   "is_interactive": true
+  },
+  "States.dc.html": {
+   "x": 1520,
+   "y": 300,
+   "w": 1440,
+   "h": 900,
+   "title": "The ten orb states and the real event behind each"
+  },
+  "Conversation.dc.html": {
+   "x": 3040,
+   "y": 300,
+   "w": 1440,
+   "h": 900,
+   "title": "Expanded voice conversation \u00b7 speaking and interruption"
+  },
+  "Approval.dc.html": {
+   "x": 4560,
+   "y": 300,
+   "w": 1440,
+   "h": 900,
+   "title": "Conversational approval bound to one exact action"
+  },
+  "Notifications.dc.html": {
+   "x": 0,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Proactive notifications \u00b7 morning brief \u00b7 quiet hours"
+  },
+  "Settings-Presence.dc.html": {
+   "x": 1520,
+   "y": 1320,
+   "w": 1440,
+   "h": 1180,
+   "title": "Settings \u00b7 Presence (wake word, hotkey, mode, orb, privacy)"
+  },
+  "Settings-Voice.dc.html": {
+   "x": 3040,
+   "y": 1320,
+   "w": 1440,
+   "h": 1180,
+   "title": "Settings \u00b7 Voice providers and model routing"
+  },
+  "Settings-Awareness.dc.html": {
+   "x": 4560,
+   "y": 1320,
+   "w": 1440,
+   "h": 1180,
+   "title": "Settings \u00b7 Desktop awareness and action risk policy"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "States.dc.html",
+  "Conversation.dc.html",
+  "Approval.dc.html",
+  "Notifications.dc.html",
+  "Settings-Presence.dc.html",
+  "Settings-Voice.dc.html",
+  "Settings-Awareness.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": 0,
+   "text": "Prometheus Presence \u2014 the sun on your desktop",
+   "kind": "title1",
+   "maxW": 5900
+  },
+  "n1": {
+   "x": 0,
+   "y": 2640,
+   "w": 900,
+   "text": "Every state shown is driven by a real event in the Presence service (wake detector, VAD, transcription, model stream, speech playback, approval gate). Nothing is animated for effect alone. Gold stays the identity: white-hot core, amber corona; colour is used only where it carries meaning."
+  }
+ },
+ "designSystems": []
+}

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prometheus Presence on the desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#08090E}
+a{color:#F7D98B}a:hover{color:#F8C557}
+@keyframes pr-spin{to{transform:rotate(360deg)}}
+@keyframes pr-pulse{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.06);opacity:1}}
+@keyframes pr-wave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.pr-spin{animation:pr-spin 2.2s linear infinite}
+.pr-pulse{animation:pr-pulse 1.1s ease-in-out infinite}
+.pr-wave{animation:pr-wave .9s ease-in-out infinite;transform-origin:center}
+@media (prefers-reduced-motion: reduce){.pr-spin,.pr-pulse,.pr-wave{animation:none}}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #F7D98B;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: radial-gradient(ellipse at 30% 20%, #1A1D27 0%, #0C0E14 60%, #08090E 100%); color: #F4F3EF; font-family: 'Segoe UI Variable Text','Segoe UI',Inter,'Noto Sans',sans-serif; font-size: 13px">
+
+  <div aria-label="Another application (a code editor) has focus" style="position: absolute; left: 60px; top: 70px; width: 980px; height: 720px; border-radius: 10px; background: #15171D; border: 1px solid #2A2D36; box-shadow: 0 30px 80px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden">
+    <div style="height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #1B1E25; border-bottom: 1px solid #2A2D36; color: #8A8F9C; font-size: 12px">
+      <span style="width: 10px; height: 10px; border-radius: 50%; background: #3A3E49"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #3A3E49"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #3A3E49"></span>
+      <span style="margin-left: 12px">bracket_v3.py — Editor (another app, focused)</span>
+    </div>
+    <div style="flex: 1; display: flex">
+      <div style="width: 200px; background: #17191F; border-right: 1px solid #2A2D36; padding: 14px; display: flex; flex-direction: column; gap: 8px; color: #6F7482; font-size: 12px">
+        <span>bracket_v3.py</span><span>loads.csv</span><span>fea_results.json</span><span>README.md</span>
+      </div>
+      <div style="flex: 1; padding: 18px 22px; font-family: 'Cascadia Code',Consolas,monospace; font-size: 13px; line-height: 22px; color: #7D8290; white-space: pre">def bracket_stress(load_n, thickness_mm):
+    area = WIDTH_MM * thickness_mm
+    return load_n / area
+
+for t in (3.0, 4.0, 5.0):
+    print(t, bracket_stress(1200, t))</div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 1080px; top: 70px; width: 300px; display: flex; flex-direction: column; gap: 10px">
+    <span style="font-size: 11px; letter-spacing: 0.12em; color: #9297A6; font-weight: 600">PREVIEW A STATE</span>
+    <div role="radiogroup" aria-label="Presence state" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{states}}" as="s" hint-placeholder-count="10">
+        <button type="button" role="radio" aria-checked="{{s.checked}}" onClick="{{s.pick}}" style="{{s.btnStyle}}">{{s.name}}</button>
+      </sc-for>
+    </div>
+    <p style="margin: 6px 0 0; color: #9297A6; font-size: 12px; line-height: 18px">{{cur.why}}</p>
+  </div>
+
+  <section aria-label="Prometheus conversation overlay" style="position: absolute; right: 60px; bottom: 150px; width: 380px; border-radius: 16px; background: rgba(16,19,27,0.94); border: 1px solid #343847; box-shadow: 0 24px 60px rgba(0,0,0,0.55); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: {{cur.ring}}"></span>
+      <span style="font-size: 11px; letter-spacing: 0.14em; font-weight: 600; color: {{cur.ring}}">{{cur.label}}</span>
+      <span style="flex: 1"></span>
+      <span style="{{cur.micStyle}}">{{cur.mic}}</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 11px; color: #9297A6">{{cur.youLabel}}</span>
+      <p style="margin: 0; font-size: 15px; line-height: 22px; color: #F4F3EF">{{cur.you}}</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid #242733">
+      <span style="font-size: 11px; color: #9297A6">{{cur.meLabel}}</span>
+      <p style="margin: 0; font-size: 15px; line-height: 22px; color: #F7D98B">{{cur.me}}</p>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <button type="button" style="height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #FF6B5E; background: rgba(255,107,94,0.12); color: #FF9A90; font-size: 12px; font-weight: 600">Interrupt</button>
+      <button type="button" style="height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #343847; background: transparent; color: #F4F3EF; font-size: 12px">Mic off</button>
+      <button type="button" style="height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #343847; background: transparent; color: #F4F3EF; font-size: 12px">Private</button>
+      <button type="button" style="height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #343847; background: transparent; color: #F4F3EF; font-size: 12px">Open Prometheus</button>
+    </div>
+  </section>
+
+  <div aria-label="Floating solar orb" style="position: absolute; right: 60px; bottom: 30px; width: 104px; height: 104px">
+    <div class="{{cur.ringClass}}" style="position: absolute; inset: 0; border-radius: 50%; border: 3px {{cur.ringLine}} {{cur.ring}}; box-sizing: border-box"></div>
+    <div class="{{cur.sunClass}}" style="position: absolute; inset: 14px; border-radius: 50%; background: {{cur.sun}}; box-shadow: 0 0 {{cur.glow}}px rgba(244,181,44,0.45)"></div>
+    <sc-if value="{{cur.waves}}" hint-placeholder-val="{{ false }}">
+      <div aria-hidden="true" style="position: absolute; left: 30px; right: 30px; top: 40px; height: 24px; display: flex; align-items: center; justify-content: space-between">
+        <span class="pr-wave" style="width: 4px; height: 24px; border-radius: 2px; background: #1A1204"></span>
+        <span class="pr-wave" style="width: 4px; height: 24px; border-radius: 2px; background: #1A1204; animation-delay: .15s"></span>
+        <span class="pr-wave" style="width: 4px; height: 24px; border-radius: 2px; background: #1A1204; animation-delay: .3s"></span>
+        <span class="pr-wave" style="width: 4px; height: 24px; border-radius: 2px; background: #1A1204; animation-delay: .45s"></span>
+        <span class="pr-wave" style="width: 4px; height: 24px; border-radius: 2px; background: #1A1204; animation-delay: .6s"></span>
+      </div>
+    </sc-if>
+    <sc-if value="{{cur.badge}}" hint-placeholder-val="{{ false }}">
+      <span style="position: absolute; right: -2px; top: -2px; min-width: 24px; height: 24px; border-radius: 12px; background: {{cur.ring}}; color: #1A1204; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{cur.badgeText}}</span>
+    </sc-if>
+    <span style="{{cur.micDot}}" aria-label="{{cur.micAria}}"></span>
+  </div>
+
+  <div style="position: absolute; left: 60px; bottom: 30px; display: flex; gap: 18px; align-items: center; color: #9297A6; font-size: 12px">
+    <span>Ctrl+Shift+Space works from any app</span>
+    <span>·</span>
+    <span>Say “Prometheus” when the wake word is on</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { k: 'listening' }; }
+  renderVals() {
+    const G = 'radial-gradient(circle at 42% 38%, #FFFDF2 0%, #FFE7A3 22%, #F4B52C 52%, #FF8A24 78%, #A86B2D 100%)';
+    const DIM = 'radial-gradient(circle at 42% 38%, #E9DDBF 0%, #B08A3E 45%, #6E4A20 80%, #3A2A16 100%)';
+    const GREY = 'radial-gradient(circle at 42% 38%, #C9CCD6 0%, #7A7F8C 50%, #3A3E49 100%)';
+    const micOn = 'padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(247,217,139,0.14); color: #F7D98B';
+    const micWake = 'padding: 3px 9px; border-radius: 999px; font-size: 11px; background: rgba(146,151,166,0.14); color: #C9CCD6';
+    const micOff = 'padding: 3px 9px; border-radius: 999px; font-size: 11px; background: rgba(146,151,166,0.12); color: #9297A6';
+    const D = {
+      dormant: { name: 'Dormant', label: 'READY', ring: '#4A3A1E', ringLine: 'solid', sun: DIM, glow: 10, mic: 'Wake word listening · local', micStyle: micWake, youLabel: 'Last thing you said', you: '“What does the bracket stress come to at 4 mm?”', meLabel: 'Prometheus said', me: 'About 25 megapascals. Details are in the Companion.', why: 'Wake-word monitoring only: audio is checked on this PC for “Prometheus” and dropped. Nothing is recorded.' },
+      wake: { name: 'Wake word', label: 'HEARD YOU', ring: '#F7D98B', ringLine: 'solid', sun: G, glow: 30, ringClass: 'pr-pulse', mic: 'Listening', micStyle: micOn, youLabel: 'Wake word', you: '“Prometheus…”', meLabel: 'Prometheus', me: 'Yes?', why: 'The local spotter fired (score above the threshold, outside the cool-down). The orb answers in under 300 ms.' },
+      listening: { name: 'Listening', label: 'LISTENING', ring: '#F7D98B', ringLine: 'solid', sun: G, glow: 26, waves: true, mic: 'Listening', micStyle: micOn, youLabel: 'You, live', you: 'compare the latest bracket run with the previous revision', meLabel: 'Prometheus', me: '…', why: 'The microphone is capturing your request. The bars follow your real voice level; it stops on a pause.' },
+      transcribing: { name: 'Transcribing', label: 'TRANSCRIBING', ring: '#F4B52C', ringLine: 'dashed', ringClass: 'pr-spin', sun: G, glow: 20, mic: 'Mic closed', micStyle: micOff, youLabel: 'You said', you: 'Compare the latest bracket run with the previous revision.', meLabel: 'Prometheus', me: 'Checking the words on this PC…', why: 'Speech ended. whisper.cpp turns it into text on this computer; it is sent automatically in hands-free mode.' },
+      thinking: { name: 'Thinking', label: 'THINKING', ring: '#FF8A24', ringLine: 'dotted', ringClass: 'pr-spin', sun: G, glow: 22, mic: 'Mic closed', micStyle: micOff, youLabel: 'You asked', you: 'Compare the latest bracket run with the previous revision.', meLabel: 'Prometheus', me: 'On it.', why: 'The model is answering (the request is in flight). “On it.” is spoken only because the request really started.' },
+      speaking: { name: 'Speaking', label: 'SPEAKING', ring: '#F4B52C', ringLine: 'solid', ringClass: 'pr-pulse', sun: G, glow: 44, mic: 'Listening for interruptions', micStyle: micOn, youLabel: 'You asked', you: 'Compare the latest bracket run with the previous revision.', meLabel: 'Speaking now', me: 'Revision 3 is 18 percent lighter and still meets the stress limit. One caution: the margin on fatigue drops to 1.3.', why: 'Audio is playing; the corona follows the real playback level. Speak over it to interrupt.' },
+      interrupted: { name: 'Interrupted', label: 'INTERRUPTED', ring: '#F6B44B', ringLine: 'solid', sun: G, glow: 12, mic: 'Listening', micStyle: micOn, youLabel: 'You, over the voice', you: '“Wait — what was the fatigue margin?”', meLabel: 'Stopped speaking', me: 'Revision 3 is 18 percent lighter and still—', why: 'Your voice was detected over playback (echo removed). Speech stopped in under 250 ms; the full answer stays in the conversation.' },
+      working: { name: 'Working', label: 'WORKING · engineering_lab', ring: '#F4B52C', ringLine: 'dashed', ringClass: 'pr-spin', sun: G, glow: 24, badge: true, badgeText: '2', mic: 'Mic closed', micStyle: micOff, youLabel: 'Running', you: 'engineering_lab · compare · PRJ-BRACKET V2 → V3', meLabel: 'Prometheus', me: 'Comparing the two revisions.', why: 'A tool is running. The badge counts the real tool calls in this answer.' },
+      approval: { name: 'Approval', label: 'NEEDS YOUR OK', ring: '#F6B44B', ringLine: 'solid', ringClass: 'pr-pulse', sun: G, glow: 18, badge: true, badgeText: '!', mic: 'Listening for yes or no', micStyle: micOn, youLabel: 'Waiting on', you: 'write_file · reports/bracket_v3.md (new file, 2.1 KB)', meLabel: 'Prometheus asked', me: 'Shall I write the report to reports/bracket_v3.md? Say “yes, do it” or “no”.', why: 'The approval gate is holding one exact action. A spoken yes counts only for this action and for 30 seconds.' },
+      error: { name: 'Error', label: 'SOMETHING FAILED', ring: '#FF6B5E', ringLine: 'solid', sun: DIM, glow: 6, mic: 'Wake word listening · local', micStyle: micWake, youLabel: 'You asked', you: 'Compare the latest bracket run with the previous revision.', meLabel: 'What went wrong', me: 'Groq is rate-limited and no other provider is set up. Nothing was sent elsewhere.', why: 'A real failure (provider, microphone or speech). The line says what failed and what to do.' },
+      private: { name: 'Private', label: 'PRIVATE · MIC OFF', ring: '#3A3E49', ringLine: 'solid', sun: GREY, glow: 0, mic: 'Microphone off', micStyle: micOff, youLabel: 'Private mode', you: 'The microphone stream is closed. Wake word and voice are off.', meLabel: 'Still available', me: 'Type in the Companion, or press Ctrl+Shift+Space to leave Private mode.', why: 'The audio device is closed, not muted. Hiding the orb would not do this; Private mode does.' }
+    };
+    const order = ['dormant','wake','listening','transcribing','thinking','speaking','interrupted','working','approval','error','private'];
+    const cur = Object.assign({ ringClass: '', sunClass: '', waves: false, badge: false, badgeText: '' }, D[this.state.k]);
+    const live = ['wake','listening','speaking','interrupted','approval'].includes(this.state.k);
+    cur.micDot = 'position: absolute; left: 4px; bottom: 6px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #08090E; background: ' + (this.state.k === 'private' ? '#6B7080' : live ? '#FF6B5E' : '#9297A6');
+    cur.micAria = this.state.k === 'private' ? 'Microphone off' : live ? 'Microphone capturing' : 'Wake-word monitoring';
+    const states = order.map((k) => ({ name: D[k].name, checked: k === this.state.k ? 'true' : 'false', pick: () => this.setState({ k }),
+      btnStyle: 'height: 36px; border-radius: 8px; font-size: 12px; text-align: left; padding: 0 12px; ' + (k === this.state.k ? 'border: 1px solid #F4B52C; background: rgba(244,181,44,0.14); color: #F7D98B; font-weight: 600' : 'border: 1px solid #343847; background: #10131B; color: #C9CCD6') }));
+    return { states, cur };
+  }
+}
+</script>
+</body>
+</html>

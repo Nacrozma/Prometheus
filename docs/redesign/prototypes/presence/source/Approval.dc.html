@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Conversational approval</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#08090E}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: radial-gradient(ellipse at 30% 20%, #1A1D27 0%, #0C0E14 60%, #08090E 100%); color: #F4F3EF; font-family: 'Segoe UI Variable Text','Segoe UI',Inter,'Noto Sans',sans-serif; font-size: 13px">
+  <div aria-hidden="true" style="position: absolute; left: 60px; top: 70px; width: 760px; height: 720px; border-radius: 10px; background: #15171D; border: 1px solid #2A2D36; opacity: 0.55"></div>
+
+  <section aria-label="Approval needed" style="position: absolute; right: 60px; top: 120px; width: 520px; box-sizing: border-box; border-radius: 18px; background: rgba(16,19,27,0.97); border: 1px solid #F6B44B; box-shadow: 0 30px 80px rgba(0,0,0,0.6); padding: 22px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="font-size: 11px; letter-spacing: 0.14em; font-weight: 700; color: #F6B44B">NEEDS YOUR OK</span>
+      <span style="padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(246,180,75,0.16); color: #F6B44B">HIGH RISK · overwrites a file</span>
+      <span style="flex: 1"></span>
+      <span role="timer" aria-label="Voice answer accepted for 24 more seconds" style="font-family: 'Cascadia Code',Consolas,monospace; font-size: 12px; color: #C9CCD6">0:24</span>
+    </div>
+    <p style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">Overwrite reports/bracket_v3.md with the new comparison?</p>
+    <div style="border-radius: 12px; background: #0C0E14; border: 1px solid #242733; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; gap: 10px"><span style="width: 90px; color: #9297A6; font-size: 12px">Tool</span><span style="font-family: 'Cascadia Code',Consolas,monospace; font-size: 12px">write_file</span></div>
+      <div style="display: flex; gap: 10px"><span style="width: 90px; color: #9297A6; font-size: 12px">Target</span><span style="font-family: 'Cascadia Code',Consolas,monospace; font-size: 12px">workspace/reports/bracket_v3.md</span></div>
+      <div style="display: flex; gap: 10px"><span style="width: 90px; color: #9297A6; font-size: 12px">Change</span><span style="font-size: 12px">replaces 1.4 KB with 2.1 KB · +38 −21 lines</span></div>
+      <div style="display: flex; gap: 10px"><span style="width: 90px; color: #9297A6; font-size: 12px">Action id</span><span style="font-family: 'Cascadia Code',Consolas,monospace; font-size: 12px; color: #C9CCD6">a7f3·9c21 (this exact content)</span></div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 12px; color: #9297A6">Prometheus said</span>
+      <p style="margin: 0; font-size: 15px; line-height: 22px; color: #F7D98B">“This replaces the existing report. Shall I overwrite it? Say ‘yes, do it’ or ‘no’.”</p>
+    </div>
+    <div role="status" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(247,217,139,0.08); border: 1px solid rgba(247,217,139,0.3)">
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: #FF6B5E"></span>
+      <span style="font-size: 13px">Listening for “yes, do it” or “no”. Anything else is ignored and the card stays.</span>
+    </div>
+    <div style="display: flex; gap: 10px">
+      <button type="button" style="flex: 1; height: 44px; border-radius: 10px; border: none; background: #F4B52C; color: #1A1204; font-size: 14px; font-weight: 700">Approve this once</button>
+      <button type="button" style="flex: 1; height: 44px; border-radius: 10px; border: 1px solid #343847; background: transparent; color: #F4F3EF; font-size: 14px">Deny</button>
+    </div>
+    <span style="font-size: 12px; line-height: 18px; color: #9297A6">A yes approves only this action, once. If the content changes, a new approval is asked. Critical actions and arm motion never accept a spoken yes.</span>
+  </section>
+
+  <section aria-label="How risk tiers behave" style="position: absolute; left: 100px; top: 140px; width: 640px; display: flex; flex-direction: column; gap: 12px">
+    <span style="font-size: 11px; letter-spacing: 0.12em; color: #9297A6; font-weight: 600">RISK TIERS</span>
+    <sc-for list="{{tiers}}" as="r" hint-placeholder-count="4">
+      <div style="display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: rgba(16,19,27,0.92); border: 1px solid #242733">
+        <span style="width: 92px; flex-shrink: 0; font-size: 11px; letter-spacing: 0.12em; font-weight: 700; color: {{r.color}}">{{r.name}}</span>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 13px; line-height: 19px">{{r.examples}}</span>
+          <span style="font-size: 12px; line-height: 18px; color: #9297A6">{{r.rule}}</span>
+        </div>
+      </div>
+    </sc-for>
+  </section>
+
+  <div aria-label="Floating orb waiting for approval" style="position: absolute; right: 60px; bottom: 40px; width: 96px; height: 96px">
+    <div style="position: absolute; inset: 0; border-radius: 50%; border: 3px solid #F6B44B"></div>
+    <div style="position: absolute; inset: 13px; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #FFFDF2 0%, #FFE7A3 22%, #F4B52C 52%, #FF8A24 78%, #A86B2D 100%)"></div>
+    <span style="position: absolute; right: -2px; top: -2px; width: 24px; height: 24px; border-radius: 12px; background: #F6B44B; color: #1A1204; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center">!</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { tiers: [
+      { name: 'LOW', color: '#5FD39A', examples: 'Open an app, a known file or a website · search · read what is on screen when asked', rule: 'Runs straight away when you allow it in Settings; otherwise asks.' },
+      { name: 'MODERATE', color: '#7DB8FF', examples: 'Change an ordinary app setting · organise files · reversible changes', rule: 'Asks every time by default. A spoken yes is accepted.' },
+      { name: 'HIGH', color: '#F6B44B', examples: 'Overwrite a file · install software · change project data or system settings', rule: 'Always asks. Spoken yes accepted only for this exact action, within 30 s.' },
+      { name: 'CRITICAL', color: '#FF6B5E', examples: 'Delete or irreversible changes · security settings · physical arm movement', rule: 'Card only, typed confirmation, or refused outright. Never by voice. Arm interlocks unchanged.' }
+    ] };
+  }
+}
+</script>
+</body>
+</html>

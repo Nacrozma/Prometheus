@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Expanded voice conversation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#08090E}
+a{color:#F7D98B}a:hover{color:#F8C557}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: radial-gradient(ellipse at 30% 20%, #1A1D27 0%, #0C0E14 60%, #08090E 100%); color: #F4F3EF; font-family: 'Segoe UI Variable Text','Segoe UI',Inter,'Noto Sans',sans-serif; font-size: 13px">
+  <div aria-hidden="true" style="position: absolute; left: 60px; top: 70px; width: 700px; height: 720px; border-radius: 10px; background: #15171D; border: 1px solid #2A2D36; opacity: 0.55"></div>
+
+  <section aria-label="Voice conversation" style="position: absolute; right: 60px; top: 50px; width: 600px; height: 800px; box-sizing: border-box; border-radius: 18px; background: rgba(16,19,27,0.96); border: 1px solid #343847; box-shadow: 0 30px 80px rgba(0,0,0,0.6); display: flex; flex-direction: column; overflow: hidden">
+    <header style="display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-bottom: 1px solid #242733">
+      <div aria-hidden="true" style="position: relative; width: 48px; height: 48px">
+        <div style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid #F4B52C"></div>
+        <div style="position: absolute; inset: 7px; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #FFFDF2 0%, #FFE7A3 22%, #F4B52C 52%, #FF8A24 78%, #A86B2D 100%); box-shadow: 0 0 30px rgba(244,181,44,0.5)"></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 11px; letter-spacing: 0.14em; font-weight: 700; color: #F4B52C">SPEAKING · LOCAL VOICE (ALBA)</span>
+        <span style="font-size: 16px; font-weight: 600">Bracket revisions</span>
+      </div>
+      <span style="flex: 1"></span>
+      <span style="padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(247,217,139,0.14); color: #F7D98B">Mic: listening for interruptions</span>
+    </header>
+
+    <div role="radiogroup" aria-label="Conversation mode" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 12px 20px; border-bottom: 1px solid #242733">
+      <button type="button" role="radio" aria-checked="true" style="height: 34px; border-radius: 8px; border: 1px solid #F4B52C; background: rgba(244,181,44,0.14); color: #F7D98B; font-size: 12px; font-weight: 600">Hands-free</button>
+      <button type="button" role="radio" aria-checked="false" style="height: 34px; border-radius: 8px; border: 1px solid #343847; background: transparent; color: #C9CCD6; font-size: 12px">Push-to-talk</button>
+      <button type="button" role="radio" aria-checked="false" style="height: 34px; border-radius: 8px; border: 1px solid #343847; background: transparent; color: #C9CCD6; font-size: 12px">Review first</button>
+      <button type="button" role="radio" aria-checked="false" style="height: 34px; border-radius: 8px; border: 1px solid #343847; background: transparent; color: #C9CCD6; font-size: 12px">Private</button>
+    </div>
+
+    <div style="flex: 1; min-height: 0; overflow: hidden; padding: 18px 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="align-self: flex-end; max-width: 440px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end">
+        <span style="font-size: 11px; color: #9297A6">You · spoken · sent automatically (hands-free)</span>
+        <p style="margin: 0; padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: #1E2230; font-size: 15px; line-height: 22px">Compare the latest bracket run with the previous revision.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; max-width: 520px">
+        <span style="font-size: 11px; color: #9297A6">Prometheus · spoken reply</span>
+        <p style="margin: 0; font-size: 17px; line-height: 26px; color: #F7D98B">Revision 3 is 18 percent lighter and still meets the stress limit. One caution: the fatigue margin drops to 1.3.</p>
+        <span style="font-size: 11px; color: #9297A6">Short on purpose. The warning is always kept in the spoken version.</span>
+      </div>
+      <details open style="border-radius: 12px; border: 1px solid #242733; background: #0C0E14; padding: 12px 14px">
+        <summary style="cursor: pointer; color: #C9CCD6; font-size: 12px; font-weight: 600">Full written answer · from engineering_lab (model calculation, not a measurement)</summary>
+        <table style="margin-top: 10px; width: 100%; border-collapse: collapse; font-size: 12px">
+          <thead><tr style="color: #9297A6; text-align: left"><th style="padding: 6px 4px; font-weight: 600">Quantity</th><th style="padding: 6px 4px; font-weight: 600">V2</th><th style="padding: 6px 4px; font-weight: 600">V3</th><th style="padding: 6px 4px; font-weight: 600">Change</th></tr></thead>
+          <tbody style="font-family: 'Cascadia Code',Consolas,monospace">
+            <tr style="border-top: 1px solid #242733"><td style="padding: 6px 4px">Mass</td><td style="padding: 6px 4px">212 g</td><td style="padding: 6px 4px">174 g</td><td style="padding: 6px 4px; color: #5FD39A">−18%</td></tr>
+            <tr style="border-top: 1px solid #242733"><td style="padding: 6px 4px">Peak stress</td><td style="padding: 6px 4px">19.8 MPa</td><td style="padding: 6px 4px">24.6 MPa</td><td style="padding: 6px 4px">limit 40</td></tr>
+            <tr style="border-top: 1px solid #242733"><td style="padding: 6px 4px">Fatigue margin</td><td style="padding: 6px 4px">1.9</td><td style="padding: 6px 4px">1.3</td><td style="padding: 6px 4px; color: #F6B44B">below 1.5 target</td></tr>
+          </tbody>
+        </table>
+      </details>
+      <div role="status" style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: rgba(246,180,75,0.10); border: 1px solid rgba(246,180,75,0.4)">
+        <span style="font-size: 11px; letter-spacing: 0.12em; font-weight: 700; color: #F6B44B">INTERRUPTED</span>
+        <span style="color: #F4F3EF; font-size: 13px">You spoke at 0:04 — speech stopped in 180 ms. Listening.</span>
+      </div>
+      <div style="align-self: flex-end; max-width: 440px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end">
+        <span style="font-size: 11px; color: #F7D98B">You · listening now</span>
+        <p style="margin: 0; padding: 10px 14px; border-radius: 14px 14px 4px 14px; border: 1px dashed #F7D98B; font-size: 15px; line-height: 22px; color: #F7D98B">Wait — why did the fatigue margin drop…</p>
+      </div>
+    </div>
+
+    <footer style="display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid #242733">
+      <button type="button" style="height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid #FF6B5E; background: rgba(255,107,94,0.12); color: #FF9A90; font-size: 13px; font-weight: 600">Interrupt (Esc)</button>
+      <button type="button" style="height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid #343847; background: transparent; color: #F4F3EF; font-size: 13px">Mic off</button>
+      <span style="flex: 1"></span>
+      <a href="#" style="font-size: 13px">Open in Companion</a>
+    </footer>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
