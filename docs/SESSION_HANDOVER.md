@@ -576,3 +576,22 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   phases, commits, tests, builds, measurements median/p95, what is not validated: real mic/speakers on Windows, any
   real cloud provider, end-to-end speech latency, false wakes). README only after the owner validates on real
   hardware. Then ATLAS Presence A (audit + prototype) in `atlas/`. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.
+  (Done: handover given in chat on 2026-12-29.)
+
+## ATLAS Presence (2026-12-29) — Phase A done (audit + prototype), no code changed, no version bump
+
+* Directive: the owner-approved "ATLAS Co-Pilot — Presence Evolution" (full text was pasted in chat; ATLAS is a general
+  co-pilot, blue identity, no Prometheus imports, no second history/memory/router/task store/approval system, no
+  version/tag/release without the owner).
+* Audit: `atlas/docs/PRESENCE_ARCHITECTURE_AUDIT.md` (extend vs new, shortcut conflict, wake-word evaluation,
+  echo-cancellation finding: capture already requests `echoCancellation`, unmeasured during playback; risk-tier map;
+  phase plan). Prototype: `atlas/docs/presence/` (7 boards on the real `src/orb/draw.ts`, Emblem and tokens; shots and
+  production comparisons at 1320×860; typechecks under `tsconfig.app.json`).
+* Decisions to carry into B: Ctrl+Shift+Space becomes the global talk shortcut (opt-in), the summon shortcut stays
+  Ctrl+Alt+Space, `desktop.rs` reservation changes from "refused" to "talk shortcut"; Presence settings follow the
+  production single-column Settings layout (the prototype's two columns were for one-screen review only); new state
+  machine `core/src/presence.rs`, settings section with `#[serde(default)]`.
+* Next action: ATLAS Presence B — `core/src/presence.rs` lifecycle state machine (Rust-owned, emitted as a topic),
+  talk shortcut through the existing registrar in `src-tauri/src/presence.rs`, Private mode; Rust + vitest +
+  typecheck + lint + e2e; then C (sherpa-onnx keyword spotter spike: crate 2.x vs C API, Windows capture).
+

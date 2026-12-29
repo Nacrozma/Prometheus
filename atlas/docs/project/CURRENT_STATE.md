@@ -1,11 +1,17 @@
 # Current state
 
-**Updated:** 2026-12-28 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
+**Updated:** 2026-12-29 · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` (the repository's default branch;
 there is no `main`) · **Latest published:** [atlas-v1.2.0](https://github.com/Nacrozma/Prometheus/releases/tag/atlas-v1.2.0)
 (2026-12-28, the Spatial AI Workshop plus A1; setup SHA-256 `13e39fe5166c72ee97ffce37b017b9e5a7859ac652eae684820ef8cece25d361`, MSI `9a277853c9b19b5113fb9356dcc078476628b23ba22e1865df463e13d21367d3`,
 release run 52246941584 at `05c5ea5`: checks, build, no-test-hooks check, fresh install, upgrade from 1.1.0 (schema 11 → 12
 with backup) and uninstall all passed on Windows). Published on the owner's go-ahead under the standing release
 authorisation. Previous: 1.1.0 (2026-12-05, `90fde5f6…b8816`), 1.0.0 (2026-12-01, `4b4119e7…ad44d3`), 0.7.0 (2026-11-21). 0.6.0 was never published.
+
+**Presence (2026-12-29, in progress):** the owner-approved "ATLAS Co-Pilot — Presence Evolution" programme (phases A–L).
+**Phase A done:** architecture audit `docs/PRESENCE_ARCHITECTURE_AUDIT.md` and visual prototype `docs/presence/`
+(10 orb states on the real orb code, overlay, conversation, conversational approval, notices, settings, privacy;
+compared with production at 1320×860). No app code changed; no version change. Next: Phase B (Rust-owned Presence
+state machine, global talk shortcut, Private mode).
 
 **Next generation (2026-12-13):** baseline audit `docs/NEXT_GENERATION_AUDIT.md`. The owner's transformation programme
 assigned A0 and A1 first. **A0 done:** README status table corrected (PDF and DOCX supported, Excel not; Windows-only

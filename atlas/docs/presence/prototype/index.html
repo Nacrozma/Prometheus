@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1320" />
+<title>ATLAS Presence — visual prototype</title>
+<!-- Design prototype only (Phase A). Served by the app's own Vite: `pnpm exec vite` then
+     /docs/presence/prototype/index.html?board=<states|desktop|conversation|approval|notices|settings|privacy>.
+     It reuses production code: the floating orb's drawing (src/orb/draw.ts), the ATLAS emblem
+     (src/components/Emblem.tsx), the design tokens (src/styles/tokens.css) and lucide icons. Nothing
+     here is wired to the app; every value on screen is sample content. -->
+<link rel="stylesheet" href="../../../node_modules/@fontsource-variable/inter/index.css" />
+<link rel="stylesheet" href="../../../node_modules/@fontsource-variable/sora/index.css" />
+<link rel="stylesheet" href="../../../node_modules/@fontsource-variable/jetbrains-mono/index.css" />
+<link rel="stylesheet" href="../../../src/styles/tokens.css" />
+<link rel="stylesheet" href="./presence.css" />
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="./main.tsx"></script>
+</body>
+</html>
