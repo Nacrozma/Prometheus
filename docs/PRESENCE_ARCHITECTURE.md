@@ -1,11 +1,11 @@
 # Presence architecture
 
-Status: **Phases A–K implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
+Status: **Phases A–L implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
 voice-activity endpointing, hands-free submission, barge-in with echo cancellation, desktop-wide orb with
 captions, spoken-reply track, optional premium voice, optional Anthropic provider with routing profiles, desktop
-awareness with screen inspection on request, risk-tiered actions with conversational approvals, proactive notices with quiet hours and a morning brief). Security:
-`docs/PRESENCE_SECURITY.md`. Later phases are listed at the
-end as planned, not implemented. Design reference: `docs/redesign/prototypes/presence/`.
+awareness with screen inspection on request, risk-tiered actions with conversational approvals, proactive notices with quiet hours and a morning brief, engineering integration). Security:
+`docs/PRESENCE_SECURITY.md`. User guide: `docs/PRESENCE_USER_GUIDE.md`. What is and is not validated:
+`docs/PRESENCE_VALIDATION_REPORT.md`. Design reference: `docs/redesign/prototypes/presence/`.
 Audit and decisions: `docs/PRESENCE_ARCHITECTURE_AUDIT.md`.
 
 ## One authority per concern
@@ -307,6 +307,31 @@ The existing gate, extended (no second approval store):
   notices held overnight, files changed in the workspace since yesterday, a waiting approval), shown in the
   Companion and the history, no model call.
 
-## Planned (not implemented yet)
+## Engineering integration (Phase L)
 
- and conversational approvals · K proactive notifications · L engineering integration.
+Presence talks to the existing engineering platform; it keeps no engineering data of its own.
+
+* **"What's happening with my project?"** → `engineering_lab` action `project_status` (optional `project_id`,
+  default the most recently changed project). `eng.projects.status_summary(project, assess(project), store.list())`
+  reads the project record and the stored experiment outputs: current revision, requirements met / not met, the
+  latest linked experiment and its validation class, open risks, pending proposals, and a `spoken` summary of two or
+  three sentences. If anything is met only by model results it says "Those results are from models, not physical
+  tests". Nothing is run or written.
+* **"Compare the latest experiment with the previous revision"** → the existing `compare` action with `project_id`
+  (and `revisions`); the system prompt names both routes and forbids inventing progress, tests or measurements.
+* **Engineering notices** (`app/services/presence/engineering_events.py`, from the Companion's new `tool_detail`
+  signal carrying a tool's real arguments and result): a test run (pytest, cargo/npm/pnpm/yarn/go/dotnet/mvn/gradle
+  test, vitest, jest, ctest, unittest, as a command, not a word in another command) passed (low) or failed (normal,
+  with the runner's summary line); a build finished or failed; an experiment recorded (low); a project whose
+  requirements are all met after `project_status`/`project_assess` (milestone, once per project and revision, says
+  when that rests on model results). A finished turn inside a Forge mission is announced as that mission's step.
+  Anything unrecognised gives no notice.
+* **Per-kind controls:** Settings → Presence → "Which notices may interrupt" (replies, failures, approvals,
+  engineering). An unticked kind is still written to Activity; reminders are always delivered.
+
+## Not implemented
+
+A spoken summary without a model (the project summary is read out by the model's reply, through the spoken
+track); notices for long-running work outside Prometheus (CI runs, builds started in another terminal); user-defined
+monitoring conditions ("tell me when the build on main fails"). These need a watcher with its own permissions and are
+left for a later milestone.

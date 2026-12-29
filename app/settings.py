@@ -101,6 +101,7 @@ DEFAULTS: Dict[str, Any] = {
     "presence_brief": "off",                # morning brief time, or off
     "presence_brief_last": "",              # the date of the last brief (once a day)
     "presence_notice_voice": False,         # say urgent notices aloud (never during quiet hours)
+    "presence_notice_off": [],              # notice categories kept to the history only (proactive.CATEGORIES)
 }
 
 TYPES = {k: type(v) for k, v in DEFAULTS.items()}

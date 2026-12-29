@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Optional
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from ..services.presence.hotkey import HotkeyStatus, parse
 from . import theme as T
@@ -147,6 +147,21 @@ class PresenceSettings(QWidget):
         self.notice_voice.setChecked(bool(self.settings.get("presence_notice_voice")))
         self.notice_voice.toggled.connect(lambda on: self._set("presence_notice_voice", on))
         v.addWidget(SettingRow("Say urgent notices aloud", "Reminders and waiting approvals are spoken when they arrive, with the voice on this computer (or your online voice if Speak replies is on). Never during quiet hours.", self.notice_voice))
+        from ..services.presence.proactive import CATEGORIES
+
+        kinds = QWidget()
+        g = QGridLayout(kinds)
+        g.setContentsMargins(0, 0, 0, 0)
+        g.setHorizontalSpacing(14)
+        off = self.settings.get("presence_notice_off") or []
+        self.notice_kinds = {}
+        for i, (key, text) in enumerate(CATEGORIES):
+            box = QCheckBox(text)
+            box.setChecked(key not in off)
+            box.toggled.connect(lambda _on, k=key: self._notice_kind(k))
+            g.addWidget(box, i // 2, i % 2)
+            self.notice_kinds[key] = box
+        v.addWidget(SettingRow("Which notices may interrupt", "Unticked kinds are still written to Activity, without a pop-up, caption or sound. Your reminders always come through.", kinds))
 
         row = QWidget()
         rh = QHBoxLayout(row)
@@ -187,6 +202,9 @@ class PresenceSettings(QWidget):
         name = "wake-word model" if what == "wake" else "voice detector"
         pct = int(100 * got / total) if total else 0
         self.voice.setText(f"Downloading the {name}: {pct}%")
+
+    def _notice_kind(self, key: str) -> None:
+        self._set("presence_notice_off", [k for k, b in self.notice_kinds.items() if not b.isChecked()])
 
     def _set(self, key: str, value) -> None:
         self.settings.set(key, value)

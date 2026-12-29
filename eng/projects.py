@@ -744,6 +744,53 @@ def assess(project: dict, experiments) -> List[dict]:
     return out
 
 
+def status_summary(project: dict, assessment: List[dict], experiments: List[dict]) -> dict:
+    """What is happening with a project, from its own record only: the current revision, requirement verdicts, open risks,
+    pending proposals and the latest linked experiment. `spoken` is two or three plain sentences for a voice reply. Nothing
+    is computed or run; "met" here means met by stored results, and the summary says when no physical test backs it."""
+    verdicts: Dict[str, int] = {}
+    for row in assessment:
+        verdicts[row.get("verdict", "no evidence")] = verdicts.get(row.get("verdict", "no evidence"), 0) + 1
+    active = [r for r in assessment if r.get("verdict") not in ("waived", "withdrawn")]
+    met = [r for r in active if r.get("verdict") == "met"]
+    not_met = [r for r in active if r.get("verdict") == "not met"]
+    hw_met = [r for r in met if r.get("strongest_validation") == "hardware tested"]
+    open_risks = [k for k in project.get("risks", []) if k.get("status") == "open"]
+    pending = [p for p in project.get("proposals", []) if p.get("status") == "pending"]
+    linked = {x.get("id"): x for x in project.get("experiments", [])}
+    latest = None
+    for e in experiments:                       # newest first, as ExperimentStore.list returns them
+        if e.get("id") in linked:
+            latest = {"id": e["id"], "title": e.get("title") or e.get("model") or e["id"], "model": e.get("model"),
+                      "validation_status": e.get("validation_status"), "created_at": e.get("created_at"),
+                      "revision": linked[e["id"]].get("revision")}
+            break
+    rev = project.get("current_revision")
+    title = project.get("title") or project.get("id", "the project")
+    lines = [f"{title}" + (f", revision {rev}" if rev else "") + (f": {len(met)} of {len(active)} requirements met"
+                                                                  if active else ": no requirements recorded yet") + "."]
+    if not_met:
+        lines.append("Not met: " + "; ".join(f"{r['id']} {str(r.get('text', ''))[:60]}" for r in not_met[:2])
+                     + (f" and {len(not_met) - 2} more" if len(not_met) > 2 else "") + ".")
+    if latest:
+        lines.append(f"Latest experiment: {latest['title']}" + (f" on {latest['revision']}" if latest.get("revision") else "")
+                     + (f" ({latest['validation_status']})" if latest.get("validation_status") else "") + ".")
+    if met and not hw_met:
+        lines.append("Those results are from models, not physical tests.")
+    extras = []
+    if open_risks:
+        extras.append(f"{len(open_risks)} open risk{'s' if len(open_risks) != 1 else ''}")
+    if pending:
+        extras.append(f"{len(pending)} proposal{'s' if len(pending) != 1 else ''} waiting for you")
+    if extras:
+        lines.append(" and ".join(extras).capitalize() + ".")
+    return {"project_id": project.get("id"), "title": title, "current_revision": rev,
+            "revisions": [v.get("id") for v in project.get("revisions", [])], "requirements": len(active), "met": len(met),
+            "not_met": [{"id": r["id"], "text": r.get("text", "")} for r in not_met], "verdicts": verdicts,
+            "met_by_hardware_test": len(hw_met), "open_risks": len(open_risks), "pending_proposals": len(pending),
+            "latest_experiment": latest, "all_met": bool(active) and len(met) == len(active), "spoken": " ".join(lines)}
+
+
 # ---------------------------------------------------------------------- export
 def export(project: dict, experiments, outdir: str, eng_dir: Optional[str] = None) -> Dict[str, str]:
     """Write a self-contained export: `<id>-export.json` (project, assessment, full linked experiment records with their file

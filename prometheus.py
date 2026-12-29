@@ -2130,6 +2130,18 @@ def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optio
             return {"status": "success", "files": files}
         if act == "project_list":
             return {"status": "success", **projects.list()}
+        if act == "project_status":   # "what's happening with my project?": from the record and stored runs only
+            if not pid:
+                listed = sorted(projects.list()["projects"], key=lambda r: str(r.get("updated_at") or ""), reverse=True)
+                if not listed:
+                    return {"status": "success", "spoken": "There are no engineering projects yet. Create one in Engineering → Projects.",
+                            "projects": []}
+                pid = listed[0]["id"]
+            prj = projects.get(pid)
+            summary = eng_prj.status_summary(prj, eng_prj.assess(prj, store), store.list())
+            return {"status": "success", **summary,
+                    "note": "Built from the project record and stored experiment outputs; nothing was run. Say 'model results' "
+                            "for anything not hardware tested. Read 'spoken' aloud as is, or shorten it."}
         if act in ("project_get", "project_assess", "project_export", "project_link"):
             prj = projects.get(pid)
             if act == "project_get":
@@ -2202,7 +2214,7 @@ def tool_engineering_lab(action: str = "catalog", model: str = "", params: Optio
                 f.write(arm_benchmark.to_csv(trials))
             return {"status": "success", "sheet": path, "trials": len(trials),
                     "next": "measure the tip at each trial with a calibrated instrument and fill the meas_* columns; nothing has been measured"}
-        return {"status": "error", "message": "action must be catalog, describe, run, list, get, rerun, report, project_list, project_get, "
+        return {"status": "error", "message": "action must be catalog, describe, run, list, get, rerun, report, project_list, project_status, project_get, "
                                               "project_assess, project_export, project_link, compare, suggest, guide, propose, "
                                               "validation_status, hil_simulation or arm_benchmark_sheet"}
     except EngError as e:
@@ -2804,6 +2816,9 @@ Capabilities (each one only through its tools, and only as far as the operator h
     control loops, arm dynamics and uncertainty use engineering_lab; record=true keeps a re-runnable experiment.
     Say which validation class a result has (analytically verified, numerically verified, simulation tested,
     hardware tested, awaiting physical validation) and never present a model output as a measurement.
+    "What's happening with my project?" → engineering_lab project_status (its 'spoken' summary is built from the
+    record); "compare the latest experiment with the previous revision" → engineering_lab compare with project_id
+    (and revisions). Answer from what those return; never invent progress, tests or measurements.
 
 OPERATIONAL RULES:
 - Lead directly with the substance. Skip introductory fluff and greetings.
@@ -4252,7 +4267,9 @@ _RAW_TOOL_SPECS: List[Dict[str, Any]] = [
                         "records that can be re-run, reports (md/html/json/csv/pdf) and engineering projects (requirements, decisions, revisions, "
                         "linked experiments). action: catalog | describe (model) | run (model, params, record, title, objective, remember; "
                         "project_id, revision, requirements to add the run to a project) | list | get | rerun | report (experiment_id, formats, "
-                        "project_id) | project_list | project_get | project_assess | project_export (project_id) | project_link (project_id, "
+                        "project_id) | project_list | project_status (optional project_id, default the most recently changed project: "
+                        "\"what's happening with my project?\" — revision, requirements met, latest experiment, open risks, and a "
+                        "'spoken' summary to read aloud) | project_get | project_assess | project_export (project_id) | project_link (project_id, "
                         "experiment_id, revision, requirements) | compare (experiment_ids, or project_id with optional revisions; "
                         "baseline; computed from stored runs, no model is run) | suggest (text, or project_id + requirements [R1]: "
                         "catalogue models that could judge a requirement) | guide (model, optional project_id + requirements: the "

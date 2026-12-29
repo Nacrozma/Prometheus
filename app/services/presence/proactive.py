@@ -21,6 +21,9 @@ QUIET = {"off": None, "22-07": (22 * 60, 7 * 60), "23-08": (23 * 60, 8 * 60), "2
          "00-08": (0, 8 * 60)}
 QUIET_LABELS = (("off", "Off"), ("22-07", "22:00 to 07:00"), ("23-08", "23:00 to 08:00"), ("21-06", "21:00 to 06:00"),
                 ("00-08", "00:00 to 08:00"))
+#: notice categories the owner can quiet (they still go to the history); reminders are always delivered
+CATEGORIES = (("replies", "Replies while you are away"), ("problems", "Failures"), ("approvals", "Approvals waiting"),
+              ("engineering", "Engineering: tests, builds, experiments, milestones"))
 BRIEF_TIMES = ("off", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00")
 DEDUPE_S = 600.0        # the same event (same key) within 10 minutes is counted, not shown again
 BURST_S = 120.0         # tray messages within 2 minutes fold into one
@@ -34,6 +37,7 @@ class Notice:
     tone: str = "info"
     source: str = ""                            # the section it opens
     key: str = ""                               # identity for dedupe; empty = never merged
+    category: str = ""                          # replies | problems | approvals | engineering (reminders: always on)
 
 
 @dataclass
@@ -84,7 +88,8 @@ class Proactive:
         for k in [k for k, t in self._seen.items() if now - t > DEDUPE_S]:
             del self._seen[k]
         d = Delivery(n)
-        if pr == "low":
+        off = self.settings.get("presence_notice_off") or []
+        if pr == "low" or (n.category and isinstance(off, list) and n.category in off):
             return d                            # history only (the bell's count)
         quiet = self.quiet_now(now)
         if quiet and pr != "urgent":

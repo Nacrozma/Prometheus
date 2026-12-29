@@ -502,7 +502,7 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * Next action: the owner's review of
   the Cockpit on a real Windows desktop. No release or version bump without the owner.
 
-## Presence (2026-12-29) — Phases A–K implemented, no version bump, nothing published
+## Presence (2026-12-29) — Phases A–L implemented, no version bump, nothing published
 * The owner's latest message was two pasted master directives (Prometheus and ATLAS "PRESENCE EVOLUTION"),
   approving everything; phases A→L for each, Prometheus first. `PRESENCE_DIRECTION.md` keeps the original direction.
 * Commits: 866c58e (A: audit + prototype), b02fa02 (B: state engine, system-wide shortcut, Private mode; Windows run
@@ -510,8 +510,8 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   barge-in with echo cancellation), ea838b4 (F: orb + captions + spoken-reply track), ad6f8d9 (G: premium voice; Windows
   run 52513045471: build/install green, one test failed on a cp1252-written script, fixed in H), 84eab4a (H: Anthropic
   provider + routing profiles; Windows run 52515494587 green), 783366a (I: desktop awareness), then J (this
-  commit: risk tiers, conversational approvals, desktop actions, PRESENCE_SECURITY.md) as 9232ddf (Windows run 52520900518 green), then K (this commit:
-  proactive notices).
+  commit: risk tiers, conversational approvals, desktop actions, PRESENCE_SECURITY.md) as 9232ddf (Windows run 52520900518 green), then K as 9c3b900 (proactive
+  notices), then L (this commit: engineering integration, user guide, measurements); K Windows run 52522368676 green.
 * Key files: `app/services/presence/` (state, hotkey, privacy, models, wake, vad, audio, echo, spoken, transcript,
   diagnostics), `app/ui/orb_window.py` (FloatingOrb + OrbCaption), `MainWindow._orb_state/_caption`,
   `app/ui/presence_bridge.py`, `app/ui/presence_settings.py`, `MainWindow._setup_presence/_presence_talk/_presence_heard`,
@@ -566,7 +566,13 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   are opt-in; the brief is local composition from real data. Files: `app/services/presence/proactive.py`,
   `MainWindow._setup_proactive/announce/_companion_event/_approval_event/_maybe_brief`, `Notifications` (path, bump,
   clear), `feedback.ActivityDrawer`, Settings → Presence rows; tests `tests/test_presence_proactive.py`.
-* Next action: check the Windows runs for J and K. Then Phase L, engineering integration (directive): voice and
-  presence for the existing engineering lab / Forge / project intelligence (real events from tests, builds, Forge
-  missions; spoken summaries; approvals for engineering actions through the J tiers). Then PRESENCE_USER_GUIDE.md,
-  the final validation report with median/p95 figures, and the owner handover. ATLAS Presence after that. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.
+* Phase L decisions: `engineering_lab` action `project_status` + `eng.projects.status_summary` (read-only, from the
+  record and stored runs, `spoken` summary, says "models, not physical tests"); system prompt routes "what's
+  happening with my project" / "compare with the previous revision" to project_status / compare; Companion
+  `tool_detail(tool, args, result)` signal → `presence/engineering_events.classify` (test runs and builds at command
+  position, recorded experiments, all-met milestones, mission steps) → `announce`; per-kind controls
+  `presence_notice_off`. `tools/presence_measure.py` (orb, speech, idle). `docs/PRESENCE_USER_GUIDE.md` written.
+* Next action: check the Windows runs for K and L. Then the owner handover report for Prometheus Presence (all
+  phases, commits, tests, builds, measurements median/p95, what is not validated: real mic/speakers on Windows, any
+  real cloud provider, end-to-end speech latency, false wakes). README only after the owner validates on real
+  hardware. Then ATLAS Presence A (audit + prototype) in `atlas/`. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.

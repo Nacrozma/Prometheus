@@ -80,6 +80,39 @@ Not measured: how long a real output device keeps playing after the stop (`Sound
 it on real hardware; CI has no speakers), real rooms and loudspeakers, a person's voice, laptop microphones with
 automatic gain or the system's own echo cancellation, headphones.
 
+## Measurements summary (median / p95)
+
+| What | Target (directive) | Measured | Where |
+|---|---|---|---|
+| Wake word → listening indication | < 300 ms | 0.06–0.10 ms after detection (stream already open) | Linux container and Windows CI, synthetic speech |
+| Wake-word analysis per 100 ms block | — | median 0.17–0.8 ms, p95 6–10 ms | Linux container; Windows CI median 0.21–0.48 ms, p95 7–8 ms |
+| Talk shortcut → callback | — | median 0.27 ms (0.25–0.33) | Xvfb |
+| Barge-in: voice onset → speech stopped | < 250 ms | median 115 ms, p95 158 ms (+0 dB, 150 interruptions); one Windows CI run: 162 ms | simulated rooms, Linux container / Windows runner |
+| Orb state update: state signal → orb repainted | < 100 ms | median 0.43 ms, p95 0.51 ms, max 3.5 ms (300 changes) | offscreen Qt, Linux container (`tools/presence_measure.py orb`) |
+| End of speech → text (whisper.cpp) | — | 3.0 s | Windows CI runner CPU, synthetic speech |
+| Reply's first sentence → its audio ready (Piper, Alba) | — | median 136 ms, p95 185 ms (20 replies, 3 threads) | Linux container (`tools/presence_measure.py speech`) |
+| End of utterance → first spoken audio | 1.5 s (fast responses) | **not measured end to end**: recognition (3.0 s on the CI CPU) + the model's first sentence (provider-dependent, no provider reachable here) + 0.14 s voice. With whisper.cpp on a CPU like the CI runner's, the 1.5 s target is **not** met; a faster recogniser or GPU would be needed | — |
+| Idle desktop app | — | 210 MB resident, 4.8 % of one core over 30 s, window open, wake word off | Linux container (`tools/presence_measure.py idle`) |
+| False wakes | — | not measured on real audio (hours of real room audio needed) | — |
+
+## Phase L — engineering integration
+
+`tests/test_presence_engineering.py` (8 tests, pass): test runs passing (low, with "12 passed") and failing
+(normal, with the runner's summary for pytest, npm/jest and cargo), builds finished/failed, nothing for other
+commands, for a runner name inside another command (`echo pytest-like`, `grep -r make`), for errors, refusals or
+odd input; the Forge mission named in the notice; experiments recorded only when really recorded; milestones only
+when every active requirement is met, saying when that rests on model results; a quieted kind goes to history only
+while reminders still come through; `project_status` from a real project store (no projects → says so; a project
+with a revision, a measurable requirement and an open risk → "Bracket, revision V1: 0 of 1 requirements met", "1
+open risk"; the most recently changed project when no id is given); `status_summary` names unmet requirements, the
+latest linked experiment and its validation class, pending proposals, and "not physical tests".
+Real-window test (offscreen and Xvfb, pass): a failing pytest result from the Companion's signal becomes "Tests
+failed" with its summary; `ls` gives nothing; unticking Engineering stores the setting and a failed build still lands
+in Activity.
+
+Not verified: a real model choosing `project_status` / `compare` from a spoken question, and the reply spoken through
+real speakers; Forge missions running real test suites on a real project.
+
 ## Phase K — proactive notices
 
 `tests/test_presence_proactive.py` (11 tests, pass): quiet ranges across midnight; channels in front (toast) and
@@ -194,5 +227,7 @@ voices, accents, rooms and background noise are not covered by this.
 Physical Windows desktop, real microphone and speakers (the engine has only been fed recorded audio; on the CI
 machines there is no microphone), a person's voice, false wakes over hours of real audio, end-of-speech to text
 with whisper.cpp on real hardware (CI measures it on synthetic speech), barge-in with real echo and real
-loudspeakers (only simulated rooms so far), CPU and memory over a long session, any cloud voice or model provider
-(not reachable from this environment).
+loudspeakers (only simulated rooms so far), CPU and memory over a long session (only a 30 s idle sample), any
+cloud voice or model provider (not reachable from this environment), the end-to-end time from the end of a
+spoken question to the first spoken word, Windows tray balloons and focus detection, opening a site or file from a
+conversational approval on a real Windows desktop, a real model choosing engineering tools from a spoken question.

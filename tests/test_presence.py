@@ -680,6 +680,22 @@ _WINDOW_SCRIPT = textwrap.dedent(r"""
         win.proactive.local = _t.localtime
         out["notice_rows"] = (ps.quiet.currentData() == "off" and ps.quiet.count() == 5 and ps.brief.count() == 8
                               and not ps.notice_voice.isChecked())
+        # Phase L: a real tool result from the worker's signal becomes an engineering notice; a quieted kind stays in history
+        n0 = len(win.notifications.items)
+        comp.tool_detail.emit("execute_shell", {"command": "python -m pytest -q"},
+                              {"status": "nonzero_exit", "returncode": 1, "stdout": "==== 1 failed, 3 passed in 0.2s ====", "stderr": ""})
+        app.processEvents()
+        row = win.notifications.items[0] if win.notifications.items else {}
+        out["eng_test_failure_noticed"] = len(win.notifications.items) == n0 + 1 and row.get("title") == "Tests failed" and "1 failed" in row.get("body", "")
+        comp.tool_detail.emit("execute_shell", {"command": "ls"}, {"status": "success", "returncode": 0, "stdout": "", "stderr": ""})
+        app.processEvents()
+        out["eng_no_invented_event"] = len(win.notifications.items) == n0 + 1
+        ps.notice_kinds["engineering"].setChecked(False)
+        out["eng_kind_setting"] = win.settings.get("presence_notice_off") == ["engineering"] and len(ps.notice_kinds) == 4
+        comp.tool_detail.emit("execute_shell", {"command": "cargo build"}, {"status": "nonzero_exit", "returncode": 101, "stdout": "", "stderr": ""})
+        app.processEvents()
+        out["eng_quieted_still_in_history"] = win.notifications.items[0].get("title") == "Build failed"
+        ps.notice_kinds["engineering"].setChecked(True)
         print("RESULT" + json.dumps(out), flush=True)
         comp.voice = None
         win.quit()
@@ -730,7 +746,7 @@ _COMMON = ("no_voice_told", "talk_opened", "talk_closed", "gate_private", "recor
            "card_tier_shown", "typed_yes_approves", "replay_ignored", "high_needs_approve", "stale_voice_rejected",
            "voice_approve", "critical_code", "critical_code_unlocks", "critical_approved_on_card", "no_blanket",
            "expired_denied", "audited", "reminder_announced_once", "history_on_disk", "brief_once", "brief_not_twice",
-           "notice_rows")
+           "notice_rows", "eng_test_failure_noticed", "eng_no_invented_event", "eng_kind_setting", "eng_quieted_still_in_history")
 
 
 def test_window_talk_shortcut_private_mode_and_settings(tmp_path):

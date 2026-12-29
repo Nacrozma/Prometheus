@@ -775,15 +775,25 @@ class MainWindow(QMainWindow):
         self._last_kind = ""
         self.companion.activity.connect(self._companion_event)
         self.companion.approval.connect(self._approval_event)
+        self.companion.tool_detail.connect(self._engineering_event)
+
+    def _engineering_event(self, tool: str, args: dict, result: dict) -> None:
+        """Phase L: a test run, build, recorded experiment or project milestone that really happened becomes a notice."""
+        from ..services.presence.engineering_events import classify
+
+        ev = classify(tool, args, result, self.companion.conv.get("mission"))
+        if ev is not None:
+            self.announce(ev.title, ev.body, ev.priority, ev.tone, ev.source, ev.key, ev.category)
 
     def _away(self) -> bool:
         return not (self.isVisible() and self.isActiveWindow() and not self.isMinimized())
 
-    def announce(self, title: str, body: str = "", priority: str = "normal", tone: str = "info", source: str = "", key: str = "") -> str:
+    def announce(self, title: str, body: str = "", priority: str = "normal", tone: str = "info", source: str = "", key: str = "",
+                 category: str = "") -> str:
         """One real event, delivered by priority, quiet hours and whether you are in front. Returns what happened."""
         from ..services.presence.proactive import Notice
 
-        d = self.proactive.offer(Notice(title, body, priority, tone, source, key), away=self._away())
+        d = self.proactive.offer(Notice(title, body, priority, tone, source, key, category), away=self._away())
         if d.merged:
             self.notifications.bump(key)
             return "merged"
@@ -806,15 +816,23 @@ class MainWindow(QMainWindow):
         if kind == "companion" and text.startswith("Reply finished"):
             last = next((str(m.get("content") or "") for m in reversed(self.companion.messages) if m.get("role") == "assistant" and m.get("content")), "")
             first = " ".join(last.split())[:140]
-            self.announce("Prometheus answered", first or text, "normal", "ok", "Companion", f"reply:{len(self.companion.messages)}")
+            m = self.companion.conv.get("mission")
+            if m:   # a Forge mission's turn ended: say which mission, it may be waiting for the next step from you
+                from ..services.forge_missions import DISCIPLINES
+
+                name = DISCIPLINES.get(m.get("discipline", ""), {}).get("name", "Forge")
+                self.announce(f"{name} mission: step finished", f"{m.get('project', '')} — {first}" if first else str(m.get("project", "")),
+                              "normal", "ok", "Companion", f"mission:{m.get('id', '')}:{len(self.companion.messages)}", "engineering")
+            else:
+                self.announce("Prometheus answered", first or text, "normal", "ok", "Companion", f"reply:{len(self.companion.messages)}", "replies")
         elif kind == "error":
-            self.announce("Something failed", text[:160], "normal", "err", "Companion", f"error:{text[:60]}")
+            self.announce("Something failed", text[:160], "normal", "err", "Companion", f"error:{text[:60]}", "problems")
 
     def _approval_event(self, what: str, tool: str) -> None:
         if what == "waiting" and self._away():
             p = getattr(self.companion, "pending", None)
             self.announce("Needs your OK", (p.title if p is not None else tool) + " — the work is paused until you answer.",
-                          "urgent", "warn", "Companion", f"approval:{getattr(p, 'id', tool)}")
+                          "urgent", "warn", "Companion", f"approval:{getattr(p, 'id', tool)}", "approvals")
 
     def _maybe_brief(self) -> None:
         """The morning brief, once a day at the chosen time (or the first moment after it that Prometheus runs)."""

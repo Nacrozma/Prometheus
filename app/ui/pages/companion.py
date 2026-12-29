@@ -297,6 +297,7 @@ class CompanionPage(Page):
     activity = pyqtSignal(str, str)          # kind, text: "you", "companion", "error", "system"
     tool_started = pyqtSignal(str)           # tool name, when the tool loop starts running it
     tool_result = pyqtSignal(str, str)       # tool, status
+    tool_detail = pyqtSignal(str, object, object)  # tool, its arguments, its parsed result (for engineering notices)
     approval = pyqtSignal(str, str)          # "waiting" | "approved" | "denied", tool
     reply_text = pyqtSignal(str)             # the reply so far (raw markdown), then the final reply
     transcribed = pyqtSignal(str)            # a voice transcript was put in the box
@@ -1026,9 +1027,10 @@ class CompanionPage(Page):
 
     def _tool_done(self, tool: str, args: str, result: str) -> None:
         try:
-            status = json.loads(result).get("status", "")
+            parsed = json.loads(result)
+            status = parsed.get("status", "")
         except Exception:
-            status = ""
+            parsed, status = {}, ""
         # a tool's own text goes on its own line; the streamed reply continues below it
         if self.streaming is not None:
             self.streaming = None
@@ -1036,6 +1038,11 @@ class CompanionPage(Page):
         word = {"success": "done", "refused": "refused", "denied": "denied", "cancelled": "cancelled", "error": "failed", "execution_error": "failed"}.get(status, status or "done")
         self.add("Tool", f"{tool} — {word}", colour)
         self.tool_result.emit(tool, status)
+        try:
+            a = json.loads(args) if args else {}
+        except Exception:
+            a = {}
+        self.tool_detail.emit(tool, a if isinstance(a, dict) else {}, parsed if isinstance(parsed, dict) else {})
 
     def _confirm(self, tool: str, args_json: str) -> None:
         m = self.conv.get("mission")

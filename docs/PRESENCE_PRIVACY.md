@@ -78,6 +78,9 @@ the microphone but does not hide the orb.
   `<data>/notifications.json` on this computer for 14 days (at most 200), so the bell still shows them after a
   restart. "Clear notices" in the Activity drawer deletes them. The morning brief is made on this computer from your
   own reminders, notices and workspace file names; nothing is sent to make it.
+* Engineering notices (tests, builds, experiments, milestones) are made on this computer from the result of a tool
+  that ran; they go to the same notice history and nowhere else. The project summary is read from your project
+  files; it reaches your model provider only as part of the conversation, like any other tool result.
 * Desktop awareness stores nothing: the last app (if you allowed it) is held in memory for 15 minutes; a screen
   picture exists in memory until the request that carries it is sent. The settings are `presence_aware_prometheus`,
   `presence_aware_app` and `presence_screen_look`.
