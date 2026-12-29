@@ -5,6 +5,8 @@ const synth = vi.fn();
 const stopSpeech = vi.fn().mockResolvedValue(null);
 const transcribe = vi.fn();
 const cancelTranscription = vi.fn().mockResolvedValue(true);
+// The core's Presence gate: accepts by default; a test can make it refuse.
+const presenceEvent = vi.fn().mockResolvedValue({});
 vi.mock("@/lib/bridge", () => ({
   AtlasError: class AtlasError extends Error {
     constructor(
@@ -19,6 +21,7 @@ vi.mock("@/lib/bridge", () => ({
     voiceStopSpeech: () => stopSpeech(),
     voiceTranscribe: (...a: unknown[]) => transcribe(...a),
     voiceCancelTranscription: () => cancelTranscription(),
+    presenceEvent: (...a: unknown[]) => presenceEvent(...a),
   },
 }));
 
@@ -203,6 +206,7 @@ describe("voice ring and phases", () => {
 describe("push-to-talk store", () => {
   beforeEach(() => {
     transcribe.mockReset();
+    presenceEvent.mockReset().mockResolvedValue({});
     useVoice.setState({ capture: "off", error: null, draft: null });
   });
 
@@ -236,5 +240,44 @@ describe("push-to-talk store", () => {
     await useVoice.getState().startListening();
     useVoice.getState().cancelListening();
     expect(useVoice.getState().capture).toBe("off");
+    // Every step was reported to the core, in order.
+    expect(presenceEvent.mock.calls.map(([e]) => (e as { kind: string }).kind).slice(0, 3)).toEqual(["listen_start", "listen_end", "transcribed"]);
+    expect(presenceEvent).toHaveBeenLastCalledWith({ kind: "listen_cancel" });
+  });
+
+  it("asks the core before opening the microphone and respects a refusal (Private mode)", async () => {
+    const { AtlasError } = await import("@/lib/bridge");
+    useVoice.setState({ settings: { enabled: true, input_device: null, volume: 90, speed: 1 } as never, status: { stt_ready: true, fixtures: true } as never });
+    presenceEvent.mockRejectedValueOnce(new AtlasError("permission_denied", "Private mode is on, so the microphone is off. Turn Private mode off to talk."));
+    await useVoice.getState().startListening("global_shortcut");
+    expect(presenceEvent).toHaveBeenLastCalledWith({ kind: "listen_start", source: "global_shortcut" });
+    expect(useVoice.getState().capture).toBe("off");
+    expect(useVoice.getState().error).toContain("Private mode is on");
+  });
+
+  it("drops a recording the core refuses to finish, and a result the core calls stale", async () => {
+    useVoice.setState({ settings: { enabled: true, input_device: null, volume: 90, speed: 1 } as never, status: { stt_ready: true, fixtures: true } as never, draft: null });
+    // Private mode was turned on while listening: listen_end is refused, nothing is recognised.
+    await useVoice.getState().startListening();
+    presenceEvent.mockRejectedValueOnce(new Error("conflict"));
+    await useVoice.getState().stopListening();
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(useVoice.getState().capture).toBe("off");
+    // Recognised, but the core refuses the result: no draft is ever made from it.
+    transcribe.mockResolvedValueOnce({ text: "delete everything", audio_ms: 900, elapsed_ms: 40, engine: "fixture" });
+    await useVoice.getState().startListening();
+    presenceEvent.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("conflict"));
+    await useVoice.getState().stopListening();
+    expect(useVoice.getState().draft).toBeNull();
+    expect(useVoice.getState().capture).toBe("off");
+  });
+
+  it("one key press never starts and immediately stops listening", async () => {
+    useVoice.setState({ settings: { enabled: true, input_device: null, volume: 90, speed: 1 } as never, status: { stt_ready: true, fixtures: true } as never });
+    await new Promise((r) => setTimeout(r, 360));
+    await useVoice.getState().toggleListening("window");
+    await useVoice.getState().toggleListening("global_shortcut"); // the same press, seen twice
+    expect(useVoice.getState().capture).toBe("listening");
+    useVoice.getState().cancelListening();
   });
 });

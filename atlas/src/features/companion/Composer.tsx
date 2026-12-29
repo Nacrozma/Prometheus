@@ -1,4 +1,4 @@
-import { ArrowUp, Loader2, Mic, Paperclip, Square } from "lucide-react";
+import { ArrowUp, Loader2, Mic, MicOff, Paperclip, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button, IconButton } from "@/components/ui/primitives";
@@ -6,6 +6,7 @@ import { api, AtlasError } from "@/lib/bridge";
 import { modKey } from "./conversation";
 import { audio } from "@/features/voice/audioEngine";
 import { useVoice } from "@/state/voice";
+import { usePresence } from "@/features/presence/PresenceBridge";
 
 export function Composer({
   running,
@@ -42,6 +43,7 @@ export function Composer({
   const voiceOn = useVoice((s) => Boolean(s.settings?.enabled));
   const capture = useVoice((s) => s.capture);
   const toggleListening = useVoice((s) => s.toggleListening);
+  const privateMode = usePresence((p) => Boolean(p.snap?.private));
   useEffect(() => {
     if (!draft) return;
     setText((t) => (t.trim() ? `${t.trimEnd()} ${draft.text}` : draft.text));
@@ -95,20 +97,29 @@ export function Composer({
           </IconButton>
           {voiceOn && (
             <IconButton
-              label={capture === "listening" ? "Finish speaking (Esc cancels)" : capture === "transcribing" ? "Understanding what you said" : `Talk to Atlas (${modKey()}+Shift+Space)`}
+              label={
+                privateMode && capture === "off"
+                  ? "Private mode is on: the microphone is off (Settings → Presence)"
+                  : capture === "listening"
+                    ? "Finish speaking (Esc cancels)"
+                    : capture === "transcribing"
+                      ? "Understanding what you said"
+                      : `Talk to Atlas (${modKey()}+Shift+Space)`
+              }
               size="sm"
               variant={capture === "listening" ? "danger" : "ghost"}
               aria-pressed={capture === "listening"}
               aria-keyshortcuts="Control+Shift+Space"
               data-mic
               data-capture={capture}
-              disabled={capture === "transcribing"}
+              data-private={privateMode || undefined}
+              disabled={capture === "transcribing" || (privateMode && capture === "off")}
               onClick={() => {
                 audio.context();
                 void toggleListening();
               }}
             >
-              {capture === "transcribing" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Mic className="size-4" aria-hidden />}
+              {capture === "transcribing" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : privateMode ? <MicOff className="size-4" aria-hidden /> : <Mic className="size-4" aria-hidden />}
             </IconButton>
           )}
           {capture === "listening" && (

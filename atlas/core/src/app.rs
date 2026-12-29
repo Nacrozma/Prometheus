@@ -71,6 +71,9 @@ pub struct Atlas {
     pub(crate) vault_cancels: Arc<Mutex<HashMap<String, Arc<std::sync::atomic::AtomicBool>>>>,
     /// Running specialist missions, to cancel them.
     pub(crate) mission_cancels: Mutex<HashMap<String, CancellationToken>>,
+    /// The voice lifecycle (Presence): the one authority for what the microphone and speakers
+    /// are doing and whether the microphone may be used.
+    pub presence: crate::presence::PresenceEngine,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -86,6 +89,8 @@ impl Atlas {
             Some(p) => Db::open(p)?,
             None => Db::open_in_memory()?,
         });
+        // Private mode survives a restart: the microphone stays off until the owner turns it off.
+        let private = Settings::load(&db).map(|s| s.presence.private).unwrap_or(false);
         let registry = Arc::new(ToolRegistry::default());
         crate::tools::builtin::register_all(&registry)?;
         let recovered = tasks::recover_after_restart(&db)?;
@@ -155,6 +160,7 @@ impl Atlas {
             vault_queue: Mutex::new(None),
             vault_cancels: Arc::new(Mutex::new(HashMap::new())),
             mission_cancels: Mutex::new(HashMap::new()),
+            presence: crate::presence::PresenceEngine::new(private),
         });
         // Specialist missions left running when Atlas closed are marked interrupted, never resumed.
         if let Ok(n) = crate::specialists::recover(&atlas.db)
@@ -232,20 +238,72 @@ impl Atlas {
         if let Some(pid) = &new.default_provider_id {
             providers::get(&self.db, pid)?;
         }
-        new.desktop.shortcut = crate::desktop::parse_shortcut(&new.desktop.shortcut)?;
+        new.desktop.shortcut = crate::desktop::parse_summon_shortcut(&new.desktop.shortcut)?;
+        new.presence.talk_shortcut = crate::presence::parse_talk_shortcut(&new.presence.talk_shortcut)?;
         self.schedule_dirty.store(true, std::sync::atomic::Ordering::SeqCst);
         new.save(&self.db)?;
         audit::record(&self.db, "settings.updated", "info", None, None, json!({}));
         // Turning on something that reaches outside the window is recorded by name.
         let (a, b) = (&current.desktop, &new.desktop);
-        for (what, was, is) in [("system_notifications", a.notifications.system, b.notifications.system), ("global_shortcut", a.shortcut_enabled, b.shortcut_enabled), ("close_to_tray", a.close_to_tray, b.close_to_tray), ("proactive_paused", current.schedule.paused, new.schedule.paused)] {
+        for (what, was, is) in [
+            ("system_notifications", a.notifications.system, b.notifications.system),
+            ("global_shortcut", a.shortcut_enabled, b.shortcut_enabled),
+            ("talk_shortcut", current.presence.talk_shortcut_enabled, new.presence.talk_shortcut_enabled),
+            ("close_to_tray", a.close_to_tray, b.close_to_tray),
+            ("proactive_paused", current.schedule.paused, new.schedule.paused),
+        ] {
             if was != is {
                 audit::record(&self.db, "desktop.permission_changed", "info", None, None, json!({ "setting": what, "enabled": is }));
             }
         }
+        if current.presence.private != new.presence.private {
+            self.presence.set_private(new.presence.private, self.presence_activity())?;
+            audit::record(&self.db, if new.presence.private { "presence.private_on" } else { "presence.private_off" }, "info", None, None, json!({}));
+            notify(&self.bus, Topic::Presence, None);
+        }
         notify(&self.bus, Topic::Settings, None);
         notify(&self.bus, Topic::Registry, None);
         Ok(new)
+    }
+
+    // ----- Presence: the voice lifecycle -----
+
+    /// Real activity, read from the core's own records: running turns, running tool steps and
+    /// specialist missions, and approvals a task is actually waiting on.
+    pub fn presence_activity(&self) -> crate::presence::Activity {
+        let turns = self.turns.lock().map(|t| t.len()).unwrap_or(0);
+        let steps: i64 = self.db.conn().and_then(|c| Ok(c.query_row("SELECT count(*) FROM task_steps WHERE status = 'running'", [], |r| r.get(0))?)).unwrap_or(0);
+        let missions = self.mission_cancels.lock().map(|m| m.len()).unwrap_or(0);
+        crate::presence::Activity { turns, working: steps.max(0) as usize + missions, approvals: self.broker.pending_count() }
+    }
+
+    pub fn presence_status(&self) -> Result<crate::presence::PresenceSnapshot> {
+        self.presence.snapshot(self.presence_activity())
+    }
+
+    /// Apply a voice event from the window. Refusals (Private mode, a stale or impossible event)
+    /// change nothing and are returned as errors the window must respect.
+    pub fn presence_event(&self, event: &crate::presence::PresenceEvent) -> Result<crate::presence::PresenceSnapshot> {
+        let before = self.presence.snapshot(self.presence_activity())?.seq;
+        let snap = self.presence.apply(event, self.presence_activity())?;
+        if snap.seq != before {
+            notify(&self.bus, Topic::Presence, None);
+        }
+        Ok(snap)
+    }
+
+    /// Turn Private mode on or off (the tray and the window use this; it is saved like any setting).
+    pub fn set_private_mode(&self, on: bool) -> Result<crate::presence::PresenceSnapshot> {
+        let mut s = self.settings()?;
+        if s.presence.private != on {
+            s.presence.private = on;
+            self.update_settings(s)?;
+        }
+        self.presence_status()
+    }
+
+    pub fn presence_history(&self) -> Vec<crate::presence::Transition> {
+        self.presence.history()
     }
 
     // ----- the owner's tasks (to-dos) -----

@@ -10,8 +10,12 @@ authorisation. Previous: 1.1.0 (2026-12-05, `90fde5f6…b8816`), 1.0.0 (2026-12-
 **Presence (2026-12-29, in progress):** the owner-approved "ATLAS Co-Pilot — Presence Evolution" programme (phases A–L).
 **Phase A done:** architecture audit `docs/PRESENCE_ARCHITECTURE_AUDIT.md` and visual prototype `docs/presence/`
 (10 orb states on the real orb code, overlay, conversation, conversational approval, notices, settings, privacy;
-compared with production at 1320×860). No app code changed; no version change. Next: Phase B (Rust-owned Presence
-state machine, global talk shortcut, Private mode).
+compared with production at 1320×860). **Phase B done:** the core owns the Presence state (`core/src/presence.rs`,
+11 states derived from capture, playback and the core's own activity records; refusals recorded in a 64-entry
+history); Private mode is saved in settings and enforced by the core (listening and transcription refused, audited,
+tray check item); a second, optional system-wide talk shortcut (default Ctrl+Shift+Space, validated, never the
+same as summon); Settings → Presence. See `docs/PRESENCE_ARCHITECTURE.md`. No version change. Not yet verified on
+Windows hardware: a talk-shortcut press from another app and the tray item. Next: Phase C (local wake word).
 
 **Next generation (2026-12-13):** baseline audit `docs/NEXT_GENERATION_AUDIT.md`. The owner's transformation programme
 assigned A0 and A1 first. **A0 done:** README status table corrected (PDF and DOCX supported, Excel not; Windows-only

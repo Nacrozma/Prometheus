@@ -1011,6 +1011,80 @@ test("desktop presence: nothing is on by default, the shortcut is validated and 
   assert.equal((await invoke("desktop_status")).shortcut_registered, null);
 });
 
+test("Presence: Private mode is enforced by the core everywhere, the talk shortcut is validated, and every step of the voice lifecycle is recorded", async () => {
+  const s0 = await invoke("settings_get");
+  assert.deepEqual(s0.presence, { private: false, talk_shortcut_enabled: false, talk_shortcut: "Ctrl+Shift+Space" }, "off by default");
+  const p0 = await invoke("presence_status");
+  assert.equal(p0.private, false);
+  assert.equal(p0.mic_live, false);
+  assert.ok(["idle", "thinking", "working", "awaiting_approval", "speaking"].includes(p0.state), p0.state);
+
+  // Turn Private mode on from Settings → Presence.
+  await go(",");
+  await (await find(exactButton("Presence"))).click();
+  await find(By.css("[data-presence-settings]"));
+  await (await find(By.css('[role=switch][aria-label="Private mode"]'))).click();
+  await driver.wait(async () => (await invoke("settings_get")).presence.private === true, 5000, "Private mode saved");
+  const p1 = await invoke("presence_status");
+  assert.equal(p1.private, true);
+  assert.equal(p1.can_listen, false);
+  await find(By.css('[data-mic="private"]'));
+  await driver.wait(() => gone("[data-sonner-toast]"), 12000).catch(() => {}); // earlier tests' toasts
+  await shot("17e-presence-settings");
+
+  // The core refuses the microphone whoever asks: the window, a shortcut, a summon.
+  for (const source of ["window", "global_shortcut", "summon"]) {
+    const r = await invoke("presence_event", { event: { kind: "listen_start", source } });
+    assert.equal(r.__error?.code, "permission_denied", `${source}: ${JSON.stringify(r)}`);
+  }
+  assert.equal((await invoke("presence_status")).mic_live, false);
+  // The talk button says why instead of opening the microphone.
+  await go("2");
+  const mic = await find(By.css("[data-mic][data-private]"));
+  assert.equal(await mic.getAttribute("disabled"), "true");
+  // Typing still works.
+  const echoes = await countText("Echo: typed in private mode");
+  await send("typed in private mode");
+  await waitForMore("Echo: typed in private mode", echoes);
+  await driver.actions().sendKeys(Key.ESCAPE).perform(); // stop a spoken reply, if any
+
+  // Off again: listening is allowed, and the whole lifecycle is accepted in order.
+  const r0 = await invoke("presence_set_private", { on: false });
+  assert.equal(r0.private, false, JSON.stringify(r0));
+  await driver.wait(async () => (await invoke("settings_get")).presence.private === false, 5000);
+  for (const kind of ["listen_start", "listen_end", "transcribed"]) {
+    const r = await invoke("presence_event", { event: kind === "listen_start" ? { kind, source: "window" } : { kind } });
+    assert.ok(!r.__error, `${kind}: ${JSON.stringify(r)}`);
+  }
+  // A stale result is refused.
+  assert.equal((await invoke("presence_event", { event: { kind: "transcribed" } })).__error?.code, "conflict");
+  const history = await invoke("presence_history");
+  assert.ok(history.some((t) => !t.accepted && t.event === "listen_start"), "the refusals are in the history");
+  assert.ok(history.some((t) => t.accepted && t.to === "transcribing"), JSON.stringify(history.slice(-6)));
+
+  // The talk shortcut: validated by the core, never the same as the summon shortcut.
+  const s1 = await invoke("settings_get");
+  for (const bad of ["Ctrl+C", "Alt+F4", "Space", s1.desktop.shortcut]) {
+    const r = await invoke("settings_update", { settings: { ...s1, presence: { ...s1.presence, talk_shortcut: bad, talk_shortcut_enabled: true } } });
+    assert.ok(r.__error, `${bad} must be refused as the talk shortcut`);
+  }
+  assert.equal((await invoke("desktop_status")).talk_registered, null, "a refused shortcut registers nothing");
+  await go(",");
+  await (await find(exactButton("Presence"))).click();
+  await (await find(By.css('[role=switch][aria-label="Talk shortcut"]'))).click();
+  await driver.wait(async () => (await invoke("settings_get")).presence.talk_shortcut_enabled === true, 5000);
+  const d1 = await invoke("desktop_status");
+  assert.ok(d1.talk_registered === "Ctrl+Shift+Space" || d1.talk_error, JSON.stringify(d1));
+  await find(By.css(d1.talk_registered ? "[data-talk-active]" : "[data-talk-error]"));
+  await (await find(By.css('[role=switch][aria-label="Talk shortcut"]'))).click();
+  await driver.wait(async () => (await invoke("desktop_status")).talk_registered === null, 5000, "released when turned off");
+
+  // Leave the defaults as they were (the audit entries are checked in core/tests/presence.rs).
+  const s2 = await invoke("settings_get");
+  await invoke("settings_update", { settings: { ...s2, presence: s0.presence } });
+  assert.deepEqual((await invoke("settings_get")).presence, s0.presence);
+});
+
 test("Atlas Forge: explorer, approved edit with revertible snapshot, terminal", async () => {
   await go("4");
   await waitText("e2e-sample");
@@ -1126,8 +1200,16 @@ test("Knowledge Vault: four formats imported and indexed, scanned PDFs refused h
 
   // Search: the passage on page 2 of the PDF, highlighted, opening the reader at that passage.
   await (await find(By.css('input[aria-label="Search the Knowledge Vault"]'))).sendKeys("glacier survey costs");
+  // Results re-render while the search settles: read a fresh element each time, not a replaced one.
+  await driver.wait(async () => {
+    try {
+      return /page 2/.test(await (await find(By.css('[data-vault-hit="glacier-report"]'))).getText());
+    } catch (e) {
+      if (e?.name === "StaleElementReferenceError") return false;
+      throw e;
+    }
+  }, 10000, "the hit names page 2");
   const hit = await find(By.css('[data-vault-hit="glacier-report"]'));
-  assert.match(await hit.getText(), /page 2/);
   await shot("23b-vault-search");
   await hit.click();
   await driver.wait(async () => /40000 euros/.test((await driver.executeScript(`return document.querySelector('[data-vault-reader] [data-cited="true"]')?.textContent ?? ""`)) ?? ""), 10000, "the reader opens at the passage");

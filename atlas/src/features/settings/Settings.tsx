@@ -12,6 +12,7 @@ import { SiblingSettingsSection } from "@/features/siblings/SiblingSettings";
 import { PersonalityPicker } from "@/features/companion/PersonalityPicker";
 import { VoiceSettingsSection } from "@/features/voice/VoiceSettings";
 import { DesktopSettingsSection } from "@/features/desktop/DesktopSettings";
+import { PresenceSettingsSection } from "@/features/presence/PresenceSettings";
 import { WorkshopSettingsSection } from "@/features/workshop/WorkshopSettings";
 import { ScheduleSettingsSection } from "@/features/tasks/ScheduleSettings";
 import { useUi, type SettingsSection } from "@/state/ui";
@@ -19,6 +20,7 @@ import { useUi, type SettingsSection } from "@/state/ui";
 const SECTIONS: { id: SettingsSection; label: string }[] = [
   { id: "companion", label: "Companion" },
   { id: "voice", label: "Voice" },
+  { id: "presence", label: "Presence" },
   { id: "desktop", label: "Desktop" },
   { id: "workshop", label: "Workshop & orb" },
   { id: "schedule", label: "Reminders & schedule" },
@@ -136,6 +138,8 @@ function Section({ id, s, save }: { id: SettingsSection; s: Settings; save: (n: 
       return <VoiceSettingsSection s={s} save={save} />;
     case "desktop":
       return <DesktopSettingsSection s={s} save={save} />;
+    case "presence":
+      return <PresenceSettingsSection s={s} save={save} />;
     case "workshop":
       return <WorkshopSettingsSection s={s} save={save} />;
     case "schedule":

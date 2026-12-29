@@ -140,6 +140,9 @@ export const SettingsSchema = z.object({
   default_project_id: z.string().nullable(),
   forge: z.object({ command_timeout_secs: z.number(), max_output_kb: z.number() }),
   workshop: WorkshopSettingsSchemaRef(),
+  presence: z
+    .object({ private: z.boolean(), talk_shortcut_enabled: z.boolean(), talk_shortcut: z.string() })
+    .default({ private: false, talk_shortcut_enabled: false, talk_shortcut: "Ctrl+Shift+Space" }),
   first_launch: z.object({ completed_at: z.string().nullable() }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
@@ -639,6 +642,7 @@ export const TOPICS = [
   "focus",
   "vault",
   "specialists",
+  "presence",
 ] as const;
 export type Topic = (typeof TOPICS)[number];
 export const ChangeEventSchema = z.object({ topic: z.enum(TOPICS), id: z.string().nullable() });
@@ -875,12 +879,38 @@ export const DesktopStatusSchema = z.object({
   shortcut_supported: z.boolean(),
   shortcut_registered: z.string().nullable(),
   shortcut_error: z.string().nullable(),
+  talk_registered: z.string().nullable().default(null),
+  talk_error: z.string().nullable().default(null),
   notifications_supported: z.boolean(),
   single_instance: z.boolean(),
   notes: z.array(z.string()),
   test_notifications_shown: z.number().nullable(),
 });
 export type DesktopStatus = z.infer<typeof DesktopStatusSchema>;
+
+// ---------- Presence: the voice lifecycle, owned by the core ----------
+export const PresenceStateSchema = z.enum(["idle", "wake_detected", "listening", "transcribing", "thinking", "speaking", "interrupted", "working", "awaiting_approval", "private", "error"]);
+export type PresenceState = z.infer<typeof PresenceStateSchema>;
+export const TalkSourceSchema = z.enum(["window", "global_shortcut", "summon", "wake"]);
+export type TalkSource = z.infer<typeof TalkSourceSchema>;
+export const PresenceSnapshotSchema = z.object({
+  state: PresenceStateSchema,
+  capture: z.enum(["off", "wake_detected", "listening", "transcribing"]),
+  playback: z.enum(["idle", "speaking", "interrupted"]),
+  private: z.boolean(),
+  mic_live: z.boolean(),
+  can_listen: z.boolean(),
+  error: z.string().nullable(),
+  activity: z.object({ turns: z.number(), working: z.number(), approvals: z.number() }),
+  seq: z.number(),
+  since_ms: z.number(),
+});
+export type PresenceSnapshot = z.infer<typeof PresenceSnapshotSchema>;
+export type PresenceEvent =
+  | { kind: "wake" | "listen_end" | "listen_cancel" | "transcribed" | "speak_start" | "speak_end" | "interrupt" | "settle" | "clear_error" }
+  | { kind: "listen_start"; source: TalkSource }
+  | { kind: "failure"; reason: string };
+export const PresenceTransitionSchema = z.object({ at_ms: z.number(), event: z.string(), from: PresenceStateSchema, to: PresenceStateSchema, accepted: z.boolean(), note: z.string().nullable() });
 
 // ---------- the owner's tasks (to-dos) ----------
 export const TodoSchema = z.object({

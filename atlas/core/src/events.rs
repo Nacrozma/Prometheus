@@ -24,6 +24,8 @@ pub enum Topic {
     Focus,
     Vault,
     Specialists,
+    /// The voice lifecycle (Presence) changed.
+    Presence,
 }
 
 #[derive(Debug, Clone, Serialize)]

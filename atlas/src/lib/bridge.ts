@@ -130,6 +130,12 @@ export const api = {
   orbSetState: (state: { phase: "idle" | "listening" | "thinking" | "speaking" | "approval" | "offline"; level: number; reduced_motion: boolean; calm: boolean }) =>
     call("orb_set_state", { state }, Void),
   orbOpenMain: () => call("orb_open_main", {}, Void),
+  // ---- Presence: the core owns the voice lifecycle; the window asks before using the microphone ----
+  presenceStatus: () => call("presence_status", {}, S.PresenceSnapshotSchema),
+  /** Rejects (code "permission_denied" or "conflict") when the core refuses: then do not capture or send. */
+  presenceEvent: (event: S.PresenceEvent) => call("presence_event", { event }, S.PresenceSnapshotSchema),
+  presenceSetPrivate: (on: boolean) => call("presence_set_private", { on }, S.PresenceSnapshotSchema),
+  presenceHistory: () => call("presence_history", {}, z.array(S.PresenceTransitionSchema)),
   orbHide: () => call("orb_hide", {}, Void),
   orbDragEnd: () => call("orb_drag_end", {}, Void),
   voiceInstallCancel: (id: string) => call("voice_install_cancel", { id }, z.boolean()),

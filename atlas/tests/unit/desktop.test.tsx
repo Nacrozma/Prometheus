@@ -109,6 +109,7 @@ describe("summoning Atlas", () => {
     voiceState = { settings: { enabled: true }, status: { stt_ready: true }, capture: "off" };
     onSummon(true);
     expect(startListening).toHaveBeenCalledTimes(1);
+    expect(startListening).toHaveBeenCalledWith("summon");
     startListening.mockClear();
     voiceState = { settings: { enabled: false }, status: { stt_ready: true }, capture: "off" };
     onSummon(true);

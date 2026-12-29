@@ -11,6 +11,8 @@ every item here turned off.
 | Keep running when the window is closed | **Off** | Closing the window quits Atlas, as before |
 | Global shortcut | **Off** (Ctrl+Alt+Space once enabled) | A system-wide shortcut is never taken without being asked |
 | Start listening when summoned | Off | The microphone never turns on by surprise |
+| Talk shortcut (Presence) | **Off** (Ctrl+Shift+Space once enabled) | A second system-wide shortcut, only for talking; see below |
+| Private mode (Presence) | Off | Turns the microphone off everywhere; see `PRESENCE_ARCHITECTURE.md` |
 | System notifications | **Off** | Atlas's own list (the bell) always works; the system's is opt-in |
 | Only when Atlas isn't in front | On | No pop-ups about what is already on screen |
 | Show what it's about | Off | Notifications can appear on a lock screen, so the default wording is generic |
@@ -29,22 +31,30 @@ The window has **no** access to the tray, shortcut or notification plugins: `cap
 grants none of them, and an end-to-end test confirms a direct call is refused. Every change goes through
 `settings_update`, which the core validates.
 
-## Global shortcut
+## Global shortcuts
 
-* **One shortcut, at most.** Changing it releases the old one first; saving unrelated settings never
+There are two, both off until turned on: **summon** (Settings → Desktop) brings Atlas forward ready to type;
+**talk** (Settings → Presence, added with Presence phase B) starts and stops listening from any app.
+
+* **One of each, at most.** The two must differ (the core refuses the same keys for both), and a change that
+  swaps them is applied by releasing both first. Changing it releases the old one first; saving unrelated settings never
   registers it twice; turning it off or quitting releases it.
 * **Validation (core):** needs Ctrl, Alt or the Windows key; letters and digits need two modifiers (so
-  Ctrl+C can never be captured); combinations the system uses (Alt+F4, Alt+Tab, Win+L, …) and Atlas's own
-  push-to-talk (Ctrl+Shift+Space) are refused.
+  Ctrl+C can never be captured); combinations the system uses (Alt+F4, Alt+Tab, Win+L, …) are refused.
+  Ctrl+Shift+Space is Atlas's in-window talk key, so it is refused as the *summon* shortcut but is the
+  default *talk* shortcut (one press, one toggle: the window ignores a second toggle within 350 ms).
 * **Conflicts:** if another app already holds it, nothing is registered and Settings → Desktop says so.
-* **What it does:** brings the window forward, opens the Companion and puts the caret in the message
+* **Talk shortcut:** with Atlas on screen it toggles listening without taking focus; with Atlas hidden it
+  brings the window forward and starts listening. In Private mode it only says that the microphone is off.
+* **What summon does:** brings the window forward, opens the Companion and puts the caret in the message
   box. With "Start listening when summoned" on and voice set up, it starts push-to-talk instead.
 * **Focus:** Atlas takes focus only here, from the tray, or when started a second time. Nothing else
   raises the window. A summon never interrupts the introduction.
 
 ## Tray
 
-* Left click: open Atlas. Menu: **Open Atlas**, **Talk to Atlas**, **Quit Atlas**.
+* Left click: open Atlas. Menu: **Open Atlas**, **Talk to Atlas**, **Private mode (microphone off)** (a
+  check item that follows the setting), **Quit Atlas**.
 * "Keep running when the window is closed" hides the window instead of quitting, and only while the tray
   icon is on (there must be a way back). Quit from the tray menu.
 * A second launch returns to the running Atlas (Windows, macOS), so there is never a second copy sharing

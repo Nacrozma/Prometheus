@@ -1,8 +1,10 @@
-//! Desktop presence in the shell: the tray icon, the global "summon" shortcut and system
-//! notifications. The shell only carries out what the core's settings allow; it holds no
-//! settings of its own.
+//! Desktop presence in the shell: the tray icon, the two system-wide shortcuts ("summon" and
+//! "talk") and system notifications. The shell only carries out what the core's settings allow;
+//! it holds no settings of its own, and whether the microphone may be used is decided by the
+//! core's Presence state machine (`atlas_core::presence`).
 
 use atlas_core::desktop::{DesktopSettings, Notifier, SystemNotice};
+use atlas_core::presence::PresenceSettings;
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
@@ -21,8 +23,8 @@ pub struct ShortcutState {
     pub error: Option<String>,
 }
 
-/// Bring the registered shortcut in line with what the settings want. At most one shortcut is
-/// ever registered; an unchanged one is not registered twice; a failure leaves none registered
+/// Bring one registered shortcut in line with what the settings want. At most one combination is
+/// registered per slot; an unchanged one is not registered twice; a failure leaves none registered
 /// and says why.
 pub fn reconcile(backend: &dyn ShortcutBackend, state: &mut ShortcutState, want: Option<&str>) {
     if state.registered.as_deref() == want {
@@ -57,6 +59,9 @@ pub struct DesktopStatus {
     pub shortcut_supported: bool,
     pub shortcut_registered: Option<String>,
     pub shortcut_error: Option<String>,
+    /// The system-wide talk shortcut, when registered.
+    pub talk_registered: Option<String>,
+    pub talk_error: Option<String>,
     pub notifications_supported: bool,
     /// Whether a second launch is redirected to the running Atlas.
     pub single_instance: bool,
@@ -69,6 +74,8 @@ pub struct DesktopStatus {
 #[derive(Default)]
 pub struct Presence {
     shortcut: Mutex<ShortcutState>,
+    talk: Mutex<ShortcutState>,
+    private_item: Mutex<Option<tauri::menu::CheckMenuItem<tauri::Wry>>>,
     tray_visible: Mutex<bool>,
     tray_supported: Mutex<bool>,
     close_to_tray: Mutex<bool>,
@@ -110,20 +117,25 @@ const TRAY_ID: &str = "atlas";
 impl Presence {
     /// Create the tray icon (hidden until the settings say otherwise).
     pub fn build_tray(&self, app: &AppHandle) {
-        use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+        use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
         use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
         let built = (|| -> tauri::Result<()> {
             let open = MenuItem::with_id(app, "open", "Open Atlas", true, None::<&str>)?;
-            let talk = MenuItem::with_id(app, "talk", "Talk to Atlas", true, None::<&str>)?;
+            let talk_item = MenuItem::with_id(app, "talk", "Talk to Atlas", true, None::<&str>)?;
+            let private = CheckMenuItem::with_id(app, "private", "Private mode (microphone off)", true, false, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Atlas", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &talk, &PredefinedMenuItem::separator(app)?, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &talk_item, &private, &PredefinedMenuItem::separator(app)?, &quit])?;
+            if let Ok(mut slot) = self.private_item.lock() {
+                *slot = Some(private.clone());
+            }
             let mut b = TrayIconBuilder::with_id(TRAY_ID).tooltip("ATLAS Co-Pilot").menu(&menu).show_menu_on_left_click(false);
             if let Some(icon) = app.default_window_icon() {
                 b = b.icon(icon.clone());
             }
             b.on_menu_event(|app, event| match event.id().as_ref() {
                 "open" => summon(app, false),
-                "talk" => summon(app, true),
+                "talk" => self::talk(app, true),
+                "private" => toggle_private(app),
                 "quit" => quit_app(app),
                 _ => {}
             })
@@ -143,8 +155,9 @@ impl Presence {
         }
     }
 
-    /// Apply the owner's desktop settings: tray visibility and the one global shortcut.
-    pub fn apply(&self, app: &AppHandle, d: &DesktopSettings) {
+    /// Apply the owner's desktop settings: tray visibility, the two global shortcuts and the tray's
+    /// Private mode tick.
+    pub fn apply(&self, app: &AppHandle, d: &DesktopSettings, p: &PresenceSettings) {
         let supported = self.tray_supported.lock().map(|s| *s).unwrap_or(false);
         let show = supported && d.tray;
         if let Some(t) = app.tray_by_id(TRAY_ID) {
@@ -160,13 +173,33 @@ impl Presence {
         if let Ok(mut l) = self.listen_on_summon.lock() {
             *l = d.shortcut_starts_listening;
         }
-        if let Ok(mut st) = self.shortcut.lock() {
-            reconcile(&PluginShortcuts(app), &mut st, d.shortcut_enabled.then_some(d.shortcut.as_str()));
+        if let (Ok(mut summon), Ok(mut talk)) = (self.shortcut.lock(), self.talk.lock()) {
+            reconcile_both(&PluginShortcuts(app), &mut summon, d.shortcut_enabled.then_some(d.shortcut.as_str()), &mut talk, p.talk_shortcut_enabled.then_some(p.talk_shortcut.as_str()));
+        }
+        if let Ok(item) = self.private_item.lock()
+            && let Some(item) = item.as_ref()
+        {
+            let _ = item.set_checked(p.private);
+        }
+    }
+
+    /// Which of Atlas's shortcuts a system key press belongs to.
+    pub fn which(&self, pressed: &tauri_plugin_global_shortcut::Shortcut) -> Option<Which> {
+        let is = |slot: &Mutex<ShortcutState>| {
+            slot.lock().ok().and_then(|s| s.registered.clone()).and_then(|r| r.parse::<tauri_plugin_global_shortcut::Shortcut>().ok()).is_some_and(|r| r.id() == pressed.id())
+        };
+        if is(&self.talk) {
+            Some(Which::Talk)
+        } else if is(&self.shortcut) {
+            Some(Which::Summon)
+        } else {
+            None
         }
     }
 
     pub fn status(&self) -> DesktopStatus {
         let sc = self.shortcut.lock().map(|s| s.clone()).unwrap_or_default();
+        let tk = self.talk.lock().map(|s| s.clone()).unwrap_or_default();
         let mut notes = Vec::new();
         if wayland() {
             notes.push("This desktop (Wayland) does not let apps register system-wide shortcuts. Use the tray icon instead.".to_string());
@@ -185,6 +218,8 @@ impl Presence {
             shortcut_supported: !wayland(),
             shortcut_registered: sc.registered,
             shortcut_error: sc.error,
+            talk_registered: tk.registered,
+            talk_error: tk.error,
             notifications_supported: true,
             single_instance: cfg!(all(not(feature = "e2e"), any(windows, target_os = "macos"))),
             notes,
@@ -207,8 +242,10 @@ impl Presence {
 
     /// Release everything registered with the system (called on exit).
     pub fn shutdown(&self, app: &AppHandle) {
-        if let Ok(mut st) = self.shortcut.lock() {
-            reconcile(&PluginShortcuts(app), &mut st, None);
+        for slot in [&self.shortcut, &self.talk] {
+            if let Ok(mut st) = slot.lock() {
+                reconcile(&PluginShortcuts(app), &mut st, None);
+            }
         }
     }
 }
@@ -222,6 +259,57 @@ pub fn summon(app: &AppHandle, listen: bool) {
         let _ = w.set_focus();
     }
     let _ = app.emit("atlas://summon", serde_json::json!({ "listen": listen }));
+}
+
+/// The talk shortcut or the tray's Talk item. The core decides whether the microphone may be
+/// used: in Private mode nothing is captured and the window only says why. With the window on
+/// screen, listening starts or stops there without taking focus from the app in front; otherwise
+/// Atlas is brought forward and starts listening.
+pub fn talk(app: &AppHandle, from_tray: bool) {
+    let private = app.try_state::<crate::AppState>().is_none_or(|s| s.atlas.presence.is_private());
+    if private {
+        let _ = app.emit("atlas://talk-refused", serde_json::json!({ "reason": "private" }));
+        return;
+    }
+    let on_screen = app.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(true));
+    if on_screen && !from_tray {
+        let _ = app.emit("atlas://talk", serde_json::json!({ "source": "global_shortcut" }));
+    } else {
+        summon(app, true);
+    }
+}
+
+/// The tray's Private mode item: saved through the core like any setting.
+fn toggle_private(app: &AppHandle) {
+    let Some(state) = app.try_state::<crate::AppState>() else { return };
+    let on = !state.atlas.presence.is_private();
+    if let Ok(saved) = state.atlas.set_private_mode(on).and_then(|_| state.atlas.settings())
+        && let Some(p) = app.try_state::<Presence>()
+    {
+        p.apply(app, &saved.desktop, &saved.presence);
+    }
+}
+
+/// Which of the two system-wide shortcuts was pressed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Which {
+    Summon,
+    Talk,
+}
+
+/// Bring both shortcut slots in line with the settings. Slots whose wanted combination changed
+/// are released first, so two shortcuts can swap combinations in one change without either
+/// failing as "already used".
+pub fn reconcile_both(backend: &dyn ShortcutBackend, summon: &mut ShortcutState, want_summon: Option<&str>, talk: &mut ShortcutState, want_talk: Option<&str>) {
+    for (st, want) in [(&mut *summon, want_summon), (&mut *talk, want_talk)] {
+        if st.registered.as_deref() != want
+            && let Some(old) = st.registered.take()
+        {
+            backend.unregister(&old);
+        }
+    }
+    reconcile(backend, summon, want_summon);
+    reconcile(backend, talk, want_talk);
 }
 
 pub fn quit_app(app: &AppHandle) {
@@ -311,5 +399,27 @@ mod tests {
         let n = b.log.borrow().len();
         reconcile(&b, &mut st, None);
         assert_eq!(b.log.borrow().len(), n);
+    }
+
+    #[test]
+    fn two_shortcuts_can_swap_combinations_in_one_change() {
+        let b = Fake::default();
+        let (mut summon, mut talk) = (ShortcutState::default(), ShortcutState::default());
+        reconcile_both(&b, &mut summon, Some("Ctrl+Alt+Space"), &mut talk, Some("Ctrl+Shift+Space"));
+        assert_eq!((summon.registered.as_deref(), talk.registered.as_deref()), (Some("Ctrl+Alt+Space"), Some("Ctrl+Shift+Space")));
+        b.log.borrow_mut().clear();
+        // Unchanged: nothing is registered again.
+        reconcile_both(&b, &mut summon, Some("Ctrl+Alt+Space"), &mut talk, Some("Ctrl+Shift+Space"));
+        assert!(b.log.borrow().is_empty());
+        // Swapped: both are released before either is registered.
+        reconcile_both(&b, &mut summon, Some("Ctrl+Shift+Space"), &mut talk, Some("Ctrl+Alt+Space"));
+        let log = b.log.borrow().clone();
+        assert_eq!(log[..2], ["unregister Ctrl+Alt+Space", "unregister Ctrl+Shift+Space"]);
+        assert_eq!((summon.error.clone(), talk.error.clone()), (None, None));
+        // Turning only the talk shortcut off leaves the summon shortcut alone.
+        b.log.borrow_mut().clear();
+        reconcile_both(&b, &mut summon, Some("Ctrl+Shift+Space"), &mut talk, None);
+        assert_eq!(*b.log.borrow(), ["unregister Ctrl+Alt+Space"]);
+        assert_eq!(talk, ShortcutState::default());
     }
 }

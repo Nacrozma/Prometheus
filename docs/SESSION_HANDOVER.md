@@ -578,7 +578,26 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   hardware. Then ATLAS Presence A (audit + prototype) in `atlas/`. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.
   (Done: handover given in chat on 2026-12-29.)
 
-## ATLAS Presence (2026-12-29) — Phase A done (audit + prototype), no code changed, no version bump
+## ATLAS Presence (2026-12-29) — Phase B done (state engine, talk shortcut, Private mode), no version bump
+
+* Core: `atlas/core/src/presence.rs` (11 derived states, refusals recorded, 64-entry history, `Topic::Presence`);
+  `settings.presence {private, talk_shortcut_enabled, talk_shortcut}` with `#[serde(default)]`; Private mode enforced
+  in `presence_event` and `voice_transcribe`, audited `presence.private_on/off`; `desktop.rs` no longer reserves
+  Ctrl+Shift+Space globally (`parse_summon_shortcut` refuses it for summon only); summon ≠ talk enforced.
+* Shell: two shortcuts told apart by hot-key id, `reconcile_both` (swap-safe); tray "Private mode (microphone off)"
+  check item; commands `presence_status/event/set_private/history`.
+* Window: `useVoice.startListening(source)` asks the core first, sends listen_end/transcribed (refusal drops the
+  audio/text), 350 ms toggle debounce; `src/features/presence/PresenceBridge.tsx` (playback/error events, closes the
+  mic on Private, `atlas://talk` + `atlas://talk-refused`); Settings → Presence; Composer mic disabled in Private.
+* Verified: `cargo test --workspace` green; vitest 26 files / 165 tests; typecheck; lint; e2e 30/30 locally (new
+  Presence test #20; vault search read hardened against a stale element seen once). Screenshot
+  `atlas/docs/screenshots/17e-presence-settings.png`. Docs: `atlas/docs/PRESENCE_ARCHITECTURE.md`, PRIVACY,
+  ATLAS_DESKTOP_PRESENCE, WHATS_NEW_SCREENSHOTS, CURRENT_STATE.
+* Not verified: a real talk-shortcut press from another app and the tray item on Windows hardware.
+* Next action: ATLAS Presence C — local wake word "ATLAS" (sherpa-onnx keyword spotter spike: crate 2.x vs C API,
+  Windows capture, never in Private mode, sends `wake` to the engine).
+
+### Phase A (earlier the same day): audit + prototype, no code changed
 
 * Directive: the owner-approved "ATLAS Co-Pilot — Presence Evolution" (full text was pasted in chat; ATLAS is a general
   co-pilot, blue identity, no Prometheus imports, no second history/memory/router/task store/approval system, no

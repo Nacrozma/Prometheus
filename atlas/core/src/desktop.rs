@@ -94,7 +94,7 @@ impl NotificationSettings {
 impl DesktopSettings {
     pub fn validate(&self) -> Result<()> {
         // The shortcut is validated even while disabled, so a bad value can never be enabled later.
-        parse_shortcut(&self.shortcut).map(|_| ())
+        parse_summon_shortcut(&self.shortcut).map(|_| ())
     }
 }
 
@@ -114,7 +114,7 @@ fn key_ok(k: &str) -> bool {
 }
 
 /// Combinations the system or nearly every app already uses; Atlas refuses to take them.
-const RESERVED: [&str; 14] = [
+const RESERVED: [&str; 13] = [
     "Alt+F4",
     "Alt+Tab",
     "Ctrl+Alt+Delete",
@@ -128,8 +128,20 @@ const RESERVED: [&str; 14] = [
     "Ctrl+Space",
     "Alt+Space",
     "Shift+Space",
-    "Ctrl+Shift+Space", // Atlas's own in-app push-to-talk
 ];
+
+/// Atlas's in-window talk shortcut. The summon shortcut may not take it (it would capture the key
+/// that starts listening); the talk shortcut may (see `presence::parse_talk_shortcut`).
+pub const IN_WINDOW_TALK: &str = "Ctrl+Shift+Space";
+
+/// Parse the summon shortcut: the general rules, and not the in-window talk shortcut.
+pub fn parse_summon_shortcut(s: &str) -> Result<String> {
+    let out = parse_shortcut(s)?;
+    if out == IN_WINDOW_TALK {
+        return Err(AtlasError::Validation(format!("shortcut \"{}\": that is Atlas's talk shortcut; choose another for bringing Atlas forward", s.trim())));
+    }
+    Ok(out)
+}
 
 /// Parse and normalise a shortcut ("ctrl + alt + space" → "Ctrl+Alt+Space").
 /// Rules: at least one modifier, exactly one key, not a reserved combination, and letters or
@@ -461,10 +473,14 @@ mod tests {
         assert_eq!(parse_shortcut("win+alt+F9").unwrap(), "Alt+Super+F9");
         assert_eq!(parse_shortcut("Ctrl+F8").unwrap(), "Ctrl+F8");
         assert_eq!(parse_shortcut("Alt+PageUp").unwrap(), "Alt+PageUp");
-        for bad in ["", "A", "Space", "Ctrl", "Ctrl+C", "Shift+F5", "Ctrl+Alt", "Ctrl+A+B", "Ctrl+Ctrl+A", "Alt+F4", "Ctrl+Alt+Delete", "Ctrl+Shift+Space", "Super+L", "Ctrl+Alt+F25", "Ctrl+Alt+F01", "Ctrl+Alt+é", "Ctrl++A", "Ctrl+Alt+Escape"] {
+        for bad in ["", "A", "Space", "Ctrl", "Ctrl+C", "Shift+F5", "Ctrl+Alt", "Ctrl+A+B", "Ctrl+Ctrl+A", "Alt+F4", "Ctrl+Alt+Delete", "Super+L", "Ctrl+Alt+F25", "Ctrl+Alt+F01", "Ctrl+Alt+é", "Ctrl++A", "Ctrl+Alt+Escape"] {
             assert!(parse_shortcut(bad).is_err(), "{bad:?} must be refused");
         }
         assert!(parse_shortcut(&"Ctrl+".repeat(40)).is_err());
+        // The summon shortcut may not take the talk shortcut's keys; any other valid one is fine.
+        assert!(parse_summon_shortcut("ctrl+shift+space").unwrap_err().to_string().contains("talk shortcut"));
+        assert_eq!(parse_summon_shortcut("Ctrl+Alt+Space").unwrap(), "Ctrl+Alt+Space");
+        assert!(DesktopSettings { shortcut: "Ctrl+Shift+Space".into(), ..Default::default() }.validate().is_err());
         assert!(DesktopSettings::default().validate().is_ok());
         let d = DesktopSettings::default();
         assert!(d.tray && !d.close_to_tray && !d.shortcut_enabled && !d.notifications.system, "nothing intrusive is on by default");

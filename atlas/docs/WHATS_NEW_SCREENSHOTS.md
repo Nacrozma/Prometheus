@@ -273,3 +273,13 @@ Immersive ORBIT with the heads-up layer (status, project title over the stage tr
 visual settings, Talk and message, caption of the latest line):
 
 ![Immersive ORBIT](screenshots/orbit-08-immersive.png)
+
+## Presence phase B (in progress, not released): Private mode and the talk shortcut
+
+Settings → Presence with Private mode on: the core reports the state, and the microphone indicator says it is
+off because of Private mode. Taken by the end-to-end run in the real app (Linux, WebKitWebDriver):
+
+![Settings → Presence, Private mode on](screenshots/17e-presence-settings.png)
+
+The tray's Private mode item and a talk-shortcut press from another app live outside the window, so this run
+cannot capture them.

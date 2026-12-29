@@ -18,6 +18,13 @@ remote server).
 **Never sent anywhere:** API keys, memories that are not relevant, files you have not asked Atlas to read,
 telemetry. Atlas has no analytics.
 
+**Microphone and Private mode (Presence):** the microphone is used only while Atlas shows "Microphone on"
+(the talk button, the talk shortcut or a summon set to listen). Before capturing, the window asks the core,
+which refuses while **Private mode** is on (Settings → Presence or the tray menu); the core also refuses to
+transcribe anything while Private mode is on, and turning it on closes a microphone that is open. Recordings
+are transcribed in memory and discarded; nothing listens in the background (there is no wake word yet).
+Private mode changes are recorded in the activity log (on/off only). Typed requests work as usual.
+
 **Web search:** only the search query is sent to Tavily, after your approval (by default).
 
 **Exports and backups** exclude keys. Diagnostics reports contain no message content and are saved only when

@@ -496,6 +496,10 @@ impl crate::app::Atlas {
 
     /// Transcribe a 16 kHz recording given as little-endian 16-bit samples. The audio is not kept.
     pub async fn voice_transcribe(&self, pcm_le: &[u8], sample_rate: u32) -> Result<Transcript> {
+        // Private mode: no recording is recognised, whatever the window sends.
+        if self.presence.is_private() {
+            return Err(AtlasError::PermissionDenied("Private mode is on, so speech is not recognised. Turn Private mode off to talk.".into()));
+        }
         let settings = self.settings()?;
         if !pcm_le.len().is_multiple_of(2) {
             return Err(AtlasError::Validation("recording data is malformed".into()));

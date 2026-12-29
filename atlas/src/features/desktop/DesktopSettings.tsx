@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge, Button, Kbd, Panel, Switch } from "@/components/ui/primitives";
 import { api, AtlasError } from "@/lib/bridge";
@@ -6,7 +6,7 @@ import { useAtlasQuery } from "@/lib/query";
 import type { Settings } from "@/lib/schemas";
 import { shortcutFromEvent, shortcutParts } from "./shortcut";
 
-function Row({ title, desc, children }: { title: string; desc?: ReactNode; children: ReactNode }) {
+export function Row({ title, desc, children }: { title: string; desc?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-4 border-b border-line-1 py-4 last:border-0">
       <div className="min-w-0 flex-1 basis-72">
@@ -18,17 +18,11 @@ function Row({ title, desc, children }: { title: string; desc?: ReactNode; child
   );
 }
 
-/** Settings → Desktop: tray, the global shortcut and notifications. Everything here can be turned off. */
-export function DesktopSettingsSection({ s, save }: { s: Settings; save: (n: Settings) => Promise<void> }) {
-  const d = s.desktop;
-  const n = d.notifications;
-  const status = useAtlasQuery("desktop-status", api.desktopStatus, ["settings"]);
-  const st = status.data;
+/** The current key combination and a "Change…" button that captures the next one. Esc cancels. */
+export function ShortcutPicker({ value, onPick, name = "shortcut" }: { value: string; onPick: (combo: string) => void; name?: string }) {
   const [capturing, setCapturing] = useState(false);
-  const set = (patch: Partial<Settings["desktop"]>) => save({ ...s, desktop: { ...d, ...patch } });
-  const setN = (patch: Partial<Settings["desktop"]["notifications"]>) => set({ notifications: { ...n, ...patch } });
-
-  // Capture the next key combination as the new shortcut. Esc cancels.
+  const pick = useRef(onPick);
+  pick.current = onPick;
   useEffect(() => {
     if (!capturing) return;
     const onKey = (e: KeyboardEvent) => {
@@ -38,12 +32,33 @@ export function DesktopSettingsSection({ s, save }: { s: Settings; save: (n: Set
       const combo = shortcutFromEvent(e);
       if (!combo) return; // still holding only modifiers
       setCapturing(false);
-      void set({ shortcut: combo });
+      pick.current(combo);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [capturing]);
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex items-center gap-1" aria-label={`Current ${name}: ${shortcutParts(value).join(" plus ")}`} data-shortcut-value={value}>
+        {shortcutParts(value).map((p) => (
+          <Kbd key={p}>{p}</Kbd>
+        ))}
+      </span>
+      <Button size="sm" onClick={() => setCapturing((c) => !c)} aria-pressed={capturing}>
+        {capturing ? "Press the keys… (Esc cancels)" : "Change…"}
+      </Button>
+    </div>
+  );
+}
+
+/** Settings → Desktop: tray, the global shortcut and notifications. Everything here can be turned off. */
+export function DesktopSettingsSection({ s, save }: { s: Settings; save: (n: Settings) => Promise<void> }) {
+  const d = s.desktop;
+  const n = d.notifications;
+  const status = useAtlasQuery("desktop-status", api.desktopStatus, ["settings"]);
+  const st = status.data;
+  const set = (patch: Partial<Settings["desktop"]>) => save({ ...s, desktop: { ...d, ...patch } });
+  const setN = (patch: Partial<Settings["desktop"]["notifications"]>) => set({ notifications: { ...n, ...patch } });
 
   const test = async () => {
     try {
@@ -88,16 +103,7 @@ export function DesktopSettingsSection({ s, save }: { s: Settings; save: (n: Set
           <Switch checked={d.shortcut_enabled} label="Global shortcut" onChange={(shortcut_enabled) => void set({ shortcut_enabled })} />
         </Row>
         <Row title="Shortcut" desc="Needs Ctrl, Alt or the Windows key. Combinations the system already uses are refused.">
-          <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1" aria-label={`Current shortcut: ${shortcutParts(d.shortcut).join(" plus ")}`} data-shortcut-value={d.shortcut}>
-              {shortcutParts(d.shortcut).map((p) => (
-                <Kbd key={p}>{p}</Kbd>
-              ))}
-            </span>
-            <Button size="sm" onClick={() => setCapturing((c) => !c)} aria-pressed={capturing}>
-              {capturing ? "Press the keys… (Esc cancels)" : "Change…"}
-            </Button>
-          </div>
+          <ShortcutPicker value={d.shortcut} onPick={(shortcut) => void set({ shortcut })} />
         </Row>
         <Row title="Start listening when summoned" desc="After the shortcut brings Atlas forward, the microphone turns on (voice must be set up). Otherwise the message box is focused.">
           <Switch checked={d.shortcut_starts_listening} label="Start listening when summoned" onChange={(shortcut_starts_listening) => void set({ shortcut_starts_listening })} />

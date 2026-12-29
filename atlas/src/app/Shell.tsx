@@ -22,6 +22,7 @@ import { SettingsPage } from "@/features/settings/Settings";
 import { TasksPage } from "@/features/tasks/Tasks";
 import { VoicePage } from "@/features/voice/Voice";
 import { PresenceProvider } from "@/features/desktop/PresenceProvider";
+import { PresenceBridge } from "@/features/presence/PresenceBridge";
 import { VoiceProvider } from "@/features/voice/VoiceProvider";
 import { useUi } from "@/state/ui";
 import { ApprovalDock } from "./ApprovalDock";
@@ -124,6 +125,7 @@ export function Shell() {
       <CommandPalette />
       <VoiceProvider />
       <PresenceProvider />
+      <PresenceBridge />
       <WorkshopPresence />
       <FocusDialog />
     </div>

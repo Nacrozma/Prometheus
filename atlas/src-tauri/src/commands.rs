@@ -56,6 +56,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         voice_status, voice_install, voice_install_cancel, voice_remove, voice_verify,
         workshop_layout, workshop_layout_save, workshop_asset, workshop_document, workshop_hand_model_status, workshop_hand_model_install, workshop_hand_model_remove, workshop_hand_model_bytes,
         orb_set_state, orb_open_main, orb_hide, orb_drag_end,
+        presence_status, presence_event, presence_set_private, presence_history,
         voice_synthesize, voice_stop_speech, voice_transcribe, voice_cancel_transcription, voice_benchmark,
         orbit_sessions, orbit_create, orbit_get, orbit_apply, orbit_propose, orbit_run_todo, orbit_delete,
     ]
@@ -192,7 +193,7 @@ fn settings_update(app: AppHandle, state: State<'_, AppState>, settings: Setting
     let saved = state.atlas.update_settings(settings)?;
     // The tray and the global shortcut follow the saved settings at once.
     if let Some(p) = app.try_state::<crate::presence::Presence>() {
-        p.apply(&app, &saved.desktop);
+        p.apply(&app, &saved.desktop, &saved.presence);
     }
     // The floating orb follows its setting at once too.
     crate::orb::sync_detached(&app, &saved.workshop);
@@ -412,6 +413,35 @@ fn e2e_vault_allow(state: State<'_, AppState>, paths: Vec<String>) -> R<()> {
 #[tauri::command]
 fn recap_dismiss(state: State<'_, AppState>) -> R<()> {
     state.atlas.recap_dismiss()
+}
+
+// ----- Presence: the voice lifecycle (owned by the core) -----
+
+#[tauri::command]
+fn presence_status(state: State<'_, AppState>) -> R<atlas_core::presence::PresenceSnapshot> {
+    state.atlas.presence_status()
+}
+
+/// A voice event from the window. A refusal (Private mode, a stale or impossible event) is an
+/// error the window must respect: it may not open the microphone or send what it recorded.
+#[tauri::command]
+fn presence_event(state: State<'_, AppState>, event: atlas_core::presence::PresenceEvent) -> R<atlas_core::presence::PresenceSnapshot> {
+    state.atlas.presence_event(&event)
+}
+
+#[tauri::command]
+fn presence_set_private(app: AppHandle, state: State<'_, AppState>, on: bool) -> R<atlas_core::presence::PresenceSnapshot> {
+    let snap = state.atlas.set_private_mode(on)?;
+    if let (Some(p), Ok(saved)) = (app.try_state::<crate::presence::Presence>(), state.atlas.settings()) {
+        p.apply(&app, &saved.desktop, &saved.presence);
+    }
+    Ok(snap)
+}
+
+/// Recent voice transitions (diagnostics and latency checks; no audio, no text).
+#[tauri::command]
+fn presence_history(state: State<'_, AppState>) -> R<Vec<atlas_core::presence::Transition>> {
+    Ok(state.atlas.presence_history())
 }
 
 /// What the desktop presence is actually doing right now (tray shown, shortcut registered or why not).

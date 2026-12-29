@@ -23,7 +23,7 @@ export function onSummon(listenRequested: boolean) {
   const v = useVoice.getState();
   if (listenRequested && v.settings?.enabled && v.status?.stt_ready && v.capture === "off") {
     audio.context();
-    void v.startListening();
+    void v.startListening("summon");
   } else {
     focusComposer();
   }

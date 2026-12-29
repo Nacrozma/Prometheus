@@ -24,6 +24,7 @@ export type SettingsSection =
   | "companion"
   | "voice"
   | "desktop"
+  | "presence"
   | "schedule"
   | "models"
   | "routing"

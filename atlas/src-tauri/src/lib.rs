@@ -90,11 +90,16 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
-                    // Only Atlas's one summon shortcut is ever registered.
-                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
-                        let listen = app.try_state::<presence::Presence>().is_some_and(|p| p.listen_on_summon());
-                        presence::summon(app, listen);
+                .with_handler(|app, shortcut, event| {
+                    // Only Atlas's two shortcuts (summon and talk) are ever registered.
+                    if event.state() != tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        return;
+                    }
+                    let Some(p) = app.try_state::<presence::Presence>() else { return };
+                    match p.which(shortcut) {
+                        Some(presence::Which::Talk) => presence::talk(app, false),
+                        Some(presence::Which::Summon) => presence::summon(app, p.listen_on_summon()),
+                        None => {}
                     }
                 })
                 .build(),
@@ -137,8 +142,8 @@ pub fn run() {
                 }
             });
             atlas.notifications.set_notifier(Arc::new(presence::ShellNotifier(handle.clone())));
-            let desktop = atlas.settings().map(|s| s.desktop).unwrap_or_default();
-            let workshop = atlas.settings().map(|s| s.workshop).unwrap_or_default();
+            let saved = atlas.settings().unwrap_or_default();
+            let (desktop, workshop, presence_settings) = (saved.desktop.clone(), saved.workshop.clone(), saved.presence.clone());
             app.manage(AppState { atlas, pending_restore: Mutex::new(None), vault_picked: Mutex::new(Default::default()) });
             let presence = presence::Presence::default();
             presence.build_tray(&handle);
@@ -155,7 +160,7 @@ pub fn run() {
                 .on_navigation(navigation_allowed)
                 .build()?;
             // Tray visibility and the global shortcut follow the saved settings.
-            app.state::<presence::Presence>().apply(&handle, &desktop);
+            app.state::<presence::Presence>().apply(&handle, &desktop, &presence_settings);
             // The floating orb, when the owner turned it on.
             orb::sync(&handle, &workshop);
             Ok(())

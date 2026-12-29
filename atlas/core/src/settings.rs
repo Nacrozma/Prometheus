@@ -41,6 +41,8 @@ pub struct Settings {
     pub forge: ForgeSettings,
     /// The Spatial Workshop, the floating orb and the experimental hand tracking.
     pub workshop: crate::workshop::WorkshopSettings,
+    /// Talking to Atlas from anywhere: Private mode and the system-wide talk shortcut.
+    pub presence: crate::presence::PresenceSettings,
     /// The one-time introduction. Owned by the core: `settings_update` cannot change it.
     pub first_launch: FirstLaunchState,
 }
@@ -624,6 +626,12 @@ impl Settings {
         }
         self.desktop.validate()?;
         self.workshop.validate()?;
+        self.presence.validate()?;
+        // The two system-wide shortcuts must differ, even while either is off (so turning both on
+        // later can never register one combination twice).
+        if crate::desktop::parse_shortcut(&self.desktop.shortcut).ok() == crate::presence::parse_talk_shortcut(&self.presence.talk_shortcut).ok() {
+            return Err(AtlasError::Validation("the talk shortcut and the summon shortcut must be different".into()));
+        }
         self.schedule.validate()?;
         self.briefing.validate()?;
         for (what, id) in [("microphone", &v.input_device), ("speaker", &v.output_device)] {
