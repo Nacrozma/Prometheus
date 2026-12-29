@@ -116,6 +116,11 @@ published. **No bench (HIL) or physical test has been performed; the arm is not 
   uninstall). The first Windows run on `ae688ed` failed: the host-compiled firmware DLL did not load under MinGW;
   fixed in `8793a1e`.
 
+**Next milestone — Presence (owner direction 2026-12-29, not started):** the owner finds Prometheus solid but missing the
+"Jarvis/Ultron feel": an always-visible avatar window, hands-free voice, research that visibly flies out of the avatar,
+visual explanations, screen awareness and acting in other apps (reference: the "Roamies" video). Direction, existing
+building blocks and five OPEN owner decisions: `PRESENCE_DIRECTION.md`. Read it before any UI or voice work.
+
 **Command cockpit (2026-12-28), implemented**, no version bump and nothing published
 (`PROMETHEUS_COMMAND_VISUAL_REPORT.md`, mockup in `redesign/prototypes/command-cockpit/`):
 * Overview → **Cockpit**, added after Home (Home unchanged): live telemetry with source, unit and interval (GPU always

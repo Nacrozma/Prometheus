@@ -501,3 +501,15 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   uninstall, tests-windows); `prometheus-tests` 52323951112 passed (tests-linux, firmware-avr).
 * Next action: the owner's review of
   the Cockpit on a real Windows desktop. No release or version bump without the owner.
+
+## Owner direction: Presence (2026-12-29) — recorded, not started
+* The owner tried Prometheus on a real PC: "very extremely solid but still doesn't give the feel Jarvis does or Ultron
+  does". Wants an always-visible avatar window, and "when asked something like research multiple animations fly out";
+  reference video "a JARVIS that actually works" (Roamies). Everything is in `docs/PRESENCE_DIRECTION.md`: what the
+  reference shows, what Prometheus already has (orb window, voice, web_search, synthetic_council, blind ghost_control
+  gated as dangerous), the eight-part experience, and five OPEN decisions (wake word, premium voice, stronger model,
+  screenshots to a vision model, acting in other apps).
+* Next action: get the owner's answers on the OPEN decisions, then Stage 1 = high-fidelity mockup of every Presence
+  state (avatar sizes, listening, research fly-out, visual explanation, action pointer, voice confirmation), then
+  production matching it. Keep the solar identity; copy nothing from the reference project.
+
