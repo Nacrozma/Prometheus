@@ -33,6 +33,8 @@ DEFAULTS: Dict[str, Any] = {
     "fallback_models": ["openai/gpt-4o", "google/gemini-2.0-flash-001"],
     "model_overrides": {},            # {"groq": "llama-3.3-70b-versatile", ...}
     "provider_priority": [],          # [] = use prometheus.py's PROVIDER_PRIORITY
+    "routing_profile": "",            # fast/standard/heavy/local/manual; "" = manual if provider_priority is set, else standard
+    "allow_paid_providers": False,    # paid providers (Anthropic) are candidates only when this is on
     "play_intro": True,               # the star-birth startup animation
     "max_console_entries": 400,
     "window_geometry": "",            # base64 QByteArray from saveGeometry()
@@ -51,7 +53,10 @@ def _coerce(key: str, value: Any) -> Any:
         if key == "voice":
             v = str(value).strip()
             return v if _VOICE_RE.match(v) else default
-        if key in ("speech_enabled", "play_intro"):
+        if key == "routing_profile":
+            v = str(value).strip().lower()
+            return v if v in ("", "fast", "standard", "heavy", "local", "manual") else default
+        if key in ("speech_enabled", "play_intro", "allow_paid_providers"):
             return bool(value) if isinstance(value, bool) else default
         if key == "speech_rate":
             return max(-50, min(100, int(value)))

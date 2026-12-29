@@ -1,6 +1,6 @@
 # Presence privacy
 
-What Presence listens to, keeps, sends and shows. Status: covers what is implemented (Phases A–G). Later phases
+What Presence listens to, keeps, sends and shows. Status: covers what is implemented (Phases A–H). Later phases
 (premium voice, Anthropic, desktop awareness) will add their own sections before they ship.
 
 ## The microphone
@@ -43,6 +43,10 @@ the microphone but does not hide the orb.
   ElevenLabs on your own account and key; nothing from your microphone. Your key stays in the system credential
   store. If it fails, that sentence is spoken with the voice on this computer instead. See
   `PRESENCE_VOICE_PROVIDERS.md`.
+* **Paid providers** (Anthropic, off unless you switch them on and agree): a request routed to Anthropic carries
+  what any model request carries (system prompt, recalled memory, your messages, tool results) to Anthropic on your
+  own account, under its terms and data retention. A transcribed voice request is no different from a typed one.
+  The Local profile sends nothing to any online provider.
 * The only network use Presence adds is the one-time download of its models (about 18 MB) from the official
   sherpa-onnx releases on github.com, when you turn the wake word on. Nothing about you is sent with it.
 

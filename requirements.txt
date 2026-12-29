@@ -1,5 +1,6 @@
 # Core (prometheus.py, CLI)
 openai>=1.0
+anthropic>=2.0     # optional Anthropic (Claude) provider: paid, used only when switched on
 python-dotenv
 
 # Optional extras used by some tools in prometheus.py

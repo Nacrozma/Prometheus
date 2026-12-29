@@ -2836,6 +2836,14 @@ PROVIDER_ENDPOINTS: Dict[str, Dict[str, Optional[str]]] = {
         "key_env": None,
         "default_model": "llama3.2",
     },
+    # Anthropic (Claude): optional and PAID, on the owner's own key (approved as opt-in 2026-12-29). Talks to the
+    # Anthropic Messages API through the official SDK (anthropic_provider.AnthropicClient), not this file's
+    # OpenAI client, and is a candidate only while paid providers are switched on (ROUTING["allow_paid"]).
+    "anthropic": {
+        "base_url": "https://api.anthropic.com",
+        "key_env": "ANTHROPIC_API_KEY",
+        "default_model": "claude-opus-5-6",
+    },
     # OPENAI removed entirely - shared/crowded key, flaky model namespace.
     # Unregister to keep the router lean; GPT-4o-class models are unreliable
     # right now anyway. (Removed 2026-10-03 by Eeman.)
@@ -2964,6 +2972,37 @@ PROVIDER_COOLDOWN_SECONDS = 60
 
 USAGE_LOG_FILE = os.path.join(DATA_DIR, "usage_log.jsonl")
 
+# ---- routing profiles (chosen by the owner; Presence Phase H) ----
+# Providers billed to the owner's own account. Never a candidate unless paid providers are switched on, and
+# never reached by an automatic fallback from a free provider: in a profile they come first or not at all,
+# and in "manual" only where the owner listed them in the provider priority.
+PAID_PROVIDERS = ("anthropic",)
+ROUTING_PROFILES = ("fast", "standard", "heavy", "local", "manual")
+ROUTING_PROFILE_TEXT = {
+    "fast": "Fast: quick replies. Groq and Cerebras first; with paid on, Claude Haiku at low effort.",
+    "standard": "Standard: the provider priority; with paid on, Claude Sonnet at medium effort first.",
+    "heavy": "Heavy: hard problems. With paid on, Claude Opus at high effort first; otherwise the same free models as Standard.",
+    "local": "Local: Ollama on this computer only. Nothing is sent to any online provider.",
+    "manual": "Manual: exactly the provider priority and models you set; paid providers only where you listed them.",
+}
+# Free providers tried first for "fast": they run on hardware built for fast output (their own claim; not
+# measured by Prometheus). Unlisted providers follow.
+FAST_ORDER = ["groq", "cerebras", "openrouter"]
+# Claude model and effort per profile when paid providers are on. The owner picks the profile; Prometheus never
+# moves to a dearer model on its own.
+ANTHROPIC_TIERS = {"fast": ("claude-haiku-5-5", "low"), "standard": ("claude-sonnet-5-6", "medium"), "heavy": ("claude-opus-5-6", "high")}
+ROUTING: Dict[str, Any] = {"profile": "standard", "allow_paid": False}
+
+
+def set_routing(profile: str, allow_paid: bool) -> List[str]:
+    """Apply a routing profile. Returns notes about anything ignored."""
+    notes = []
+    if profile not in ROUTING_PROFILES:
+        notes.append(f"Unknown routing profile '{profile}'; using Standard.")
+        profile = "standard"
+    ROUTING["profile"], ROUTING["allow_paid"] = profile, bool(allow_paid)
+    return notes
+
 
 class RotatingLLMRouter:
     """
@@ -2988,6 +3027,9 @@ class RotatingLLMRouter:
         self._usage_totals: Dict[str, Dict[str, int]] = {}
         self.last_used_provider: Optional[str] = None
         self.last_used_model: Optional[str] = None
+        # {"from", "to", "reason", "cost"} when the last answer did not come from the first choice (CLAUDE.md §7:
+        # fallbacks that change quality, privacy or cost are explained); None otherwise
+        self.last_fallback: Optional[Dict[str, str]] = None
 
         for provider, cfg in PROVIDER_ENDPOINTS.items():
             key_env = cfg["key_env"]
@@ -2995,9 +3037,16 @@ class RotatingLLMRouter:
             if not has_key:
                 continue
             try:
-                self._clients[provider] = MultiProviderClient(provider=provider)
+                if provider == "anthropic":
+                    from anthropic_provider import AnthropicClient
+
+                    client = AnthropicClient()
+                    client.usage_hook = lambda model, resp, _p=provider: self._record_usage(_p, model, resp)
+                    self._clients[provider] = client
+                else:
+                    self._clients[provider] = MultiProviderClient(provider=provider)
             except Exception as e:
-                logger.warning(f"[ROTATOR] could not initialize provider '{provider}': {e}")
+                logger.warning(f"[ROTATOR] could not initialize provider '{provider}': {type(e).__name__}: {e}")
 
         if not self._clients:
             configured_envs = [cfg["key_env"] for cfg in PROVIDER_ENDPOINTS.values() if cfg["key_env"]]
@@ -3025,21 +3074,53 @@ class RotatingLLMRouter:
         candidates = self._ranked_candidates()
         if not candidates:
             return "none"
+        tier = ANTHROPIC_TIERS.get(ROUTING["profile"]) if ROUTING["allow_paid"] else None
+        if candidates[0] == "anthropic" and tier is not None:
+            return tier[0]  # the model the profile will actually ask for
         return self._clients[candidates[0]].default_model
 
     def _is_available(self, provider: str) -> bool:
         return time.time() >= self._cooldowns.get(provider, 0)
 
+    def _plan(self) -> List[str]:
+        """The providers the routing profile allows, in order, before cooldowns."""
+        profile, paid_ok = ROUTING["profile"], ROUTING["allow_paid"]
+        if profile == "local":
+            return [p for p in self._clients if p == "ollama"]
+        order = list(FAST_ORDER) if profile == "fast" else list(PROVIDER_PRIORITY)
+        if profile in ANTHROPIC_TIERS and paid_ok:
+            order = [p for p in PAID_PROVIDERS] + [p for p in order if p not in PAID_PROVIDERS]
+        rank = {p: i for i, p in enumerate(order)}
+        allowed = [p for p in self._clients if p not in PAID_PROVIDERS or (paid_ok and p in rank)]
+        allowed.sort(key=lambda p: rank.get(p, len(order)))
+        return allowed
+
     def _ranked_candidates(self) -> List[str]:
-        available = [p for p in self._clients if self._is_available(p)]
+        plan = self._plan()
+        available = [p for p in plan if self._is_available(p)]
         if not available:
-            # Everything is cooling down at once (rare) — try the one that
+            # Everything allowed is cooling down at once (rare) — try the one that
             # failed longest ago rather than deadlocking entirely.
-            fallback = sorted(self._clients.keys(), key=lambda p: self._cooldowns.get(p, 0))
-            return fallback[:1]
-        priority_rank = {p: i for i, p in enumerate(PROVIDER_PRIORITY)}
-        available.sort(key=lambda p: priority_rank.get(p, len(PROVIDER_PRIORITY)))
+            return sorted(plan, key=lambda p: self._cooldowns.get(p, 0))[:1]
         return available
+
+    def why_no_candidate(self) -> str:
+        profile = ROUTING["profile"]
+        if profile == "local":
+            return "The Local profile uses only Ollama on this computer, and it is not set up. Start Ollama, or choose another routing profile."
+        if self._clients and all(p in PAID_PROVIDERS for p in self._clients) and not ROUTING["allow_paid"]:
+            return ("Only a paid provider (Anthropic) has a key, and paid providers are switched off. Switch them on in Settings → "
+                    "Models & providers, or add a free provider's key.")
+        if profile == "manual" and ROUTING["allow_paid"] and all(p in PAID_PROVIDERS for p in self._clients):
+            return "Manual routing uses only the providers in your provider priority; add 'anthropic' there to use it."
+        return "No LLM provider is currently available."
+
+    def routing_status(self) -> Dict[str, Any]:
+        profile = ROUTING["profile"]
+        tier = ANTHROPIC_TIERS.get(profile) if ROUTING["allow_paid"] else None
+        return {"profile": profile, "allow_paid": ROUTING["allow_paid"], "plan": self._plan(), "text": ROUTING_PROFILE_TEXT[profile],
+                "anthropic_model": tier[0] if tier and "anthropic" in self._clients else None,
+                "anthropic_effort": tier[1] if tier and "anthropic" in self._clients else None, "last_fallback": self.last_fallback}
 
     def cooldowns_remaining(self) -> Dict[str, int]:
         now = time.time()
@@ -3085,9 +3166,11 @@ class RotatingLLMRouter:
     ) -> Any:
         candidates = self._ranked_candidates()
         if not candidates:
-            raise RuntimeError("No LLM provider is currently available (all are on cooldown).")
+            raise RuntimeError(self.why_no_candidate())
 
         last_err: Optional[Exception] = None
+        first_reason = ""
+        tier = ANTHROPIC_TIERS.get(ROUTING["profile"]) if ROUTING["allow_paid"] else None
         for provider in candidates:
             client = self._clients[provider]
             # A caller-specified model ID is provider-specific (model
@@ -3095,18 +3178,29 @@ class RotatingLLMRouter:
             # the first-choice provider; anything we rotate to afterward
             # uses its own default_model instead of an ID it won't recognize.
             use_model = model if provider == candidates[0] else None
+            extra = dict(kwargs)
+            if provider == "anthropic" and tier is not None:
+                use_model = use_model or tier[0]
+                extra["effort"] = tier[1]
             try:
                 response = client.completion(
                     messages=messages, tools=tools, max_tokens=max_tokens,
-                    model=use_model, fallback_models=fallback_models, stream=stream, **kwargs,
+                    model=use_model, fallback_models=fallback_models, stream=stream, **extra,
                 )
                 self.last_used_provider = provider
                 self.last_used_model = use_model or client.default_model
-                if not stream:
+                self.last_fallback = None if provider == candidates[0] else {
+                    "from": candidates[0], "to": provider, "reason": first_reason,
+                    "cost": "cheaper (free provider)" if candidates[0] in PAID_PROVIDERS and provider not in PAID_PROVIDERS else "",
+                }
+                if not stream and not hasattr(client, "usage_hook"):  # the Anthropic client records its own, streams included
                     self._record_usage(provider, self.last_used_model, response)
                 return response
             except Exception as e:
                 last_err = e
+                if not first_reason:
+                    status = getattr(e, "status_code", None)
+                    first_reason = f"{type(e).__name__}" + (f" (HTTP {status})" if status else "")
                 msg = str(e).lower()
                 status = getattr(e, "status_code", None)
                 if status in (401, 403, 429) or "auth" in msg or "rate limit" in msg or "quota" in msg:
@@ -3155,6 +3249,12 @@ class _UnconfiguredRouter:
 
     def usage_summary(self) -> Dict[str, Any]:
         return {}
+
+    last_fallback: Optional[Dict[str, str]] = None
+
+    def routing_status(self) -> Dict[str, Any]:
+        return {"profile": ROUTING["profile"], "allow_paid": ROUTING["allow_paid"], "plan": [], "text": ROUTING_PROFILE_TEXT[ROUTING["profile"]],
+                "anthropic_model": None, "anthropic_effort": None, "last_fallback": None}
 
     def __getattr__(self, name: str):
         raise RuntimeError(self.error)
@@ -3441,6 +3541,7 @@ def tool_get_router_status() -> dict:
         "last_used_provider": llm_router.last_used_provider,
         "last_used_model": llm_router.last_used_model,
         "usage_summary": llm_router.usage_summary(),
+        "routing": llm_router.routing_status() if getattr(llm_router, "configured", False) else {"profile": ROUTING["profile"], "allow_paid": ROUTING["allow_paid"]},
     }
 
 

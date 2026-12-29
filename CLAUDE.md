@@ -326,7 +326,11 @@ Always inspect the actual current provider implementation before extending it.
 > Repository note (verified 2026-11-17): the router (`PROVIDER_ENDPOINTS` in `prometheus.py`) currently
 > configures OpenRouter, Groq, Cerebras and Ollama through OpenAI-compatible endpoints. OpenAI was removed
 > from the router on purpose by the owner (comment dated 2026-10-03 in the code); do not re-add it without the
-> owner's decision. Anthropic and Mistral are not configured yet; adding a paid service needs the owner's approval.
+> owner's decision. Mistral is not configured; adding a paid service needs the owner's approval.
+> Update 2026-12-29 (owner-approved Presence directive): Anthropic is configured as an optional, **paid** provider
+> (`anthropic_provider.py`, official SDK), used only while "Use paid providers" is on. Routing profiles
+> fast/standard/heavy/local/manual (`ROUTING` in `prometheus.py`) decide the order; a free provider never falls
+> back to a paid one. Docs: `docs/PRESENCE_ARCHITECTURE.md` → Providers and routing.
 
 Requirements
 

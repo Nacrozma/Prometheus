@@ -338,7 +338,7 @@ _X11_SCRIPT = textwrap.dedent(r"""
                     or not ctypes.util.find_library("Xtst"), reason="needs Linux, xvfb-run and libXtst")
 def test_x11_global_shortcut_grabs_fires_and_detects_conflict(tmp_path):
     script = tmp_path / "x11_hotkey.py"
-    script.write_text(_X11_SCRIPT)
+    script.write_text(_X11_SCRIPT, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY")}
     out = subprocess.run(["xvfb-run", "-a", sys.executable, "-I", str(script), ROOT], capture_output=True,
                          text=True, timeout=60, env=env)
@@ -589,7 +589,7 @@ _WINDOW_SCRIPT = textwrap.dedent(r"""
 
 def _run_window(tmp_path, xvfb: bool):
     script = tmp_path / "window.py"
-    script.write_text(_WINDOW_SCRIPT)
+    script.write_text(_WINDOW_SCRIPT, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY", "QT_QPA_PLATFORM")}
     env.update(PROMETHEUS_HOME=str(tmp_path / "home"), PROMETHEUS_WORKSPACE=str(tmp_path / "ws"))
     from app.credentials import KNOWN_KEYS

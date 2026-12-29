@@ -1,8 +1,8 @@
 # Presence architecture
 
-Status: **Phases A–G implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
+Status: **Phases A–H implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
 voice-activity endpointing, hands-free submission, barge-in with echo cancellation, desktop-wide orb with
-captions, spoken-reply track, optional premium voice). Later phases are listed at the
+captions, spoken-reply track, optional premium voice, optional Anthropic provider with routing profiles). Later phases are listed at the
 end as planned, not implemented. Design reference: `docs/redesign/prototypes/presence/`.
 Audit and decisions: `docs/PRESENCE_ARCHITECTURE_AUDIT.md`.
 
@@ -195,7 +195,38 @@ The shortcut is released first, a model download is cancelled and the audio engi
 (`PresenceBridge.shutdown`), then the existing order (reminders, gestures, orb,
 Companion, arm, ORBIT, speech, tray).
 
+## Providers and routing (`anthropic_provider.py`, `ROUTING` in `prometheus.py`, Phase H)
+
+Still one router (`RotatingLLMRouter`), extended rather than duplicated.
+
+* **Anthropic (Claude)** is an optional, **paid** provider on the owner's own key (`ANTHROPIC_API_KEY`, saved in
+  Settings → Models & providers like the other keys). `AnthropicClient` talks to the Messages API through the
+  official `anthropic` SDK and translates to and from the OpenAI shape the core reads (`choices[0].message`,
+  `choices[0].delta`, `tool_calls`), so the terminal, HUD and desktop are unchanged. It sends adaptive thinking
+  with `output_config.effort`, `max_tokens` of at least 16,000 (thinking counts against it), server-side refusal
+  fallbacks (`fallbacks="default"`, not on Haiku) and `block_binding: drop_block`. Claude's own content blocks are
+  replayed unchanged when that turn comes back in the history; the core rebuilds its system prompt every turn, so
+  blocks from earlier turns are dropped by the API rather than failing. A model that rejects the beta extras is
+  retried once without them. A refusal with no output becomes a sentence. Streamed calls are counted too.
+* **Routing profiles** (Settings → Models & providers → Routing; saved as `routing_profile` and
+  `allow_paid_providers` in the shared HUD config, so the terminal and HUD follow them):
+
+  | Profile | Order (free) | With paid on |
+  |---|---|---|
+  | Fast | Groq, Cerebras, OpenRouter, then the rest | Claude Haiku, effort low, first |
+  | Standard | the provider priority | Claude Sonnet, effort medium, first |
+  | Heavy | the provider priority (same free models as Standard) | Claude Opus, effort high, first |
+  | Local | Ollama only; nothing online, paid or not | — |
+  | Manual | the provider priority and model overrides exactly | Anthropic only where listed |
+
+  An install from before profiles keeps its behaviour: Manual if it had set a provider priority, else Standard.
+* **Paid gate:** with "Use paid providers" off (the default, behind a disclosure), Anthropic is never a candidate,
+  even with a key. A free provider never falls back to a paid one; a paid first choice may fall back to a free one,
+  and `last_fallback` says so (shown under Routing). Only a paid key with paid off → a sentence saying why.
+* Usage stays token counts (no invented prices). The Claude model IDs come from Anthropic's model list as of
+  2026-12-29. **No live Anthropic request was made** (no key, host not reachable from the build environment).
+
 ## Planned (not implemented yet)
 
-H optional Anthropic provider and routing profiles · I desktop awareness ·
+I desktop awareness ·
 J risk-tiered actions and conversational approvals · K proactive notifications · L engineering integration.

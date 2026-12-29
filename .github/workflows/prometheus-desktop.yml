@@ -51,7 +51,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install dependencies (no Whisper/PyTorch)
-        run: pip install openai python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pyserial sherpa-onnx==1.12.40 pytest
+        run: pip install openai anthropic python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pyserial sherpa-onnx==1.12.40 pytest
       - name: Test suite
         env:
           QT_QPA_PLATFORM: offscreen
@@ -75,7 +75,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install build dependencies
-        run: pip install openai python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pyserial sherpa-onnx==1.12.40 pyinstaller
+        run: pip install openai anthropic python-dotenv psutil Pillow PyQt6 PyOpenGL numpy sounddevice soundfile edge-tts keyring pyserial sherpa-onnx==1.12.40 pyinstaller
 
       - name: Build the app (PyInstaller, one folder)
         run: |

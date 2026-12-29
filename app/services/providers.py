@@ -56,3 +56,34 @@ def set_model(name: str, model: str) -> List[str]:
     cfg.set("model_overrides", overrides)
     cfg.save()
     return g.apply_router_settings(cfg)
+
+
+PROFILE_LABELS = {"fast": "Fast", "standard": "Standard", "heavy": "Heavy", "local": "Local only", "manual": "Manual"}
+PAID_DISCLOSURE = ("With paid providers on, requests the routing profile sends to Anthropic carry the conversation — the system "
+                   "prompt, recalled memory, your messages and tool results — to Anthropic, billed per token on your own Anthropic "
+                   "account under Anthropic's terms and data retention. Prometheus counts tokens; it does not know your prices. "
+                   "A free provider never falls back to a paid one: Anthropic is used only where the profile puts it first, or "
+                   "where you listed it yourself (Manual).")
+
+
+def routing() -> Dict[str, Any]:
+    """The saved routing choice (the HUD's own config, shared with the terminal's router)."""
+    import gui_orb as g
+    from gui_config import AppConfig
+
+    cfg = AppConfig()
+    return {"profile": g.routing_profile_of(cfg), "allow_paid": bool(cfg.get("allow_paid_providers"))}
+
+
+def set_routing(profile: str, allow_paid: bool) -> List[str]:
+    """Save the routing profile and the paid-provider switch, and apply them to the running router."""
+    import gui_orb as g
+    from gui_config import AppConfig
+
+    if profile not in PROFILE_LABELS:
+        return [f"Unknown routing profile '{profile}'."]
+    cfg = AppConfig()
+    cfg.set("routing_profile", profile)
+    cfg.set("allow_paid_providers", bool(allow_paid))
+    cfg.save()
+    return g.apply_router_settings(cfg)

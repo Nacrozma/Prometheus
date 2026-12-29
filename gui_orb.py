@@ -211,10 +211,18 @@ def apply_router_settings(config: AppConfig) -> list:
 
     overrides = config.get("model_overrides") or {}
     for name, client in llm_router._clients.items():
-        client.default_model = overrides.get(name) or _DEFAULT_MODELS[name]
+        # a provider whose key was added after start-up is not in _DEFAULT_MODELS
+        client.default_model = overrides.get(name) or _DEFAULT_MODELS.get(name) or _prometheus_core.PROVIDER_ENDPOINTS[name]["default_model"]
     notes += [f"Model override for '{n}' ignored: no key is configured for that provider."
               for n in overrides if n not in llm_router._clients]
+    notes += _prometheus_core.set_routing(routing_profile_of(config), bool(config.get("allow_paid_providers")))
     return notes
+
+
+def routing_profile_of(config: AppConfig) -> str:
+    """The saved routing profile; an install from before profiles keeps its behaviour (manual if it set a
+    provider priority, otherwise standard)."""
+    return config.get("routing_profile") or ("manual" if config.get("provider_priority") else "standard")
 
 
 # ==============================================================================

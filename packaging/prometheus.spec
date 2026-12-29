@@ -13,6 +13,8 @@ CORE_MODULES = [
     "prometheus", "gui_orb", "gui_markdown", "gui_config", "gui_session", "gui_birth", "state_io",
     "safety", "memory_graph", "skill_forge", "patch_gate", "reflection", "engineering", "arm_sim",
     "obsidian_memory", "sibling_adapter", "arm_bridge", "arm_gesture",
+    # the optional Anthropic provider (imported when an Anthropic key is set) and its SDK
+    "anthropic_provider", "anthropic",
     # the engineering laboratory (imported lazily by the engineering_lab tool and the desktop lab)
     "eng", "eng._util", "eng.calibration", "eng.hil", "eng.arm_dynamics", "eng.arm_benchmark", "eng.gesture_lab", "eng.structures",
     "eng.machine", "eng.optimize", "eng.atmosphere", "eng.compressible", "eng.propulsion", "eng.trajectory", "eng.control",

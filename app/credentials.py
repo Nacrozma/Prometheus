@@ -18,6 +18,7 @@ KNOWN_KEYS: Dict[str, str] = {
     "GROQ_API_KEY": "Groq",
     "CEREBRAS_API_KEY": "Cerebras",
     "TAVILY_API_KEY": "Tavily (web search)",
+    "ANTHROPIC_API_KEY": "Anthropic (Claude, paid)",
 }
 # Keys used by the desktop app itself, not by the core: stored the same way, but never copied into the process
 # environment (nothing else in the process needs them) and not offered as model providers.

@@ -80,6 +80,23 @@ Not measured: how long a real output device keeps playing after the stop (`Sound
 it on real hardware; CI has no speakers), real rooms and loudspeakers, a person's voice, laptop microphones with
 automatic gain or the system's own echo cancellation, headphones.
 
+## Phase H — optional Anthropic provider, routing profiles
+
+`tests/test_anthropic_provider.py` (18 tests, pass) with a stand-in SDK client: message/tool translation (tool
+calls ↔ tool_use/tool_result, images, mid-conversation system notes, merged turns), request parameters (effort,
+adaptive thinking with `drop_block`, fallbacks off on Haiku, `max_tokens` floor), Claude's blocks replayed
+unchanged, retry without beta extras, streamed chunks read by the core's own `_consume_stream`, refusal sentence,
+usage counted; routing: paid never planned while off, profile order and Claude tier, no free→paid fallback,
+paid→free fallback reported, Manual only where listed, explanations when nothing is eligible, config validation.
+Settings → Models & providers screenshot (`docs/screenshots/presence/settings_routing.png`). **No real Anthropic
+request was made** (no key; host not reachable here); the beta extras and model IDs follow the SDK docs and are
+unverified live.
+
+Windows run 52513045471 (commit ad6f8d9, Phase G): build, install, packaged self-test green; the test job failed
+once — `test_presence` wrote its window script in the system code page (cp1252), and an em dash added in Phase F
+broke the UTF-8 read. Fixed by writing the script as UTF-8 (Phase H commit). The Phase F run (52511713560) was
+cancelled when the G run started, so that run is the first Windows check of F's code.
+
 ## Phase G — optional premium voice
 
 Unit and Qt tests with a stand-in HTTPS opener (`tests/test_speech_premium.py`, 17 tests, pass): the documented

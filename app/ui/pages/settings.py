@@ -114,6 +114,7 @@ class SettingsPage(Page):
         grid.setColumnStretch(2, 1)
         prov.body.addLayout(grid)
         prov.body.addWidget(label("Local Ollama needs no key: start it with “ollama serve” and Prometheus uses it as a provider.", "faint"))
+        self._build_routing(prov)
         row = QHBoxLayout()
         self.router_lbl = label("", "sub")
         row.addWidget(self.router_lbl, 1)
@@ -257,6 +258,69 @@ class SettingsPage(Page):
         ab.body.addWidget(label(f"{APP_NAME} Desktop {__version__} · Python {sys.version.split()[0]} · {platform.name}" + ("" if platform.validated else " (desktop integration not yet validated on a real machine)"), "faint", selectable=True))
         add('About', 'sun', 'Version and platform.', ab)
 
+    # ----- routing -----
+    def _build_routing(self, card) -> None:
+        from ...services import providers
+
+        card.body.addWidget(label("ROUTING", "eyebrow"))
+        r = QHBoxLayout()
+        r.addWidget(label("Profile"))
+        self.profile_combo = QComboBox()
+        self.profile_combo.setAccessibleName("Routing profile")
+        for key, text in providers.PROFILE_LABELS.items():
+            self.profile_combo.addItem(text, key)
+        r.addWidget(self.profile_combo)
+        self.paid_box = QCheckBox("Use paid providers (Anthropic, your own key)")
+        self.paid_box.setAccessibleName("Use paid providers")
+        r.addWidget(self.paid_box)
+        r.addStretch(1)
+        card.body.addLayout(r)
+        self.routing_lbl = label("", "faint")
+        self.routing_lbl.setAccessibleName("Routing profile description")
+        card.body.addWidget(self.routing_lbl)
+        saved = providers.routing()
+        self.profile_combo.setCurrentIndex(max(0, self.profile_combo.findData(saved["profile"])))
+        self.paid_box.setChecked(saved["allow_paid"])
+        self.profile_combo.currentIndexChanged.connect(lambda _i: self._routing_changed())
+        self.paid_box.toggled.connect(self._paid_toggled)
+
+    def _paid_toggled(self, on: bool) -> None:
+        from ...services import providers
+
+        if on and not providers.routing()["allow_paid"]:
+            box = QMessageBox(self)
+            box.setWindowTitle("Use paid providers?")
+            box.setText(providers.PAID_DISCLOSURE)
+            use = box.addButton("Use paid providers", QMessageBox.ButtonRole.AcceptRole)
+            box.addButton("Keep free providers only", QMessageBox.ButtonRole.RejectRole)
+            box.exec()
+            if box.clickedButton() is not use:
+                self.paid_box.blockSignals(True)
+                self.paid_box.setChecked(False)
+                self.paid_box.blockSignals(False)
+                return
+        self._routing_changed()
+
+    def _routing_changed(self) -> None:
+        from ...services import providers
+
+        notes = providers.set_routing(self.profile_combo.currentData(), self.paid_box.isChecked())
+        self.refresh()
+        if notes:
+            self.routing_lbl.setText(self.routing_lbl.text() + " " + " ".join(notes))
+
+    def _routing_text(self, st: dict) -> str:
+        r = st.get("routing") or {}
+        text = str(r.get("text") or "")
+        if r.get("anthropic_model"):
+            text += f" Claude model now: {r['anthropic_model']}, effort {r['anthropic_effort']}."
+        elif r.get("allow_paid") and "anthropic" not in (st.get("active_providers") or []):
+            text += " Paid providers are on, but no Anthropic key is saved."
+        fb = r.get("last_fallback")
+        if fb:
+            text += f" Last reply: {fb['from']} failed ({fb.get('reason') or 'error'}), answered by {fb['to']}" + (f", {fb['cost']}" if fb.get("cost") else "") + "."
+        return text
+
     # ----- providers -----
     def refresh(self) -> None:
         for name, info in self.creds.status().items():
@@ -273,6 +337,19 @@ class SettingsPage(Page):
         if cool:
             text += " · Cooling down: " + ", ".join(f"{k} ({int(v)} s)" for k, v in cool.items())
         self.router_lbl.setText(text)
+        self._sync_routing_controls(st.get("routing") or {})
+        self.routing_lbl.setText(self._routing_text(st))
+
+    def _sync_routing_controls(self, r: dict) -> None:
+        """Show the routing actually in force (the terminal or the HUD may have changed it)."""
+        if r.get("profile") not in (None, self.profile_combo.currentData()):
+            self.profile_combo.blockSignals(True)
+            self.profile_combo.setCurrentIndex(max(0, self.profile_combo.findData(r["profile"])))
+            self.profile_combo.blockSignals(False)
+        if "allow_paid" in r and bool(r["allow_paid"]) != self.paid_box.isChecked():
+            self.paid_box.blockSignals(True)
+            self.paid_box.setChecked(bool(r["allow_paid"]))
+            self.paid_box.blockSignals(False)
 
     def show_section(self, name: str) -> bool:
         for i in range(self.rail.count()):
