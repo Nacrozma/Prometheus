@@ -80,8 +80,11 @@ class SettingRow(QFrame):
 
     def _fit_height(self) -> None:
         # a word-wrapped label does not grow its row by itself inside a scroll area: ask it for its height
-        m = self.layout().contentsMargins()
-        need = m.top() + m.bottom() + self.title.sizeHint().height() + 2 + self.text.heightForWidth(max(1, self.text.width()))
+        # (the label's own width is updated after this row's resize, so work it out from the row's width)
+        lay = self.layout()
+        m = lay.contentsMargins()
+        text_w = self.width() - m.left() - m.right() - lay.spacing() - self.control.sizeHint().width()
+        need = m.top() + m.bottom() + self.title.sizeHint().height() + 2 + self.text.heightForWidth(max(1, text_w))
         if self.minimumHeight() != need:
             self.setMinimumHeight(need)
 

@@ -68,7 +68,8 @@ speech; it includes the 60 ms block. "Person +0 dB" means as loud at the microph
 | First reply of a session (room not learned yet) | same | 0/32 false stops; interruptions in the first 4 s of playback are **not** detected (by design: the canceller is still learning; the shortcut works) |
 | Echo reduced by the canceller (learned room) | same | 23–28 dB overall |
 | Analysis cost with the canceller | same | median 0.5–0.6 ms, p95 0.6–1.0 ms per 60 ms block |
-| Desktop self-test: the canceller learns a simulated echo path | `python -m app --self-test` | Linux: 24.6 dB, ok |
+| Desktop self-test: the canceller learns a simulated echo path | `python -m app --self-test` | Linux: 24.6 dB, ok; packaged Windows build (run 52508847362): 24.6 dB, ok |
+| **Windows CI** (run 52508847362, commit a2a6f66): `diagnostics --ci-check` barge-in step on the Windows runner, Alba replies through the simulated room into the real engine | Windows runner CPU | reply alone: no stop, echo reduced 25.4 dB; talked over: stopped **162 ms** after the voice's onset, capturing; analysis per 60 ms block median 0.43 ms, p95 0.47–0.84 ms. Same run: suite 1047 passed, 6 skipped; wake-word end to end 4/6 woke, 4 transcribed exactly |
 
 Found and fixed while measuring: the reference was first read 50 ms early (non-causal: nothing was cancelled);
 each player chunk was resampled on its own (the reference drifted); the end of one reply was cancelled as a ghost
@@ -78,6 +79,26 @@ a person (now decided in the voice band, with a capped echo-reduction estimate a
 Not measured: how long a real output device keeps playing after the stop (`SoundDevicePlayer.last_stop_ms` records
 it on real hardware; CI has no speakers), real rooms and loudspeakers, a person's voice, laptop microphones with
 automatic gain or the system's own echo cancellation, headphones.
+
+## Phase F — floating orb, captions, spoken replies
+
+| Check | Where | Result |
+|---|---|---|
+| Spoken track: brief opening within 40 words / 3 sentences, stops at a list, table or colon line, long first sentence cut to a clause, "The rest is on screen." only when something was left out, code said once, typed requests read in full by default, "never" reads everything, acknowledgement once per reply and rotating, name once per session, failure line, silence after barge-in, whole (non-streamed) replies, name cleaning | `tests/test_presence_spoken.py` | pass (15 tests) |
+| Orb: Presence states (heard you, transcribing, speaking), microphone dot drawn only while open (pixel check for each state), sizes 72/96/128 kept on screen, "always" vs "away" | same (offscreen Qt) | pass |
+| Caption: beside the orb on the roomier side (both sides), 160-character cut, hidden with the orb, not shown while the orb is hidden | same | pass |
+| Real window: Settings → Presence "Floating orb: Always" shows the orb over the main window and keeps the top-bar button in step; size → large; a hands-free request shows Listening + red dot + "LISTENING" caption, then Transcribing, then "YOU: “…”"; the dot goes off when the device closes; a spoken line shows as a caption; Private → crossed dot; "Call me" cleaned; Off hides it | `tests/test_presence.py` window tests (offscreen and Xvfb) | pass |
+| Real window: voice request spoken briefly with the on-device voice when Speak replies is off; **not** spoken with the online voice; nothing more said after a barge-in | same | pass |
+| Screenshots at 1440×900 | Xvfb, `docs/screenshots/presence/` | orb listening / speaking (with caption) / approval, Settings → Presence. Under Xvfb (no compositor) the orb's transparent corners render black; on Windows they are composited. |
+
+Found and fixed while building it: `SpeechBridge.speak` had no `force` argument (the new forced path would have
+failed at the first voice request); sentences streamed after a barge-in were spoken again (Phase E gap); the
+orb read the live phase instead of the event's (it showed "listening" during transcribing when transcription was
+fast); the microphone dot lagged one step (it was emitted after the transition); the Settings row for "Interrupt
+by talking" clipped its description (row height was computed from the label's stale width).
+
+Not checked: the orb and caption on a real Windows desktop (DWM composition, multiple monitors, scaling), how
+the spoken track sounds with real answers from a model.
 
 ## Phase A — wake-word engine evaluation (synthetic)
 

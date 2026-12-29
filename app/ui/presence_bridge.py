@@ -46,12 +46,15 @@ class PresenceBridge(QObject):
     setup_progress = pyqtSignal(str, int, int)
     #: the person talked over a reply; the speech was already stopped (GUI thread)
     barged_in = pyqtSignal()
+    #: the microphone indicator changed (presence.state.microphone dict): phase changes and the device opening
+    mic_changed = pyqtSignal(dict)
 
     _hotkey_hit = pyqtSignal()           # from the hotkey thread
     _phase_hit = pyqtSignal(object)      # from whichever thread sent the event
     _heard_hit = pyqtSignal(object)      # from the transcription thread
     _level_hit = pyqtSignal(float)       # from the analysis thread
     _barge_hit = pyqtSignal()            # from the analysis thread
+    _mic_hit = pyqtSignal(bool)          # from the analysis thread: the device opened / closed
 
     def __init__(self, settings, parent: Optional[QObject] = None, backend: Optional[str] = None,
                  data_dir: str = "", source_factory: Optional[Callable[[], object]] = None,
@@ -77,6 +80,8 @@ class PresenceBridge(QObject):
         self._heard_hit.connect(self.heard.emit)
         self._level_hit.connect(self.level.emit)
         self._barge_hit.connect(self.barged_in.emit)
+        self._device_open = False
+        self._mic_hit.connect(self._on_mic)
         self.pipeline.subscribe(self._phase_hit.emit)
         self._timer = QTimer(self)        # time-outs only while a timed phase is active
         self._timer.setInterval(250)
@@ -148,6 +153,7 @@ class PresenceBridge(QObject):
             self.level.emit(0.0)
         if {t.before, t.after} & {S.OFF, S.MONITORING, S.PRIVATE, S.ERROR}:
             self.voice_changed.emit(self.voice_status())
+        self.mic_changed.emit(S.microphone(t.after, self._device_open))
         self.transition.emit(t)
 
     # ----- hands-free voice -----
@@ -191,9 +197,18 @@ class PresenceBridge(QObject):
                 (lambda: WakeDetector(data, sens())) if models.status(data)["ready"] else None,
                 lambda: make_vad(models.vad_path(data)), transcribe, self._heard_hit.emit, self._on_level,
                 reference=self.reference, on_barge_in=self._on_barge_in,
-                barge_in_enabled=lambda: bool(self.settings.get("presence_barge_in")))
+                barge_in_enabled=lambda: bool(self.settings.get("presence_barge_in")), on_mic=self._mic_hit.emit)
             self.engine.start()
         return self.engine
+
+    def microphone(self) -> Dict[str, str]:
+        """The indicator the orb and tray show: the phase, and whether the device is really open."""
+        return S.microphone(self.pipeline.phase, self._device_open)
+
+    def _on_mic(self, is_open: bool) -> None:
+        if is_open != self._device_open:
+            self._device_open = is_open
+            self.mic_changed.emit(self.microphone())
 
     def _on_barge_in(self) -> None:                     # analysis thread: stop first, tell the GUI after
         try:

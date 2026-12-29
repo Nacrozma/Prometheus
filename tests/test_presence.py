@@ -214,7 +214,11 @@ def test_microphone_indicator_follows_the_phase_only():
     assert S.microphone(S.CAPTURING)["dot"] == "recording"
     assert S.microphone(S.WAKE)["dot"] == "recording"
     assert S.microphone(S.MONITORING)["dot"] == "monitoring"
-    assert S.microphone(S.PRIVATE)["dot"] == "off"
+    assert S.microphone(S.PRIVATE)["dot"] == "private"
+    assert S.microphone(S.PRIVATE, device_open=True)["dot"] == "private"
+    assert S.microphone(S.OFF, device_open=True)["dot"] == "monitoring"      # barge-in: open while it speaks
+    assert "talk over a reply" in S.microphone(S.OFF, device_open=True)["text"]
+    assert S.microphone(S.CAPTURING, device_open=True)["dot"] == "recording"
     assert S.microphone(S.OFF)["dot"] == "off"
 
 
@@ -501,6 +505,69 @@ _WINDOW_SCRIPT = textwrap.dedent(r"""
         out["barge_in_shown"] = wait(lambda: "Stopped speaking" in comp.state_line.text()) and stopped == [1] \
             and "talked over the reply" in win.statusBar().currentMessage() and win.current_section() == "Companion"
         P.pipeline.send("cancel", "test")
+
+        # Phase F — the spoken track: brief for a voice request, on-device voice only when Speak replies is off,
+        # and nothing more of a reply after the person talked over it
+        from app.services.presence import spoken as SPK
+        said = []
+        class TTS:                                                 # stand-in for SpeechBridge
+            enabled, local, is_busy = False, True, False
+            def speak(self, text, force=False):
+                said.append((text, force)); return True
+            def stop(self):
+                said.append(("<stop>", False))
+        real_tts = comp.tts
+        comp.tts = TTS()
+        comp.spoken = SPK.SpokenReply("voice", True, "", SPK.SessionVoice())
+        for sentence in ["Paris will be sunny tomorrow.", "Rain is unlikely.", "Here is the table:", "Row one."]:
+            comp._speak_sentence(sentence)
+        comp._say(comp.spoken.finish())
+        out["spoken_brief"] = [t for t, _ in said] == ["Paris will be sunny tomorrow.", "Rain is unlikely.", SPK.ON_SCREEN] \
+            and all(f for _, f in said)
+        said.clear()
+        comp.tts.local = False
+        comp.spoken = SPK.SpokenReply("voice", True)
+        comp._speak_sentence("Hello.")
+        out["online_not_forced"] = said == []
+        comp.tts.local = True
+        comp.spoken = SPK.SpokenReply("voice", True)
+        comp._speak_sentence("One.")
+        win._presence_barged_in()
+        comp._speak_sentence("Two.")
+        comp._say(comp.spoken.finish())
+        out["hush_after_barge_in"] = [t for t, _ in said] == ["One.", "<stop>"]
+        comp.tts = real_tts
+        comp.spoken = None
+
+        # Phase F — the floating orb: always over every app, sizes, the voice phase, the microphone dot, captions
+        ps.orb.setCurrentIndex(ps.orb.findData("always")); app.processEvents()
+        out["orb_always"] = bool(win.settings.get("cockpit_orb")) and win.settings.get("presence_orb_mode") == "always" \
+            and win.orb.isVisible() and win.orb_btn.isChecked()
+        ps.orb_size.setCurrentIndex(ps.orb_size.findData("large")); app.processEvents()
+        out["orb_large"] = win.orb.width() == 128
+        seen = []
+        P.transition.connect(lambda t: seen.append((t.after, win.orb.display, win.orb.mic.get("dot"), win.orb.caption.label)))
+        P._transcriber = lambda pcm: "What is on my calendar today?"
+        P.stop_speech = svc.stop
+        win.settings.set("presence_barge_in", False)
+        sent.clear()
+        P.start_voice()
+        win._presence_talk()
+        out["orb_heard_caption"] = wait(lambda: sent == ["What is on my calendar today?"]) \
+            and win.orb.caption.label == "YOU" and "calendar" in win.orb.caption.text and win.orb.caption.isVisible()
+        out["orb_listening"] = any(a == "capturing" and d == "listening" and dot == "recording" and lab == "LISTENING" for a, d, dot, lab in seen) \
+            and any(a == "transcribing" and d == "transcribing" for a, d, _dot, _lab in seen)
+        out["orb_mic_closed"] = wait(lambda: P.pipeline.phase == "off" and win.orb.mic.get("dot") == "off")
+        comp.spoken_line.emit("Paris will be sunny tomorrow.")
+        out["orb_spoken_caption"] = win.orb.caption.label == "PROMETHEUS" and "Paris" in win.orb.caption.text
+        win.presence.set_private(True); app.processEvents()
+        out["orb_private"] = win.orb.mic.get("dot") == "private" and win.orb.display == "private"
+        win.presence.set_private(False); app.processEvents()
+        out["spoken_rows"] = ps.aloud.isChecked() and ps.spoken.currentData() == "voice" and ps.call_me.text() == ""
+        ps.call_me.setText("  Sam<b> "); ps._set_name()
+        out["call_me_clean"] = win.settings.get("presence_call_me") == "Samb"
+        ps.orb.setCurrentIndex(ps.orb.findData("off")); app.processEvents()
+        out["orb_off"] = not win.orb.isVisible() and not win.settings.get("cockpit_orb") and not win.orb_btn.isChecked()
         print("RESULT" + json.dumps(out), flush=True)
         comp.voice = None
         win.quit()
@@ -543,7 +610,9 @@ def _run_window(tmp_path, xvfb: bool):
 
 _COMMON = ("no_voice_told", "talk_opened", "talk_closed", "gate_private", "recorder_refused", "private_told",
            "settings_synced", "gate_open", "bad_refused", "good_stored", "hands_free_sent", "listening_shown",
-           "mic_closed_after", "review_box", "noise_dropped", "tap_wired", "barge_in_shown")
+           "mic_closed_after", "review_box", "noise_dropped", "tap_wired", "barge_in_shown",
+           "spoken_brief", "online_not_forced", "hush_after_barge_in", "orb_always", "orb_large", "orb_heard_caption",
+           "orb_listening", "orb_mic_closed", "orb_spoken_caption", "orb_private", "spoken_rows", "call_me_clean", "orb_off")
 
 
 def test_window_talk_shortcut_private_mode_and_settings(tmp_path):

@@ -296,14 +296,17 @@ def describe(key: str, detail: str = "") -> Dict[str, Any]:
     return {"state": key, "label": label, "line": detail or line, "tone": tone}
 
 
-def microphone(phase: str) -> Dict[str, str]:
-    """The microphone indicator, from the phase alone: hiding the orb never changes it."""
+def microphone(phase: str, device_open: bool = False) -> Dict[str, str]:
+    """The microphone indicator: from the phase, and from whether the device is really open (it is open outside
+    the listening phases only while a reply plays with "Interrupt by talking" on). Hiding the orb never changes it."""
+    if phase == PRIVATE:
+        return {"dot": "private", "text": "Private · microphone off"}
+    if device_open and phase not in RECORDING and phase != MONITORING:
+        return {"dot": "monitoring", "text": "Microphone open (talk over a reply to stop it) · checked on this computer, nothing kept"}
     if phase in RECORDING:
         return {"dot": "recording", "text": "Listening"}
     if phase == MONITORING:
         return {"dot": "monitoring", "text": "Wake word on · checked on this computer"}
     if phase == TRANSCRIBING:
         return {"dot": "closed", "text": "Microphone closed · transcribing"}
-    if phase == PRIVATE:
-        return {"dot": "off", "text": "Private · microphone off"}
     return {"dot": "off", "text": "Microphone off"}

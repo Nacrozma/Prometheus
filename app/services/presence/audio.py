@@ -123,7 +123,8 @@ class AudioEngine:
                  on_level: Optional[Callable[[float], None]] = None, endpoint: Optional[EndpointConfig] = None,
                  clock: Callable[[], float] = time.monotonic, reference: Optional[ReferenceBuffer] = None,
                  on_barge_in: Optional[Callable[[], None]] = None,
-                 barge_in_enabled: Callable[[], bool] = lambda: False):
+                 barge_in_enabled: Callable[[], bool] = lambda: False,
+                 on_mic: Optional[Callable[[bool], None]] = None):
         self.pipeline = pipeline
         self._source_factory = source_factory
         self._wake_factory = wake_factory
@@ -136,6 +137,7 @@ class AudioEngine:
         self.reference = reference
         self._on_barge_in = on_barge_in
         self._barge_enabled = barge_in_enabled
+        self._on_mic = on_mic                       # the device really opened (True) or closed (False)
         self.aec = EchoCanceller(block=AEC_BLOCK, taps=AEC_BLOCK * 13)
         self._barge = BargeInDetector()
         self._was_playing = False
@@ -189,6 +191,13 @@ class AudioEngine:
     @property
     def mic_open(self) -> bool:
         return self._source is not None
+
+    def _mic_changed(self, is_open: bool) -> None:
+        if self._on_mic is not None:
+            try:
+                self._on_mic(is_open)
+            except Exception:
+                pass                                # an indicator must never stop the audio thread
 
     # ----- the analysis thread -----
     def _run(self) -> None:
@@ -268,11 +277,13 @@ class AudioEngine:
             self.pipeline.send("failed", str(e))
             return
         self._source = src
+        self._mic_changed(True)
 
     def _close_source(self) -> None:
         src, self._source = self._source, None
         if src is not None:
             src.stop()
+            self._mic_changed(False)
         while not self._q.empty():                  # nothing recorded survives a close
             try:
                 self._q.get_nowait()

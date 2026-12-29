@@ -1,7 +1,8 @@
 # Presence architecture
 
-Status: **Phases A–E implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
-voice-activity endpointing, hands-free submission, barge-in with echo cancellation). Later phases are listed at the
+Status: **Phases A–F implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
+voice-activity endpointing, hands-free submission, barge-in with echo cancellation, desktop-wide orb with
+captions, spoken-reply track). Later phases are listed at the
 end as planned, not implemented. Design reference: `docs/redesign/prototypes/presence/`.
 Audit and decisions: `docs/PRESENCE_ARCHITECTURE_AUDIT.md`.
 
@@ -15,6 +16,8 @@ Audit and decisions: `docs/PRESENCE_ARCHITECTURE_AUDIT.md`.
 | Microphone permission | `app/services/presence/privacy.py` `GATE` | One process-wide gate; every recorder checks it before opening the device. |
 | Talk shortcut | `app/services/presence/hotkey.py` `GlobalHotkey` | System-wide where the OS allows it; one talk path in the window. |
 | What the speaker is playing (echo reference) | `app/services/presence/echo.py` `ReferenceBuffer`, written by the speech player's tap | 4 s ring in memory, never stored. |
+| What is said aloud | `app/services/presence/spoken.py` `SpokenReply`, one per reply, owned by the Companion | Derived from the real answer; the written answer is never changed. |
+| Microphone indicator | `state.microphone(phase, device_open)`, emitted by `PresenceBridge.mic_changed` | From the phase **and** the engine's real device open/close (`AudioEngine(on_mic=…)`). |
 
 ## Voice pipeline events
 
@@ -97,14 +100,59 @@ it; this lets a voice do the same.
 * Settings → Presence → After you speak: **hands-free** (default) sends complete requests by themselves;
   **review** always puts the words in the box. A request while a reply is still running goes into the box.
 * In the Cockpit or ORBIT, wake-word words go into that page's box (not sent).
-* When the wake word is heard while another app is in front, the window comes forward.
+* When the wake word is heard while another app is in front, the window comes forward, unless the floating orb is
+  on screen: then the orb and its caption show it and the window stays where it is.
 
 ## What shows the voice state (real events only)
 
 The Companion's sun and state line (`presence_phase`: Listening / Turning your words into text), the Cockpit
 (derived from the Companion, as before), the tray tooltip ("listening for “Prometheus”", "Private mode:
 microphone off"), Settings → Presence's status line, and the microphone level from the engine (the sun's audio
-reaction follows real input). The desktop-wide orb (Phase F) will use `display_state`.
+reaction follows real input), and the floating orb (below).
+
+## Floating orb and captions (`app/ui/orb_window.py`, Phase F)
+
+The existing `FloatingOrb` evolved; there is still one orb window.
+
+* **When it shows:** off; "away" (default when on: only while no Prometheus window is in front); or "always" (over
+  every app, Prometheus included). `orb_should_show(enabled, active, visible, minimised, mode)`.
+* **What it shows:** `MainWindow._orb_state` computes `display_state(cockpit_state, phase, interrupted,
+  approval_waiting)` with the phase **of the transition being handled** (transitions arrive queued from the audio
+  thread; the live phase can already be ahead). The orb draws the matching look (heard you / listening /
+  stopped-listening as Listening, transcribing as a turning arc, Private as an idle sun) and puts the Presence
+  label and line in its tooltip and accessible description.
+* **Microphone dot** (lower left): red while your words are recorded (wake, capturing), amber while it listens for
+  the wake word or the device is open for barge-in while a reply plays, grey and crossed in Private mode, nothing
+  while the device is closed. `mic_changed` is emitted before `transition`, so the dot never lags the state.
+* **Caption** (`OrbCaption`): a second frameless tool window beside the orb, on the side of its screen with more
+  room, that never takes focus. It shows "Yes?" on the wake word, "Listening" while capturing, "Checking your
+  words" while transcribing, what was heard (sent, put in the box, or why nothing was sent), each line queued
+  for speaking (`Companion.spoken_line`), a waiting approval (until answered) and a failure. Text is cut to 160
+  characters; it hides with the orb. Clicking it opens the Companion.
+* **Level:** while listening the orb's ring follows the real microphone level (`PresenceBridge.level`); while
+  speaking, the playback level (as before).
+* **Sizes:** small 72, default 96, large 128 (device-independent pixels); position is kept on screen when it grows.
+
+## Spoken replies (`app/services/presence/spoken.py`, Phase F)
+
+The written answer lands in the conversation unchanged; `SpokenReply` decides what of it is said, fed the same
+speech-filtered sentences as before (`gui_markdown.SpeechFilter`, code already reduced to one announcement):
+
+* **Brief** (`presence_spoken`: "voice" = for voice requests, default; "always"; "never" = read everything): the
+  opening of the answer up to 40 words or three sentences, ending early at a list item, a table row or a line that
+  ends with a colon (the start of a list); a first sentence over 60 words is cut to its first clause. Then "The
+  rest is on screen." (or "The code is on screen.") if anything was left out.
+* **Acknowledgement:** when a voice request starts a tool before anything was said, one line ("On it.", "Working on
+  it.", "One moment."), rotating, at most once per reply; the "Call me" name is added to the first one of a session.
+* **Failure:** a voice request that fails says "That didn't work. The details are on screen." once.
+* **Hush:** talking over a reply (barge-in) or pressing Talk while it speaks calls `Companion.hush()`: the speech
+  stops and nothing more of that reply is said, while its text keeps streaming. (Before this, sentences streamed
+  after a barge-in were queued again.)
+* **When replies are spoken:** "Speak replies" on (Settings → Voice), as before; or a voice request with "Answer
+  voice requests aloud" on **and** the on-device voice selected (`SpeechBridge.local`). With Speak replies off,
+  reply text is never sent to the online voice.
+* No model is asked for a spoken version: the spoken words are a subset of the real answer plus the fixed lines
+  above, so speech cannot claim something the written answer does not.
 
 ## Talk shortcut
 
@@ -131,7 +179,11 @@ moves the pipeline to `private`, and is remembered across restarts (`presence_pr
 `presence_hotkey` (default `Ctrl+Shift+Space`, stored in canonical form), `presence_hotkey_global` (default on),
 `presence_private` (default off), `presence_wake` (default **off**: always-listening is opt-in),
 `presence_wake_sensitivity` (default balanced), `presence_submit` (default hands_free), `presence_barge_in`
-(default **off**: the microphone would be open while Prometheus speaks). Settings → Presence shows what the system
+(default **off**: the microphone would be open while Prometheus speaks), `presence_spoken` (default voice),
+`presence_answer_aloud` (default on; on-device voice only), `presence_call_me` (default empty; letters, spaces,
+`.'-`, 40 characters), `presence_orb_mode` (away | always), `presence_orb_size` (small | default | large). The orb's
+on/off stays `cockpit_orb` (top bar, Settings → Cockpit, and Settings → Presence's "Floating orb" row, kept in
+step). Settings → Presence shows what the system
 answered for the shortcut and what the wake word is doing.
 
 ## Shutdown order
@@ -142,6 +194,5 @@ Companion, arm, ORBIT, speech, tray).
 
 ## Planned (not implemented yet)
 
-F desktop orb overlay and spoken-reply engine ·
 G optional premium voice · H optional Anthropic provider and routing profiles · I desktop awareness ·
 J risk-tiered actions and conversational approvals · K proactive notifications · L engineering integration.

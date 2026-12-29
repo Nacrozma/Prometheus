@@ -1,6 +1,6 @@
 # Presence privacy
 
-What Presence listens to, keeps, sends and shows. Status: covers what is implemented (Phases A–E). Later phases
+What Presence listens to, keeps, sends and shows. Status: covers what is implemented (Phases A–F). Later phases
 (premium voice, Anthropic, desktop awareness) will add their own sections before they ship.
 
 ## The microphone
@@ -16,7 +16,16 @@ What Presence listens to, keeps, sends and shows. Status: covers what is impleme
 
 You can always see it: the tray tooltip says "listening for “Prometheus”", "listening" or "Private mode:
 microphone off"; Settings → Presence says what the wake word is doing; the Companion's sun shows Listening while
-your request is recorded, and "Stopped speaking. Listening" when you talked over a reply.
+your request is recorded, and "Stopped speaking. Listening" when you talked over a reply. With the floating orb on,
+its microphone dot is red while your words are recorded, amber while it listens for the wake word or is open so
+you can talk over a reply, and grey and crossed in Private mode.
+
+## The floating orb's captions
+
+With the orb on, a caption beside it shows what you said ("“What's on my calendar?”") and what Prometheus says
+aloud, **over other apps**. Anyone who can see your screen, or a screen share or recording, can see them too. Set
+the orb to "When Prometheus is not in front" or Off in Settings → Presence if that matters; Private mode closes
+the microphone but does not hide the orb.
 
 ## What is sent where
 
@@ -27,13 +36,17 @@ your request is recorded, and "Stopped speaking. Listening" when you talked over
 * A transcribed request is a normal message: when it is sent (hands-free or by you), it goes to the model
   provider you chose in Settings → Providers, like anything you type. Review mode keeps it in the box until you
   send it.
+* **Spoken answers to voice requests** ("Answer voice requests aloud", on by default) use only the voice on this
+  computer. If you chose the online voice (Microsoft) and Speak replies is off, voice requests are not answered
+  aloud, so no reply text is sent to Microsoft without Speak replies being on.
 * The only network use Presence adds is the one-time download of its models (about 18 MB) from the official
   sherpa-onnx releases on github.com, when you turn the wake word on. Nothing about you is sent with it.
 
 ## What is stored
 
 * Settings: `presence_*` keys in the desktop settings file (shortcut, wake word on/off, sensitivity, hands-free,
-  Private mode). No audio, no transcripts.
+  Private mode, spoken-reply style, orb mode and size, and the optional "Call me" name if you typed one). No
+  audio, no transcripts.
 * Models in `<data>/presence/models/`. A transcript becomes part of the conversation history only if it is sent,
   exactly like typed text.
 * Latency figures are kept in memory for the session only.

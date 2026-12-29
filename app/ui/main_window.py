@@ -699,6 +699,14 @@ class MainWindow(QMainWindow):
         self.presence.shortcut_changed.connect(ps.show_status)
         self.presence.voice_changed.connect(ps.show_voice)
         self.presence.setup_progress.connect(ps.show_progress)
+        # the floating orb shows the voice pipeline: phase, microphone, captions of what was heard and said
+        self._presence_interrupted = False
+        self._presence_phase = self.presence.pipeline.phase   # as of the last transition handled here
+        self.presence.mic_changed.connect(self._orb_microphone)
+        self.presence.level.connect(lambda lv: self.orb.set_level(lv) if self.presence.pipeline.phase in ("wake", "capturing") else None)
+        self.companion.spoken_line.connect(lambda line: self._caption("PROMETHEUS", line, "accent", max(3.0, 0.42 * len(line.split()) + 1.5)))
+        self.orb.caption.clicked.connect(lambda: (self.show_and_raise(), self.go("Companion")))
+        self._orb_microphone(self.presence.microphone())
         self._private_changed(self.presence.private(), announce=False)
         st = self.presence.start_shortcut()
         if st.conflict:
@@ -706,7 +714,12 @@ class MainWindow(QMainWindow):
         self.presence.start_voice()
 
     def _presence_setting(self, key: str) -> None:
-        if key == "presence_private":
+        if key in ("cockpit_orb", "presence_orb_mode", "presence_orb_size"):
+            self.orb.set_size(str(self.settings.get("presence_orb_size") or "default"))
+            if self.orb_btn.isChecked() != bool(self.settings.get("cockpit_orb")):
+                self.orb_btn.setChecked(bool(self.settings.get("cockpit_orb")))   # writes the setting and syncs
+            self._sync_orb()
+        elif key == "presence_private":
             self.presence.set_private(bool(self.settings.get("presence_private")))
         elif key == "presence_hotkey_global":
             self.presence.start_shortcut()
@@ -720,9 +733,22 @@ class MainWindow(QMainWindow):
     def _presence_transition(self, t) -> None:
         """Real pipeline events: the Companion's sun and state line, the tray tooltip, and bringing the window up
         when the wake word is heard from another app."""
-        self.companion.presence_phase(t.after, interrupted=t.event == "barge_in" and t.accepted)
-        if t.event == "wake_detected" and not self.isActiveWindow():
-            self.show_and_raise()
+        self._presence_phase = t.after                  # the event being handled, not the live phase (it may be ahead)
+        self._presence_interrupted = (t.event == "barge_in" and t.accepted) or (self._presence_interrupted and t.after == "capturing")
+        self.companion.presence_phase(t.after, interrupted=self._presence_interrupted)
+        self._orb_state(self.cockpit.cstate)
+        orb_on = getattr(self, "orb", None) is not None and self.orb.isVisible()
+        if t.event == "wake_detected" and not self.isActiveWindow() and not orb_on:
+            self.show_and_raise()                       # no orb on screen: the window is where you see it listening
+        if orb_on:
+            if t.after == "wake":
+                self._caption("HEARD YOU", "Yes?", "highlight", 0)
+            elif t.after == "capturing":
+                self._caption("STOPPED · LISTENING" if self._presence_interrupted else "LISTENING", "Go ahead, I'm listening.", "highlight", 0)
+            elif t.after == "transcribing":
+                self._caption("TRANSCRIBING", "Checking your words on this computer…", "accent", 0)
+            elif t.before in ("wake", "capturing", "transcribing") and self.orb.caption.label in ("HEARD YOU", "LISTENING", "STOPPED · LISTENING", "TRANSCRIBING"):
+                self.orb.caption.clear()
         if self.tray is not None:
             words = {"monitoring": "listening for “Prometheus”", "wake": "listening", "capturing": "listening",
                      "transcribing": "turning your words into text", "private": "Private mode: microphone off",
@@ -732,7 +758,9 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(t.detail, 8000)
 
     def _presence_barged_in(self) -> None:
-        """The person talked over a reply: the speech already stopped; say so and show listening."""
+        """The person talked over a reply: the speech already stopped; say so and show listening. The rest of a
+        reply that is still streaming is not spoken."""
+        self.companion.hush()
         self.statusBar().showMessage("You talked over the reply, so it stopped. Listening…", 5000)
         if self.tray is not None:
             self.tray.setToolTip(f"{APP_NAME} — stopped speaking, listening")
@@ -753,7 +781,13 @@ class MainWindow(QMainWindow):
             return
         if self.current_section() != "Companion" and v.text:
             self.go("Companion")
-        self.companion.voice_heard(v.text, v.submit, v.reason)
+        outcome = self.companion.voice_heard(v.text, v.submit, v.reason)
+        if outcome == "sent":
+            self._caption("YOU", f"“{v.text}”", "highlight", 5)
+        elif outcome == "box":
+            self._caption("IN THE BOX", f"“{v.text}” — {v.reason or 'check it and press Send.'} Click to open.", "warn", 8)
+        elif v.reason:
+            self._caption("NOTHING SENT", v.reason, "neutral", 5)
 
     def cockpit_or_orbit_text(self, text: str) -> None:
         """Hands-free words while the Cockpit or ORBIT is in front go into its box (not sent by themselves)."""
@@ -795,6 +829,7 @@ class MainWindow(QMainWindow):
             if section != "Companion":
                 self.go("Companion")
             self.companion.set_listening(False)
+            self.companion.hush()
             self.presence.talk_now()
             return
         if not self.companion.mic_available():
@@ -882,6 +917,8 @@ class MainWindow(QMainWindow):
                 self.orb_btn.blockSignals(True)
                 self.orb_btn.setChecked(bool(self.settings.get("cockpit_orb")))
                 self.orb_btn.blockSignals(False)
+            if hasattr(self.settings_page, "presence"):
+                self.settings_page.presence.show_orb()
             self._sync_orb()
         if hasattr(self, "_gesture_bridge"):
             self._sync_gestures()
@@ -950,14 +987,42 @@ class MainWindow(QMainWindow):
         self._orb_state(self.cockpit.cstate)
 
     def _orb_state(self, state: str) -> None:
+        if getattr(self, "orb", None) is None:
+            return
+        waiting = self.companion.approval_waiting()
+        display = ""
+        if getattr(self, "presence", None) is not None:
+            from ..services.presence.state import display_state
+
+            display = display_state(state, getattr(self, "_presence_phase", "off"), getattr(self, "_presence_interrupted", False), waiting)
+        before = self.orb.display
+        self.orb.set_state(state, 1 if waiting else 0, display)
+        if display == "approval" and before != "approval":
+            self._caption("NEEDS YOUR OK", "One approval is waiting. Click to review it.", "warn", 0)
+        elif before == "approval" and display != "approval" and self.orb.caption.label == "NEEDS YOUR OK":
+            self.orb.caption.clear()
+        elif display == "error" and before != "error":
+            self._caption("SOMETHING FAILED", self.companion.last_error or "Something went wrong. Click for details.", "err", 6)
+
+    def _orb_microphone(self, mic: dict) -> None:
         if getattr(self, "orb", None) is not None:
-            self.orb.set_state(state, 1 if self.companion.approval_waiting() else 0)
+            self.orb.set_microphone(mic)
+
+    def _caption(self, label: str, text: str, tone: str = "accent", seconds: float = 4.0) -> None:
+        """A line beside the floating orb, only while the orb is on screen (the window shows the same itself)."""
+        orb = getattr(self, "orb", None)
+        if orb is not None and orb.isVisible():
+            orb.caption.show_text(label, text, tone, seconds)
 
     def _orb_toggled(self, on: bool) -> None:
         self.settings.set("cockpit_orb", on)
+        if hasattr(self.settings_page, "presence"):
+            self.settings_page.presence.show_orb()
         if on:
             self.orb.place()
-            self.notify("Floating orb on", "ok", "It appears when you switch to another app; click it to come back.", "Cockpit")
+            always = self.settings.get("presence_orb_mode") == "always"
+            self.notify("Floating orb on", "ok", ("It stays over every app" if always else "It appears when you switch to another app")
+                        + "; click it to come back. Settings → Presence changes when it shows and its size.", "Settings")
         self._sync_orb()
 
     def _sync_orb(self) -> None:
@@ -968,7 +1033,8 @@ class MainWindow(QMainWindow):
 
         # "in front": one of Prometheus's own windows is the active one (the orb never takes focus)
         show = orb_should_show(bool(self.settings.get("cockpit_orb")) and not self._quitting,
-                               application_active() or self.isActiveWindow(), self.isVisible(), self.isMinimized())
+                               application_active() or self.isActiveWindow(), self.isVisible(), self.isMinimized(),
+                               str(self.settings.get("presence_orb_mode") or "away"))
         if show and not orb.isVisible():
             orb.show()
         elif not show and orb.isVisible():

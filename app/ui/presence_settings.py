@@ -1,7 +1,8 @@
 """Settings → Presence (docs/redesign/prototypes/presence/source/Settings-Presence.dc.html).
 
 Rows: Private mode, the talk shortcut, the wake word (with its sensitivity and model download), what happens
-after you speak, and interrupting a reply by talking (barge-in). Each row writes one desktop setting and says what it does; status lines show what the system
+after you speak, interrupting a reply by talking (barge-in), how replies are spoken (aloud for voice requests,
+shortened, the name to use), and the floating orb (off / away / always, size). Each row writes one desktop setting and says what it does; status lines show what the system
 really answered (shortcut registered or taken; models present; listening or why not).
 """
 
@@ -27,6 +28,9 @@ class PresenceSettings(QWidget):
 
     SENSITIVITY = (("low", "Low: fewer false starts"), ("balanced", "Balanced"), ("high", "High: hears you from further away"))
     SUBMIT = (("hands_free", "Send it by itself when it sounds complete"), ("review", "Put it in the box for me to check"))
+    SPOKEN = (("voice", "For voice requests"), ("always", "Always"), ("never", "Never: read everything"))
+    ORB = (("off", "Off"), ("away", "When Prometheus is not in front"), ("always", "Always, over every app"))
+    ORB_SIZE = (("small", "Small"), ("default", "Default"), ("large", "Large"))
 
     def __init__(self, settings, parent: Optional[QWidget] = None):
         super().__init__(parent)
@@ -85,7 +89,35 @@ class PresenceSettings(QWidget):
         self.barge.setAccessibleName("Interrupt by talking")
         self.barge.setChecked(bool(settings.get("presence_barge_in")))
         self.barge.toggled.connect(lambda on: self._set("presence_barge_in", on))
-        v.addWidget(SettingRow("Interrupt by talking", "While Prometheus speaks, the microphone stays open and its own voice is cancelled out, so talking over it stops the reply and starts listening. It learns your room during the first few seconds it speaks. Try it on your speakers first: loud speakers or an echoing room can stop it by mistake. Headphones work best.", self.barge))
+        v.addWidget(SettingRow("Interrupt by talking", "Talk while Prometheus speaks to stop it and be heard. The microphone stays open while it speaks and its own voice is cancelled out; it learns your room in the first few seconds. Headphones work best; loud speakers or an echoing room can stop it by mistake.", self.barge))
+
+        self.aloud = Switch()
+        self.aloud.setAccessibleName("Answer voice requests aloud")
+        self.aloud.setChecked(bool(settings.get("presence_answer_aloud")))
+        self.aloud.toggled.connect(lambda on: self._set("presence_answer_aloud", on))
+        v.addWidget(SettingRow("Answer voice requests aloud", "When you ask by voice, the answer is spoken even if Speak replies is off, with the voice on this computer (an online voice is used only when Speak replies is on). Typed requests follow Speak replies (Settings → Voice).", self.aloud))
+
+        self.spoken = self._combo(self.SPOKEN, "presence_spoken", "Short spoken replies")
+        v.addWidget(SettingRow("Short spoken replies", "Says the opening of the answer, then “The rest is on screen.” The written answer is always complete. Says “On it.” when a voice request starts a tool.", self.spoken))
+
+        self.call_me = QLineEdit(str(settings.get("presence_call_me") or ""))
+        self.call_me.setAccessibleName("Call me")
+        self.call_me.setPlaceholderText("Optional")
+        self.call_me.setMaxLength(40)
+        self.call_me.setFixedWidth(170)
+        self.call_me.editingFinished.connect(self._set_name)
+        v.addWidget(SettingRow("Call me", "A name to use now and then when speaking (“On it, Sam.”). Kept in the settings file on this computer only.", self.call_me))
+
+        self.orb = QComboBox()
+        self.orb.setAccessibleName("Floating orb")
+        for value, label in self.ORB:
+            self.orb.addItem(label, value)
+        self.orb.setCurrentIndex(max(0, self.orb.findData(self._orb_value())))
+        self.orb.currentIndexChanged.connect(lambda _i: self._set_orb(self.orb.currentData()))
+        v.addWidget(SettingRow("Floating orb", "A small sun over your other apps that shows what Prometheus is doing, a microphone dot while it listens, and a caption of what it heard and says. Click it to come back.", self.orb))
+
+        self.orb_size = self._combo(self.ORB_SIZE, "presence_orb_size", "Orb size")
+        v.addWidget(SettingRow("Orb size", "How big the floating orb is on every screen.", self.orb_size))
 
         row = QWidget()
         rh = QHBoxLayout(row)
@@ -130,6 +162,32 @@ class PresenceSettings(QWidget):
     def _set(self, key: str, value) -> None:
         self.settings.set(key, value)
         self.changed.emit(key)
+
+    def _set_name(self) -> None:
+        from ..services.presence.spoken import clean_name
+
+        name = clean_name(self.call_me.text())
+        self.call_me.setText(name)
+        if name != str(self.settings.get("presence_call_me") or ""):
+            self._set("presence_call_me", name)
+
+    def _orb_value(self) -> str:
+        if not self.settings.get("cockpit_orb"):
+            return "off"
+        return "always" if self.settings.get("presence_orb_mode") == "always" else "away"
+
+    def _set_orb(self, value: str) -> None:
+        if value != "off":
+            self.settings.set("presence_orb_mode", value)
+        self._set("cockpit_orb", value != "off")
+
+    def show_orb(self) -> None:
+        """The orb was turned on or off elsewhere (top bar, Settings → Cockpit)."""
+        i = self.orb.findData(self._orb_value())
+        if i != self.orb.currentIndex():
+            self.orb.blockSignals(True)
+            self.orb.setCurrentIndex(i)
+            self.orb.blockSignals(False)
 
     def _apply(self) -> None:
         try:

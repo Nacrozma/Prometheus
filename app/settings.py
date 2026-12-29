@@ -83,6 +83,11 @@ DEFAULTS: Dict[str, Any] = {
     "presence_wake_sensitivity": "balanced",
     "presence_submit": "hands_free",        # hands_free | review
     "presence_barge_in": False,             # interrupt a spoken reply by talking (echo-cancelled): opt-in
+    "presence_spoken": "voice",             # shorten spoken replies: voice (requests made by voice) | always | never
+    "presence_answer_aloud": True,          # answer a voice request aloud even when "Speak replies" is off
+    "presence_call_me": "",                 # optional name used in the first spoken acknowledgement of a session
+    "presence_orb_mode": "away",            # floating orb: away (only when Prometheus is not in front) | always
+    "presence_orb_size": "default",         # small | default | large
 }
 
 TYPES = {k: type(v) for k, v in DEFAULTS.items()}

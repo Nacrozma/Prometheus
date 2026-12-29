@@ -261,6 +261,7 @@ class CompanionPage(Page):
     reply_text = pyqtSignal(str)             # the reply so far (raw markdown), then the final reply
     transcribed = pyqtSignal(str)            # a voice transcript was put in the box
     audio_level = pyqtSignal(float)          # the real microphone or playback level, 0..1
+    spoken_line = pyqtSignal(str)            # a line queued for speaking (the orb's caption shows it)
 
     def __init__(self, core, settings, conversations=None, parent=None, speech=None):
         super().__init__(core, parent)
@@ -290,6 +291,10 @@ class CompanionPage(Page):
         self.seq = 0
         self.state = "IDLE"
         self.spoke = False
+        self.spoken = None              # this reply's spoken track (app/services/presence/spoken.py)
+        self._by_voice = False          # the request being answered was made by voice
+        self._next_by_voice = False
+        self._voice_session = None
         self.last_error = ""
         self._prefix_cache = ("", 0)
 
@@ -813,6 +818,7 @@ class CompanionPage(Page):
         self.messages.append({"role": "user", "content": text})
         self._save()
         self.activity.emit("you", f"You asked: {text}")
+        self._by_voice, self._next_by_voice = self._next_by_voice, False
         self._start()
 
     def regenerate(self) -> None:
@@ -828,7 +834,14 @@ class CompanionPage(Page):
         self._start()
 
     def _start(self) -> None:
+        from ...services.presence import spoken as SP
+
         self.spoke = False
+        if self._voice_session is None:
+            self._voice_session = SP.SessionVoice()
+        self.spoken = SP.SpokenReply(str(self.settings.get("presence_spoken") or "voice"), self._by_voice,
+                                     str(self.settings.get("presence_call_me") or ""), self._voice_session)
+        self._by_voice = False
         self.last_error = ""
         auto = bool(self.settings.get("auto_approve")) and not self.conv.get("mission")  # never inside a Forge mission
         w = self.g.PrometheusWorker(self.core.router, self.messages, auto_approve=auto, fallback_models=self.config.get("fallback_models"))
@@ -860,10 +873,12 @@ class CompanionPage(Page):
         if t.startswith("ADAPTING SYSTEM LOGIC:"):
             tool = t.split(":", 1)[1].strip()
             self.tool_started.emit(tool)
+            self._say(self.spoken.ack() if self.spoken else "")
             self.set_state(tool_state(tool))
         if t.startswith("CORE ERROR:"):
             self.last_error = t.split(":", 1)[1].strip()
             self.add("System", f"Something went wrong: {self.last_error}", T.ERR)
+            self._say(self.spoken.fail() if self.spoken else "")
             self.activity.emit("error", self.last_error)
             self.entries[-1] = self.entries[-1].replace("</div>", f' &nbsp;<a href="retry:" style="color:{T.ACCENT};">Retry</a></div>', 1)
             self._render()
@@ -894,13 +909,34 @@ class CompanionPage(Page):
         self.reply_text.emit(text)
         if text.strip():
             self.activity.emit("companion", f"Reply finished · {len(text.split())} words")
-        if self.tts.enabled and not self.spoke and text.strip():
-            self._speech_mine = self.tts.speak(text) or self._speech_mine
+        if not self.spoke and text.strip() and self.spoken is not None and self._may_speak():
+            self.spoke = True
+            for line in self.spoken.whole(text):
+                self._say(line)
+
+    def _may_speak(self) -> bool:
+        """Replies are spoken when "Speak replies" is on, or when the request was made by voice, "Answer voice
+        requests aloud" is on (Settings → Presence) and the voice runs on this computer: with Speak replies off,
+        reply text is never sent to an online voice."""
+        if self.tts.enabled:
+            return True
+        return bool(self.spoken is not None and self.spoken.by_voice and self.settings.get("presence_answer_aloud")
+                    and getattr(self.tts, "local", False))
+
+    def _say(self, text: str) -> None:
+        if text and self._may_speak():
+            queued = self.tts.speak(text) if self.tts.enabled else self.tts.speak(text, force=True)
+            self._speech_mine = queued or self._speech_mine
+            if queued:
+                self.spoken_line.emit(text)
 
     def _speak_sentence(self, sentence: str) -> None:
-        if self.tts.enabled:
-            self.spoke = True
-            self._speech_mine = self.tts.speak(sentence) or self._speech_mine
+        """A streamed sentence of the answer (already filtered for speech): the spoken track decides what of it
+        is said; the written answer is unchanged."""
+        if self.spoken is None or not self._may_speak():
+            return
+        self.spoke = True
+        self._say(self.spoken.feed(sentence))
 
     def _speech_state(self, playing: bool) -> None:
         """The avatar speaks only while audio really plays (signal from the speech service)."""
@@ -995,6 +1031,8 @@ class CompanionPage(Page):
         self.stop_btn.setEnabled(False)
         self.send_btn.setEnabled(True)
         self._clear_card()
+        if self.spoken is not None:
+            self._say(self.spoken.finish())
         self._save()
         self._mark_last()
         self._reload_list()
@@ -1130,7 +1168,9 @@ class CompanionPage(Page):
                 self.state_line.setText(f"● {reason}")
             return "nothing"
         if submit and not self.busy():
+            self._next_by_voice = True
             self.send(text)
+            self._next_by_voice = False
             return "sent"
         if submit and self.busy():
             reason = "Still answering the previous request, so your words are in the box."
@@ -1156,6 +1196,15 @@ class CompanionPage(Page):
     def set_listening(self, on: bool) -> None:
         if self.mic.isEnabled() and self.mic.isChecked() != on:
             self.mic.setChecked(on)
+
+    def hush(self) -> None:
+        """Stop speaking and say nothing more of the reply in progress; the written answer keeps streaming.
+        Used when the person talks over it (barge-in) or presses Talk while it speaks."""
+        if self.spoken is not None:
+            self.spoken.silence()
+        if self._speech_mine:
+            self.tts.stop()
+            self._speech_mine = False
 
     def interrupt(self) -> bool:
         """Stop everything this conversation is doing: the reply and its tool loop (a pending approval is

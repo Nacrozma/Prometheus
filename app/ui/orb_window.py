@@ -7,7 +7,13 @@
   primary screen. Sizes are in device-independent pixels, so it is the same size on every scale factor.
 * Painted (no OpenGL: an always-on-top window must stay cheap). It animates only while a reply, a tool or
   audio is active and not under Reduce motion; hidden, it draws nothing.
-* Shown only when it is turned on (Settings → Cockpit or the top bar) and the main window is not in front.
+* Shown when it is turned on (Settings → Cockpit, Settings → Presence or the top bar): by default only while the main
+  window is not in front; with "Always" (Settings → Presence) over every app, Prometheus included.
+* Presence (voice): it shows the real voice phase (heard you, listening, transcribing, stopped, Private) from
+  `presence.state.display_state`, a microphone dot whenever the microphone is open (red: recording your words;
+  amber: listening for the wake word; grey and crossed: Private mode), and a caption beside it with what was
+  heard and what Prometheus says aloud. The caption is a second small tool window that never takes focus.
+* Three sizes (Settings → Presence): small 72, default 96, large 128 device-independent pixels.
 """
 
 from __future__ import annotations
@@ -15,8 +21,8 @@ from __future__ import annotations
 import time
 from typing import Any, Callable, Dict, List, Optional
 
-from PyQt6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
+from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPen
 from PyQt6.QtWidgets import QApplication, QMenu, QWidget
 
 from ..services import cockpit as C
@@ -24,7 +30,15 @@ from . import theme as T
 from .pages.cockpit import TONE_COLOR
 
 SIZE = C.ORB_SIZE
+SIZES = {"small": 72, "default": SIZE, "large": 128}
 DRAG_SLOP = 4
+#: what the orb draws for a Presence display key (presence/state.py DISPLAY): the Cockpit state it looks like
+_LOOKS_LIKE = {"wake": "listening", "listening": "listening", "interrupted": "listening", "transcribing": "thinking",
+               "private": "idle", "dormant": "idle", "error": "fault", "offline": "disconnected"}
+
+
+def orb_size(name: object) -> int:
+    return SIZES.get(str(name or ""), SIZE)
 
 
 def screens_info() -> List[Dict[str, Any]]:
@@ -48,11 +62,13 @@ class FloatingOrb(QWidget):
         self.settings = settings
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setFixedSize(SIZE, SIZE)
+        self.setFixedSize(orb_size(settings.get("presence_orb_size")), orb_size(settings.get("presence_orb_size")))
         self.setWindowTitle("Prometheus orb")
         self.setAccessibleName("Prometheus floating orb")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.state = "idle"
+        self.display = ""                   # Presence display key, when the voice pipeline set one
+        self.mic: Dict[str, str] = {"dot": "off", "text": "Microphone off"}
         self.info = C.describe("idle")
         self.level = 0.0
         self.badge = 0
@@ -66,12 +82,22 @@ class FloatingOrb(QWidget):
         self.timer.setInterval(33)
         self.timer.timeout.connect(self._tick)
         self.screens_fn: Callable[[], List[Dict[str, Any]]] = screens_info
+        self.caption = OrbCaption(self)
         self.place()
 
     # ----- position -----
     def place(self) -> None:
-        x, y, _ = C.restore_orb_position(self.settings.get("cockpit_orb_pos"), self.screens_fn(), SIZE)
+        x, y, _ = C.restore_orb_position(self.settings.get("cockpit_orb_pos"), self.screens_fn(), self.width())
         self.move(x, y)
+        self.caption.follow()
+
+    def set_size(self, name: str) -> None:
+        n = orb_size(name)
+        if n != self.width():
+            self.setFixedSize(n, n)
+            self._keep_on_screen()
+            self.caption.follow()
+            self.update()
 
     def reset_position(self) -> None:
         self.settings.set("cockpit_orb_pos", {})
@@ -84,13 +110,27 @@ class FloatingOrb(QWidget):
             self.settings.set("cockpit_orb_pos", C.orb_position_record(self.x(), self.y(), scr))
 
     # ----- state -----
-    def set_state(self, state: str, badge: int = 0) -> None:
-        self.state, self.badge = state, badge
-        self.info = C.describe(state)
-        self.setToolTip(f"Prometheus · {self.info['name'].capitalize()}: {self.info['line']}\nClick opens the Cockpit · right-click for more")
-        self.setAccessibleDescription(f"{self.info['name']}: {self.info['line']}")
+    def set_state(self, state: str, badge: int = 0, display: str = "") -> None:
+        """`state` is the Cockpit state; `display` the Presence display key (voice phase included) when known."""
+        from ..services.presence import state as PS
+
+        self.badge, self.display = badge, display
+        self.state = _LOOKS_LIKE.get(display, display) if display and display in _LOOKS_LIKE else state
+        self.info = C.describe(self.state)
+        if display:
+            d = PS.describe(display)
+            self.info = {**self.info, "name": d["label"].lower(), "line": d["line"]}
+        mic = "" if self.mic["dot"] == "off" else f"\n{self.mic['text']}"
+        self.setToolTip(f"Prometheus · {self.info['name'].capitalize()}: {self.info['line']}{mic}\nClick opens the Cockpit · right-click for more")
+        self.setAccessibleDescription(f"{self.info['name']}: {self.info['line']}. {self.mic['text']}")
         self._sync()
         self.update()
+
+    def set_microphone(self, mic: Dict[str, str]) -> None:
+        """The microphone indicator (presence.state.microphone): drawn on the orb whenever the microphone is open."""
+        if mic != self.mic:
+            self.mic = dict(mic)
+            self.set_state(self.state if not self.display else self.state, self.badge, self.display)
 
     def set_level(self, level: float) -> None:
         self.level = max(0.0, min(1.0, float(level)))
@@ -125,7 +165,12 @@ class FloatingOrb(QWidget):
 
     def hideEvent(self, e) -> None:
         self.timer.stop()
+        self.caption.hide()
         super().hideEvent(e)
+
+    def moveEvent(self, e) -> None:
+        self.caption.follow()
+        super().moveEvent(e)
 
     # ----- input -----
     def mousePressEvent(self, e) -> None:
@@ -160,8 +205,8 @@ class FloatingOrb(QWidget):
         if scr is None:
             self.place()
             return
-        x = max(scr["x"], min(self.x(), scr["x"] + scr["w"] - SIZE))
-        y = max(scr["y"], min(self.y(), scr["y"] + scr["h"] - SIZE))
+        x = max(scr["x"], min(self.x(), scr["x"] + scr["w"] - self.width()))
+        y = max(scr["y"], min(self.y(), scr["y"] + scr["h"] - self.height()))
         self.move(x, y)
 
     def menu(self) -> QMenu:
@@ -194,7 +239,121 @@ class FloatingOrb(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         paint_orb(p, self.width(), self.height(), self.state, self.info, 0.0 if self.reduced else time.perf_counter() - self._t0,
                   self.angle if not self.reduced else 300.0, self.level, self.badge, paint_solar)
+        paint_mic(p, self.width(), self.height(), self.mic.get("dot", "off"))
         p.end()
+
+
+class OrbCaption(QWidget):
+    """A short line beside the orb: what was heard, what is being said, what is waiting. Never takes focus;
+    hides itself after `seconds` (0: stays until replaced or cleared). Clicking it asks for the conversation."""
+
+    clicked = pyqtSignal()
+    WIDTH = 300
+
+    def __init__(self, orb: "FloatingOrb"):
+        super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
+                         | Qt.WindowType.WindowDoesNotAcceptFocus | Qt.WindowType.NoDropShadowWindowHint)
+        self.orb = orb
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setWindowTitle("Prometheus caption")
+        self.setAccessibleName("Prometheus caption")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.label, self.text, self.tone = "", "", "accent"
+        self.left_side = False
+        self.timer = QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(self.clear)
+
+    def show_text(self, label: str, text: str, tone: str = "accent", seconds: float = 4.0) -> None:
+        text = " ".join(str(text or "").split())
+        if len(text) > 160:
+            text = text[:157].rstrip() + "…"
+        self.label, self.text, self.tone = str(label or "").upper()[:28], text, tone
+        self.setAccessibleDescription(f"{self.label}: {self.text}")
+        self.setToolTip(self.text if len(self.text) > 60 else "")
+        self._layout()
+        if self.orb.isVisible() and (self.text or self.label):
+            self.follow()
+            self.show()
+            self.raise_()
+            self.update()
+        self.timer.stop()
+        if seconds > 0:
+            self.timer.start(int(seconds * 1000))
+
+    def clear(self) -> None:
+        self.label = self.text = ""
+        self.timer.stop()
+        self.hide()
+
+    def showing(self) -> str:
+        return self.text if self.isVisible() else ""
+
+    def _layout(self) -> None:
+        f = QFont(self.font())
+        f.setPixelSize(13)
+        fm = QFontMetrics(f)
+        r = fm.boundingRect(QRect(0, 0, self.WIDTH - 28, 400), int(Qt.TextFlag.TextWordWrap), self.text)
+        lines = max(1, min(3, round(r.height() / max(1, fm.lineSpacing()))))
+        self.setFixedSize(self.WIDTH, 34 + lines * fm.lineSpacing())
+
+    def follow(self) -> None:
+        """Stay beside the orb, on the side with more room on its screen."""
+        o = self.orb.frameGeometry()
+        screens = self.orb.screens_fn()
+        c = o.center()
+        scr = next((s for s in screens if s["x"] <= c.x() < s["x"] + s["w"] and s["y"] <= c.y() < s["y"] + s["h"]), None)
+        mid = (scr["x"] + scr["w"] / 2) if scr else c.x() + 1
+        self.left_side = c.x() > mid
+        x = o.left() - self.width() - 8 if self.left_side else o.right() + 8
+        y = int(c.y() - self.height() / 2)
+        if scr:
+            y = max(scr["y"], min(y, scr["y"] + scr["h"] - self.height()))
+        self.move(int(x), y)
+
+    def mouseReleaseEvent(self, e) -> None:
+        if e.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+
+    def paintEvent(self, _e) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        p.setPen(QPen(QColor(T.BORDER_STRONG), 1))
+        p.setBrush(QColor(8, 9, 14, 238))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 12, 12)
+        f = QFont(p.font())
+        f.setPixelSize(10)
+        f.setWeight(QFont.Weight.DemiBold)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.2)
+        p.setFont(f)
+        p.setPen(QColor(TONE_COLOR.get(self.tone, T.ACCENT)))
+        p.drawText(QRectF(14, 8, w - 28, 14), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.label)
+        f = QFont(p.font())
+        f.setPixelSize(13)
+        f.setWeight(QFont.Weight.Normal)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0)
+        p.setFont(f)
+        p.setPen(QColor(T.TEXT))
+        p.drawText(QRectF(14, 25, w - 28, h - 31), int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), self.text)
+        p.end()
+
+
+def paint_mic(p: QPainter, w: float, h: float, dot: str) -> None:
+    """The microphone indicator at the orb's lower left: red while your words are recorded, amber while it listens
+    for the wake word, grey and crossed in Private mode; nothing while the microphone is closed."""
+    if dot not in ("recording", "monitoring", "private"):
+        return
+    r = max(4.0, w * 0.06)
+    cx, cy = w * 0.17, h * 0.83
+    col = QColor(T.ERR if dot == "recording" else T.WARN if dot == "monitoring" else T.TEXT_SECONDARY)
+    p.setPen(QPen(QColor(8, 9, 14), 2))
+    p.setBrush(col)
+    p.drawEllipse(QPointF(cx, cy), r, r)
+    if dot == "private":
+        p.setPen(QPen(QColor(8, 9, 14), 2))
+        p.drawLine(QPointF(cx - r * 0.7, cy + r * 0.7), QPointF(cx + r * 0.7, cy - r * 0.7))
 
 
 def paint_orb(p: QPainter, w: float, h: float, state: str, info: Dict[str, Any], t: float, angle: float, level: float, badge: int, paint_solar) -> None:
@@ -239,9 +398,11 @@ def paint_orb(p: QPainter, w: float, h: float, state: str, info: Dict[str, Any],
         p.drawText(br, Qt.AlignmentFlag.AlignCenter, mark)
 
 
-def orb_should_show(enabled: bool, main_active: bool, main_visible: bool, main_minimized: bool) -> bool:
-    """The orb is for when you are elsewhere: on, and the main window not in front."""
-    return bool(enabled) and (not main_active or not main_visible or main_minimized)
+def orb_should_show(enabled: bool, main_active: bool, main_visible: bool, main_minimized: bool, mode: str = "away") -> bool:
+    """On, and: "always" shows it over every app; "away" (default) only while the main window is not in front."""
+    if not enabled:
+        return False
+    return mode == "always" or not main_active or not main_visible or main_minimized
 
 
 def application_active() -> bool:

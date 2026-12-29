@@ -34,8 +34,15 @@ class SpeechBridge(QObject):
     def is_busy(self) -> bool:
         return self.service.is_busy
 
-    def speak(self, text: str) -> bool:
-        return self.service.speak(text)
+    @property
+    def local(self) -> bool:
+        """The chosen voice runs on this computer (nothing is sent anywhere to speak)."""
+        return self.service.settings()["engine"] == "local"
+
+    def speak(self, text: str, force: bool = False) -> bool:
+        """`force` speaks even with Speak replies off: only for a voice request with "Answer voice requests aloud"
+        on, and only with a voice on this computer (the Companion checks `local`)."""
+        return self.service.speak(text, force=force)
 
     def stop(self) -> None:
         self.service.stop()
