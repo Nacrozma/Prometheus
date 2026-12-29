@@ -1,6 +1,6 @@
 # Prometheus: current state
 
-**Updated:** 2026-12-29 (Presence Phases A–F) · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.7.0
+**Updated:** 2026-12-29 (Presence Phases A–G) · **Branch:** `claude/prometheus-ai-evaluation-pxqzfr` · **Desktop version:** 2.7.0
 (published under the owner's standing release authorisation once every Windows check passes) · Atlas (`atlas/`) is a separate product with its own state file (ATLAS 1.2.0 published 2026-12-28; its state: `atlas/docs/project/CURRENT_STATE.md`).
 
 **Next generation (2026-12-13):** baseline audit `NEXT_GENERATION_AUDIT.md`. **P0 (foundations) implemented**, no
@@ -116,7 +116,7 @@ published. **No bench (HIL) or physical test has been performed; the arm is not 
   uninstall). The first Windows run on `ae688ed` failed: the host-compiled firmware DLL did not load under MinGW;
   fixed in `8793a1e`.
 
-**Presence (owner-approved master directive 2026-12-29), Phases A–F implemented**, no version bump and nothing
+**Presence (owner-approved master directive 2026-12-29), Phases A–G implemented**, no version bump and nothing
 published. The owner approved the whole programme (wake word, hotkey, hands-free voice, barge-in, desktop orb, spoken
 personality, optional premium voice and Anthropic, awareness, risk-tiered actions, proactive notices, engineering);
 phases A→L in order. Docs: `PRESENCE_ARCHITECTURE_AUDIT.md`, `PRESENCE_ARCHITECTURE.md`, `PRESENCE_PRIVACY.md`,
@@ -140,8 +140,11 @@ phases A→L in order. Docs: `PRESENCE_ARCHITECTURE_AUDIT.md`, `PRESENCE_ARCHITE
   caption of what was heard and said; "always" mode and three sizes (Settings → Presence). Spoken replies are a
   separate track (`spoken.py`): brief opening + "The rest is on screen." for voice requests, "On it." when a tool
   starts, failure line, hush after barge-in; voice requests are answered aloud with the on-device voice only.
+* **G:** optional premium voice (ElevenLabs REST, owner's own key in the credential store, disclosure + agreement,
+  monthly character count, falls back to the local voice). Request built from the current API docs; **no real call
+  made** (host unreachable here, no key). `PRESENCE_VOICE_PROVIDERS.md`.
 * Not verified anywhere: a real microphone, a person's voice, real rooms and speakers, the orb on a real Windows
-  desktop. Next: Phase G (optional premium voice).
+  desktop, a real ElevenLabs call. Next: Phase H (optional Anthropic provider + routing profiles).
 
 **Command cockpit (2026-12-28), implemented**, no version bump and nothing published
 (`PROMETHEUS_COMMAND_VISUAL_REPORT.md`, mockup in `redesign/prototypes/command-cockpit/`):

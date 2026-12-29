@@ -1,8 +1,8 @@
 # Presence architecture
 
-Status: **Phases A–F implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
+Status: **Phases A–G implemented** (audit, prototype, state engine, talk shortcut, Private mode, local wake word,
 voice-activity endpointing, hands-free submission, barge-in with echo cancellation, desktop-wide orb with
-captions, spoken-reply track). Later phases are listed at the
+captions, spoken-reply track, optional premium voice). Later phases are listed at the
 end as planned, not implemented. Design reference: `docs/redesign/prototypes/presence/`.
 Audit and decisions: `docs/PRESENCE_ARCHITECTURE_AUDIT.md`.
 
@@ -151,6 +151,9 @@ speech-filtered sentences as before (`gui_markdown.SpeechFilter`, code already r
 * **When replies are spoken:** "Speak replies" on (Settings → Voice), as before; or a voice request with "Answer
   voice requests aloud" on **and** the on-device voice selected (`SpeechBridge.local`). With Speak replies off,
   reply text is never sent to the online voice.
+* **Premium voice (Phase G):** a third engine beside the local and Microsoft voices, `speech.PremiumEngine`
+  (ElevenLabs REST, the owner's own key and account, opt-in with a disclosure). Details, data flow and what was
+  verified: `PRESENCE_VOICE_PROVIDERS.md`. It is not "local", so voice requests are not forced onto it.
 * No model is asked for a spoken version: the spoken words are a subset of the real answer plus the fixed lines
   above, so speech cannot claim something the written answer does not.
 
@@ -194,5 +197,5 @@ Companion, arm, ORBIT, speech, tray).
 
 ## Planned (not implemented yet)
 
-G optional premium voice · H optional Anthropic provider and routing profiles · I desktop awareness ·
+H optional Anthropic provider and routing profiles · I desktop awareness ·
 J risk-tiered actions and conversational approvals · K proactive notifications · L engineering integration.

@@ -80,6 +80,14 @@ Not measured: how long a real output device keeps playing after the stop (`Sound
 it on real hardware; CI has no speakers), real rooms and loudspeakers, a person's voice, laptop microphones with
 automatic gain or the system's own echo cancellation, headphones.
 
+## Phase G — optional premium voice
+
+Unit and Qt tests with a stand-in HTTPS opener (`tests/test_speech_premium.py`, 17 tests, pass): the documented
+request, PCM decoding, speed clamping, nothing sent without agreement/key/valid voice, error sentences without the
+key, fallback to the local voice, credential-store handling, the Settings → Voice panel. **No real ElevenLabs call
+was made** (host not reachable from the build environment, no key); latency and audio quality are unmeasured.
+Details: `PRESENCE_VOICE_PROVIDERS.md`.
+
 ## Phase F — floating orb, captions, spoken replies
 
 | Check | Where | Result |

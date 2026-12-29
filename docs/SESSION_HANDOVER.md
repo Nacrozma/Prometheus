@@ -502,12 +502,13 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
 * Next action: the owner's review of
   the Cockpit on a real Windows desktop. No release or version bump without the owner.
 
-## Presence (2026-12-29) — Phases A–F implemented, no version bump, nothing published
+## Presence (2026-12-29) — Phases A–G implemented, no version bump, nothing published
 * The owner's latest message was two pasted master directives (Prometheus and ATLAS "PRESENCE EVOLUTION"),
   approving everything; phases A→L for each, Prometheus first. `PRESENCE_DIRECTION.md` keeps the original direction.
 * Commits: 866c58e (A: audit + prototype), b02fa02 (B: state engine, system-wide shortcut, Private mode; Windows run
   52496253818 green), f23d52f (C–D: wake word, VAD, audio engine, hands-free; Windows run 52502388442 green), a2a6f66 (E:
-  barge-in with echo cancellation), then F (this commit: orb + captions + spoken-reply track).
+  barge-in with echo cancellation), ea838b4 (F: orb + captions + spoken-reply track), then G (this commit:
+  premium voice).
 * Key files: `app/services/presence/` (state, hotkey, privacy, models, wake, vad, audio, echo, spoken, transcript,
   diagnostics), `app/ui/orb_window.py` (FloatingOrb + OrbCaption), `MainWindow._orb_state/_caption`,
   `app/ui/presence_bridge.py`, `app/ui/presence_settings.py`, `MainWindow._setup_presence/_presence_talk/_presence_heard`,
@@ -531,6 +532,11 @@ No version bump, no release, nothing published. Branch `claude/prometheus-ai-eva
   `mic_changed` comes from the engine's real device open/close; captions are a second tool window (screen-share
   caveat documented in PRESENCE_PRIVACY).
 * Windows run 52508847362 (E, a2a6f66) green: barge-in ok on the runner (162 ms, 25.4 dB), self-test echo 24.6 dB.
-* Next action: check the Windows run for F. Then Phase G: optional premium neural voice (opt-in; ElevenLabs-compatible engine in
-  `speech.py` beside local/online, key in the OS keyring via `CredentialStore`, cost/privacy shown before use,
-  falls back to the local voice with a sentence). After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.
+* Phase G decisions: `PremiumEngine` uses urllib (no SDK dependency); `ELEVENLABS_API_KEY` is a `SERVICE_KEYS`
+  entry (credential store, not copied to the environment, not a model provider); premium failures fall back to the
+  local voice (free, nothing sent), never to another online service; consent is withdrawn when leaving premium.
+* Next action: check the Windows runs for F (ea838b4) and G. Then Phase H: optional Anthropic provider (owner
+  approved as opt-in; `ANTHROPIC_API_KEY` in KNOWN_KEYS; check how `PROVIDER_ENDPOINTS` in prometheus.py routes —
+  OpenAI-compatible only — and whether Anthropic's OpenAI-compatible endpoint or the native Messages API fits;
+  never silently move to a paid provider) and routing profiles FAST/STANDARD/HEAVY/LOCAL/MANUAL on the existing
+  router. After Prometheus L: ATLAS Presence A–L in `atlas/` (blue identity, Rust owns state). No release without the owner.

@@ -1,6 +1,6 @@
 # Presence privacy
 
-What Presence listens to, keeps, sends and shows. Status: covers what is implemented (Phases A–F). Later phases
+What Presence listens to, keeps, sends and shows. Status: covers what is implemented (Phases A–G). Later phases
 (premium voice, Anthropic, desktop awareness) will add their own sections before they ship.
 
 ## The microphone
@@ -39,6 +39,10 @@ the microphone but does not hide the orb.
 * **Spoken answers to voice requests** ("Answer voice requests aloud", on by default) use only the voice on this
   computer. If you chose the online voice (Microsoft) and Speak replies is off, voice requests are not answered
   aloud, so no reply text is sent to Microsoft without Speak replies being on.
+* **Premium voice** (ElevenLabs, off unless you choose it and agree): the text of each spoken reply goes to
+  ElevenLabs on your own account and key; nothing from your microphone. Your key stays in the system credential
+  store. If it fails, that sentence is spoken with the voice on this computer instead. See
+  `PRESENCE_VOICE_PROVIDERS.md`.
 * The only network use Presence adds is the one-time download of its models (about 18 MB) from the official
   sherpa-onnx releases on github.com, when you turn the wake word on. Nothing about you is sent with it.
 

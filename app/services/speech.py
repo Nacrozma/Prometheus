@@ -17,6 +17,7 @@ the rules are unit-tested.
 from __future__ import annotations
 
 import io
+import json
 import os
 import queue
 import re
@@ -81,7 +82,7 @@ ONLINE_VOICES: Dict[str, Tuple[str, str, str]] = {
     "en-AU-NatashaNeural": ("Natasha", "English (Australia)", "female"),
 }
 DEFAULT_ONLINE_VOICE = "en-US-ChristopherNeural"
-ENGINES = ("local", "microsoft")
+ENGINES = ("local", "microsoft", "premium")
 
 
 class SpeechError(RuntimeError):
@@ -425,6 +426,140 @@ class MicrosoftEngine:
         return audio, sr
 
 
+# ------------------------------------------------------------------ premium voice (opt-in, the owner's own paid account)
+PREMIUM_PROVIDER = "ElevenLabs"
+PREMIUM_HOST = "api.elevenlabs.io"
+PREMIUM_KEY = "ELEVENLABS_API_KEY"
+#: low latency, and applies voice_settings.speed (0.7–1.2) — ElevenLabs docs, checked 2026-12-29
+PREMIUM_MODEL = "eleven_flash_v2_5"
+#: output_format=pcm_22050: raw 16-bit little-endian mono PCM at 22.05 kHz (ElevenLabs docs, checked 2026-12-29)
+PREMIUM_RATE = 22050
+#: a stock voice used in ElevenLabs' own API examples; "Load my voices" lists the account's voices
+PREMIUM_DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb"
+PREMIUM_MAX_CHARS = 2500
+PREMIUM_MAX_BYTES = 40 * 1024 * 1024
+_VOICE_ID_RE = re.compile(r"^[A-Za-z0-9]{8,40}$")
+_STATUS_RE = re.compile(r"^[a-z0-9_]{1,48}$")
+PREMIUM_DISCLOSURE = ("With the premium voice, the text of every spoken reply is sent over the internet to ElevenLabs, which "
+                      "returns the audio. It uses your own ElevenLabs account and API key, and ElevenLabs bills it by characters "
+                      "on your plan. Your microphone audio is never sent. The key is kept in the system's credential store, not in "
+                      "a settings file.")
+
+
+def valid_voice_id(voice: object) -> bool:
+    return bool(_VOICE_ID_RE.match(str(voice or "")))
+
+
+class PremiumEngine:
+    """ElevenLabs text-to-speech over its REST API (no SDK: one HTTPS request per sentence). Used only after the
+    owner chose it, agreed to send reply text to ElevenLabs (`consent_fn`) and saved a key (`key_fn`). The key
+    goes only into the `xi-api-key` header of requests to api.elevenlabs.io; it is never logged or put in an
+    error message. `on_usage(characters)` reports what was sent, for the owner's own count."""
+
+    name = "premium"
+    online = True
+
+    def __init__(self, key_fn: Optional[Callable[[], str]] = None, consent_fn: Callable[[], bool] = lambda: False,
+                 opener: Optional[Callable] = None, timeout: float = 20.0):
+        import urllib.request
+
+        self.key_fn = key_fn or (lambda: os.environ.get(PREMIUM_KEY, "").strip())
+        self.consent_fn = consent_fn
+        self.opener = opener or urllib.request.urlopen
+        self.timeout = timeout
+        self.on_usage: Callable[[int], None] = lambda n: None
+        self.voice_names: Dict[str, str] = {PREMIUM_DEFAULT_VOICE: "George (ElevenLabs stock voice)"}
+
+    def voices(self) -> List[Tuple[str, str]]:
+        return [(vid, name) for vid, name in self.voice_names.items()]
+
+    def check(self, voice: str) -> None:
+        if not self.consent_fn():
+            raise SpeechError("The premium voice is not switched on. Choose it in Settings → Voice and agree to send reply text to ElevenLabs.")
+        if not self.key_fn():
+            raise SpeechError("No ElevenLabs key is saved. Settings → Voice → Premium voice → save your key.")
+        if not valid_voice_id(voice):
+            raise SpeechError("The premium voice ID is not valid. Pick a voice in Settings → Voice.")
+
+    def _request(self, path: str, body: Optional[dict] = None):
+        import urllib.request
+
+        headers = {"xi-api-key": self.key_fn()}
+        data = None
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+            data = json.dumps(body).encode("utf-8")
+        req = urllib.request.Request(f"https://{PREMIUM_HOST}{path}", data=data, headers=headers,
+                                     method="POST" if body is not None else "GET")
+        return self.opener(req, timeout=self.timeout)
+
+    def _explain(self, e) -> str:
+        code = int(getattr(e, "code", 0) or 0)
+        status = ""
+        try:
+            detail = json.loads(e.read(4096).decode("utf-8", "replace")).get("detail")
+            raw = str(detail.get("status", "") if isinstance(detail, dict) else "")
+            status = raw if _STATUS_RE.match(raw) else ""
+        except Exception:
+            pass
+        tag = f" ({status})" if status else f" (HTTP {code})"
+        if code == 401:
+            return f"ElevenLabs refused the key{tag}. Check it in Settings → Voice → Premium voice."
+        if code in (402, 429) or "quota" in status:
+            return f"ElevenLabs refused{tag}: your plan's characters or rate limit may be used up. Check your ElevenLabs account."
+        if code == 404:
+            return f"ElevenLabs does not know this voice{tag}. Pick another in Settings → Voice."
+        if 500 <= code < 600:
+            return f"ElevenLabs had a server problem{tag}. Try again later, or use the voice on this computer."
+        return f"ElevenLabs rejected the request{tag}."
+
+    def synth(self, text: str, voice: str, speed: float):
+        import urllib.error
+
+        import numpy as np
+
+        self.check(voice)
+        text = text[:PREMIUM_MAX_CHARS]
+        body: Dict[str, object] = {"text": text, "model_id": PREMIUM_MODEL}
+        sp = max(0.7, min(1.2, float(clamp_speed(speed))))
+        if abs(sp - 1.0) > 1e-3:
+            body["voice_settings"] = {"speed": round(sp, 2)}
+        try:
+            with self._request(f"/v1/text-to-speech/{voice}?output_format=pcm_{PREMIUM_RATE}", body) as r:
+                data = r.read(PREMIUM_MAX_BYTES)
+        except urllib.error.HTTPError as e:
+            raise SpeechError(self._explain(e)) from None
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            raise SpeechError(f"ElevenLabs could not be reached ({type(e).__name__}). Check the internet connection, or choose the voice on this computer in Settings → Voice.") from None
+        if len(data) < 2:
+            raise SpeechError("ElevenLabs returned no audio.")
+        self.on_usage(len(text))
+        pcm = np.frombuffer(data[: len(data) // 2 * 2], dtype="<i2").astype("float32") / 32768.0
+        return pcm, PREMIUM_RATE
+
+    def list_voices(self) -> List[Tuple[str, str]]:
+        """The voices of the owner's ElevenLabs account (sends only the key). Raises SpeechError."""
+        import urllib.error
+
+        if not self.key_fn():
+            raise SpeechError("Save your ElevenLabs key first.")
+        try:
+            with self._request("/v1/voices") as r:
+                payload = json.loads(r.read(4 * 1024 * 1024).decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            raise SpeechError(self._explain(e)) from None
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            raise SpeechError(f"ElevenLabs could not be reached ({type(e).__name__}).") from None
+        out: List[Tuple[str, str]] = []
+        for v in (payload.get("voices") or [])[:200] if isinstance(payload, dict) else []:
+            vid, name = str(v.get("voice_id", "")), " ".join(str(v.get("name", "")).split())[:60]
+            if valid_voice_id(vid):
+                out.append((vid, name or vid))
+        if out:
+            self.voice_names = dict(out)
+        return out
+
+
 # ------------------------------------------------------------------ playback
 
 class SoundDevicePlayer:
@@ -507,7 +642,7 @@ class SpeechService:
         self.data_dir = data_dir
         self.prefs = prefs
         self.player = player or SoundDevicePlayer()
-        self.engines = engines or {"local": LocalEngine(data_dir), "microsoft": MicrosoftEngine()}
+        self.engines = engines or {"local": LocalEngine(data_dir), "microsoft": MicrosoftEngine(), "premium": PremiumEngine()}
         self.on_level: Callable[[float], None] = lambda x: None
         self.on_speaking: Callable[[bool], None] = lambda b: None
         self.on_error: Callable[[str], None] = lambda m: None
@@ -532,6 +667,8 @@ class SpeechService:
             voice = (installed_voices(self.data_dir) or [DEFAULT_LOCAL_VOICE])[0]
         if engine == "microsoft" and voice not in ONLINE_VOICES:
             voice = DEFAULT_ONLINE_VOICE
+        if engine == "premium" and not valid_voice_id(voice):
+            voice = PREMIUM_DEFAULT_VOICE
         return {"enabled": bool(p.get("enabled", True)), "engine": engine, "voice": voice, "speed": clamp_speed(p.get("speed", 1.0))}
 
     @property
@@ -594,6 +731,28 @@ class SpeechService:
         except Exception:
             pass
 
+    def _premium_fallback(self, s: Dict[str, object], text: str, why: str):
+        """The premium voice failed: say this sentence with the voice on this computer (free, nothing sent) when
+        one is installed, and tell the owner once per failure reason. Never another online service."""
+        local = self.engines.get("local")
+        voices = installed_voices(self.data_dir) if local is not None else []
+        if not voices:
+            return None
+        voice = str(self.prefs().get("voice_local") or "")
+        voice = voice if voice in voices else voices[0]
+        try:
+            out = local.synth(text, voice, float(s["speed"]))
+        except SpeechError:
+            return None
+        msg = f"{why} Speaking with the voice on this computer instead."
+        if msg != self._last_error:
+            self._last_error = msg
+            try:
+                self.on_error(msg)
+            except Exception:
+                pass
+        return out
+
     def _synth_loop(self) -> None:
         while not self._closed:
             try:
@@ -607,9 +766,12 @@ class SpeechService:
             try:
                 audio, sr = self.engine(s["engine"]).synth(text, s["voice"], s["speed"])
             except SpeechError as e:
-                self._pending = max(0, self._pending - 1)
-                self._fail(str(e))
-                continue
+                fallback = self._premium_fallback(s, text, str(e)) if s["engine"] == "premium" else None
+                if fallback is None:
+                    self._pending = max(0, self._pending - 1)
+                    self._fail(str(e))
+                    continue
+                audio, sr = fallback
             except Exception as e:
                 self._pending = max(0, self._pending - 1)
                 self._fail(f"Speech failed unexpectedly ({type(e).__name__}).")
@@ -698,7 +860,9 @@ def resolve_preferences(settings, legacy: Optional[Dict[str, object]] = None, up
 def prefs_from(settings) -> Callable[[], Dict[str, object]]:
     def read() -> Dict[str, object]:
         engine = settings.get("speech_engine")
-        return {"enabled": settings.get("speech_enabled"), "engine": engine, "voice": settings.get("speech_voice_local" if engine == "local" else "speech_voice_online"), "speed": settings.get("speech_speed")}
+        key = {"local": "speech_voice_local", "premium": "speech_voice_premium"}.get(engine, "speech_voice_online")
+        return {"enabled": settings.get("speech_enabled"), "engine": engine, "voice": settings.get(key), "speed": settings.get("speech_speed"),
+                "voice_local": settings.get("speech_voice_local")}
 
     return read
 
@@ -732,4 +896,4 @@ if __name__ == "__main__":  # python -m app.services.speech --ci-check <folder>
     print(__doc__)
 
 
-__all__ = ["SpeechService", "SpeechError", "LocalEngine", "MicrosoftEngine", "Cancelled"]
+__all__ = ["SpeechService", "SpeechError", "LocalEngine", "MicrosoftEngine", "PremiumEngine", "Cancelled"]

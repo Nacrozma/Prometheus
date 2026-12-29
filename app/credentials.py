@@ -19,6 +19,12 @@ KNOWN_KEYS: Dict[str, str] = {
     "CEREBRAS_API_KEY": "Cerebras",
     "TAVILY_API_KEY": "Tavily (web search)",
 }
+# Keys used by the desktop app itself, not by the core: stored the same way, but never copied into the process
+# environment (nothing else in the process needs them) and not offered as model providers.
+SERVICE_KEYS: Dict[str, str] = {
+    "ELEVENLABS_API_KEY": "ElevenLabs (premium voice)",
+}
+ALL_KEYS: Dict[str, str] = {**KNOWN_KEYS, **SERVICE_KEYS}
 
 
 class CredentialError(Exception):
@@ -53,7 +59,7 @@ class CredentialStore:
         return self._kr is not None
 
     def _check(self, name: str) -> None:
-        if name not in KNOWN_KEYS:
+        if name not in ALL_KEYS:
             raise CredentialError(f"unknown key name '{name}'")
         if not self.available:
             raise CredentialError(self.error or "no secure credential store")
@@ -63,7 +69,7 @@ class CredentialStore:
         try:
             return self._kr.get_password(SERVICE, name)
         except Exception as e:
-            raise CredentialError(f"could not read {KNOWN_KEYS[name]} key: {type(e).__name__}") from None
+            raise CredentialError(f"could not read {ALL_KEYS[name]} key: {type(e).__name__}") from None
 
     def set(self, name: str, value: str) -> None:
         self._check(name)
@@ -73,8 +79,9 @@ class CredentialStore:
         try:
             self._kr.set_password(SERVICE, name, value)
         except Exception as e:
-            raise CredentialError(f"could not save the {KNOWN_KEYS[name]} key: {type(e).__name__}") from None
-        os.environ[name] = value
+            raise CredentialError(f"could not save the {ALL_KEYS[name]} key: {type(e).__name__}") from None
+        if name in KNOWN_KEYS:
+            os.environ[name] = value
 
     def delete(self, name: str) -> None:
         self._check(name)

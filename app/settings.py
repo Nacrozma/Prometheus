@@ -51,6 +51,9 @@ DEFAULTS: Dict[str, Any] = {
     "speech_engine": "",
     "speech_voice_local": "en_GB-alba-medium",
     "speech_voice_online": "en-US-ChristopherNeural",
+    "speech_voice_premium": "JBFqnCBsd6RMkjVDRZzb",   # an ElevenLabs voice ID (premium voice, opt-in)
+    "speech_premium_consent": False,                   # agreed to send reply text to ElevenLabs
+    "speech_premium_usage": {},                        # {"month": "YYYY-MM", "chars": n}: counted by Prometheus
     "speech_speed": 1.0,
     #: ORBIT visual experience (each value really changes rendering; Reduce motion above overrides all motion).
     "orbit_fx_intensity": "spectacular",

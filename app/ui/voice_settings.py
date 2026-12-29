@@ -1,5 +1,6 @@
-"""Settings → Voice → Spoken replies: on/off, engine (local or Microsoft online), voice, speed, test, local
-voice setup/repair/removal. Every state shown comes from the speech service; nothing is assumed."""
+"""Settings → Voice → Spoken replies: on/off, engine (local, Microsoft online, or the opt-in premium voice on the
+owner's own ElevenLabs account), voice, speed, test, local voice setup/repair/removal, the premium key (system
+credential store) and its monthly character count. Every state shown comes from the speech service; nothing is assumed."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ from typing import Optional
 from PyQt6.QtCore import QThread, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QButtonGroup,
+    QLineEdit,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -35,9 +37,10 @@ LOCAL_TEXT = "Speech is generated on this computer by sherpa-onnx with a Piper v
 
 
 class SpokenReplies(QWidget):
-    def __init__(self, speech, settings, data_dir: str, parent=None):
+    def __init__(self, speech, settings, data_dir: str, parent=None, creds=None):
         super().__init__(parent)
         self.speech, self.settings, self.data_dir = speech, settings, data_dir
+        self._creds = creds
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
@@ -54,13 +57,48 @@ class SpokenReplies(QWidget):
         self.engines = QButtonGroup(self)
         self.local_rb = QRadioButton("On this computer (local voice)")
         self.ms_rb = QRadioButton("Microsoft online voice")
-        for rb, key in ((self.local_rb, "local"), (self.ms_rb, "microsoft")):
+        self.prem_rb = QRadioButton("Premium voice (ElevenLabs, your own paid account)")
+        texts = {"local": LOCAL_TEXT, "microsoft": MS_DISCLOSURE, "premium": S.PREMIUM_DISCLOSURE}
+        for rb, key in ((self.local_rb, "local"), (self.ms_rb, "microsoft"), (self.prem_rb, "premium")):
             rb.setProperty("engine", key)
             self.engines.addButton(rb)
             lay.addWidget(rb)
-            lay.addWidget(label(LOCAL_TEXT if key == "local" else MS_DISCLOSURE, "faint"))
-        (self.local_rb if settings.get("speech_engine") != "microsoft" else self.ms_rb).setChecked(True)
+            lay.addWidget(label(texts[key], "faint"))
+        {"microsoft": self.ms_rb, "premium": self.prem_rb}.get(str(settings.get("speech_engine")), self.local_rb).setChecked(True)
         self.engines.buttonClicked.connect(self._engine_clicked)
+
+        # the premium voice's key and count (shown only while it is chosen)
+        self.premium_box = QWidget()
+        pv = QVBoxLayout(self.premium_box)
+        pv.setContentsMargins(0, 0, 0, 0)
+        pv.setSpacing(6)
+        krow = QHBoxLayout()
+        krow.addWidget(QLabel("ElevenLabs key"))
+        self.key_edit = QLineEdit()
+        self.key_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.key_edit.setPlaceholderText("Paste your ElevenLabs API key to save it")
+        self.key_edit.setAccessibleName("ElevenLabs API key")
+        krow.addWidget(self.key_edit, 1)
+        self.key_save = QPushButton("Save key")
+        self.key_save.clicked.connect(self._save_key)
+        krow.addWidget(self.key_save)
+        self.key_remove = QPushButton("Remove")
+        self.key_remove.clicked.connect(self._remove_key)
+        krow.addWidget(self.key_remove)
+        self.load_voices = QPushButton("Load my voices")
+        self.load_voices.setToolTip("Lists the voices of your ElevenLabs account (sends only your key)")
+        self.load_voices.clicked.connect(self._load_voices)
+        krow.addWidget(self.load_voices)
+        pv.addLayout(krow)
+        self.key_status = label("", "faint")
+        self.key_status.setAccessibleName("Premium voice key status")
+        pv.addWidget(self.key_status)
+        self.usage = label("", "faint")
+        self.usage.setAccessibleName("Premium voice usage")
+        pv.addWidget(self.usage)
+        lay.addWidget(self.premium_box)
+        if hasattr(self.speech, "usage"):
+            self.speech.usage.connect(lambda _n: self._show_premium())
 
         row = QHBoxLayout()
         row.addWidget(QLabel("Voice"))
@@ -136,6 +174,15 @@ class SpokenReplies(QWidget):
                     i = 0
                 self.voice.setCurrentIndex(i)
             self.setup_btn.setText("Repair or add voices…" if st["engine"] else "Set up local voice…")
+        elif eng == "premium":
+            prem = self.speech.service.engines["premium"]
+            for vid, text in prem.voices():
+                self.voice.addItem(text, vid)
+            saved = str(self.settings.get("speech_voice_premium") or "")
+            if S.valid_voice_id(saved) and self.voice.findData(saved) < 0:
+                self.voice.addItem(f"Saved voice ({saved[:6]}…)", saved)
+            self.voice.setEnabled(True)
+            self.voice.setCurrentIndex(max(0, self.voice.findData(saved)))
         else:
             for vid, text in self.speech.service.engines["microsoft"].voices():
                 self.voice.addItem(text, vid)
@@ -143,9 +190,13 @@ class SpokenReplies(QWidget):
             i = self.voice.findData(self.settings.get("speech_voice_online"))
             self.voice.setCurrentIndex(max(0, i))
         self.setup_btn.setVisible(eng == "local" and bool(st["supported"]))
+        self.premium_box.setVisible(eng == "premium")
+        if eng == "premium":
+            self._show_premium()
         ok, why = self.speech.availability()
         on = self.settings.get("speech_enabled")
-        where = "on this computer" if eng == "local" else "online by Microsoft (reply text is sent to Microsoft)"
+        where = {"local": "on this computer", "premium": "by ElevenLabs on your account (reply text is sent to ElevenLabs)"}.get(
+            eng, "online by Microsoft (reply text is sent to Microsoft)")
         if not on:
             text, colour = "Off: replies are shown as text only. Voice input is not affected.", T.TEXT_SECONDARY
         elif ok:
@@ -169,6 +220,21 @@ class SpokenReplies(QWidget):
         key = btn.property("engine")
         if key == self.settings.get("speech_engine"):
             return
+        if key == "premium":
+            box = QMessageBox(self)
+            box.setWindowTitle("Use the premium voice?")
+            box.setText(S.PREMIUM_DISCLOSURE)
+            box.setInformativeText("Choose this only if you have an ElevenLabs account and are comfortable with reply text being sent to "
+                                   "ElevenLabs. If it fails, Prometheus says so and speaks with the voice on this computer instead.")
+            use = box.addButton("Use the premium voice", QMessageBox.ButtonRole.AcceptRole)
+            box.addButton("Keep the current voice", QMessageBox.ButtonRole.RejectRole)
+            box.exec()
+            if box.clickedButton() is not use:
+                {"microsoft": self.ms_rb}.get(str(self.settings.get("speech_engine")), self.local_rb).setChecked(True)
+                return
+            self.settings.set("speech_premium_consent", True)
+        else:
+            self.settings.set("speech_premium_consent", False)   # leaving it withdraws the agreement; choosing it again asks again
         if key == "microsoft":
             box = QMessageBox(self)
             box.setWindowTitle("Use Microsoft online voice?")
@@ -178,7 +244,7 @@ class SpokenReplies(QWidget):
             box.addButton("Keep the local voice", QMessageBox.ButtonRole.RejectRole)
             box.exec()
             if box.clickedButton() is not use:
-                self.local_rb.setChecked(True)
+                {"premium": self.prem_rb}.get(str(self.settings.get("speech_engine")), self.local_rb).setChecked(True)
                 return
         self.speech.stop()
         self.settings.set("speech_engine", key)
@@ -189,7 +255,8 @@ class SpokenReplies(QWidget):
         vid = self.voice.itemData(i)
         if not vid:
             return
-        self.settings.set("speech_voice_local" if self.engine() == "local" else "speech_voice_online", vid)
+        key = {"local": "speech_voice_local", "premium": "speech_voice_premium"}.get(self.engine(), "speech_voice_online")
+        self.settings.set(key, vid)
         self.refresh()
 
     def _speed_changed(self, v: int, save: bool = True) -> None:
@@ -209,6 +276,95 @@ class SpokenReplies(QWidget):
             self.test_btn.setEnabled(True)
 
         self.speech.test(done, owner=self)
+
+    # --- premium voice ---
+    def creds(self):
+        if self._creds is None:
+            from ..credentials import CredentialStore
+
+            self._creds = CredentialStore()
+        return self._creds
+
+    def _show_premium(self) -> None:
+        import os
+
+        from ..credentials import mask
+
+        c = self.creds()
+        stored = ""
+        if c.available:
+            try:
+                stored = c.get(S.PREMIUM_KEY) or ""
+            except Exception:
+                stored = ""
+        env = os.environ.get(S.PREMIUM_KEY, "").strip()
+        if env:
+            text = f"Key: from the environment or .env file ({mask(env)})."
+        elif stored:
+            text = f"Key: saved in the system's credential store ({mask(stored)})."
+        elif not c.available:
+            text = f"Key: cannot be saved here: {c.error or 'no secure credential store'}. Set ELEVENLABS_API_KEY in the environment instead."
+        else:
+            text = "Key: not saved yet. Get one in your ElevenLabs account (Profile → API keys)."
+        self.key_status.setText(text)
+        for w in (self.key_edit, self.key_save, self.key_remove):
+            w.setEnabled(c.available)
+        self.key_remove.setEnabled(c.available and bool(stored))
+        self.load_voices.setEnabled(bool(env or stored))
+        n = self.speech.premium_usage() if hasattr(self.speech, "premium_usage") else 0
+        self.usage.setText(f"This month: {n:,} characters sent to ElevenLabs, as counted by Prometheus. Your ElevenLabs account "
+                           "shows what is billed; Prometheus does not know your plan's price.")
+
+    def _save_key(self) -> None:
+        from ..credentials import CredentialError
+
+        value = self.key_edit.text().strip()
+        self.key_edit.clear()
+        if not value:
+            return
+        try:
+            self.creds().set(S.PREMIUM_KEY, value)
+        except CredentialError as e:
+            self.result.setStyleSheet(f"color: {T.ERR};")
+            self.result.setText(f"The key was not saved: {e}.")
+            return
+        if hasattr(self.speech, "forget_key"):
+            self.speech.forget_key()
+        self.result.setStyleSheet(f"color: {T.OK};")
+        self.result.setText("Key saved in the system's credential store.")
+        self.refresh()
+
+    def _remove_key(self) -> None:
+        try:
+            self.creds().delete(S.PREMIUM_KEY)
+        except Exception as e:
+            self.result.setText(f"The key was not removed: {e}.")
+            return
+        if hasattr(self.speech, "forget_key"):
+            self.speech.forget_key()
+        self.result.setStyleSheet("")
+        self.result.setText("Key removed. The premium voice cannot speak until a key is saved.")
+        self.refresh()
+
+    def _load_voices(self) -> None:
+        from .widgets import run_bg
+
+        prem = self.speech.service.engines["premium"]
+        self.load_voices.setEnabled(False)
+        self.result.setStyleSheet("")
+        self.result.setText("Asking ElevenLabs for your voices…")
+
+        def done(voices) -> None:
+            self.load_voices.setEnabled(True)
+            self.result.setText(f"{len(voices)} voices loaded from your ElevenLabs account." if voices else "Your ElevenLabs account returned no voices.")
+            self.refresh()
+
+        def failed(msg: str) -> None:
+            self.load_voices.setEnabled(True)
+            self.result.setStyleSheet(f"color: {T.ERR};")
+            self.result.setText(msg.splitlines()[0] if msg else "Loading the voices failed.")
+
+        run_bg(prem.list_voices, done, failed, owner=self)
 
     def _setup(self) -> None:
         dlg = LocalVoiceDialog(self.data_dir, self)
